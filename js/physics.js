@@ -1,0 +1,139 @@
+'use strict';
+// Flightsim — physics
+// ISA atmosphere and subsonic pitot relation; speed in m/s internally.
+const KT=1.943844,A0=340.294;
+function airData(h,v){
+ h=clamp(h,0,20000);const T=288.15-.0065*Math.min(h,11000);
+ const pressure=Math.pow(T/288.15,5.25588)*Math.exp(-Math.max(0,h-11000)/6341.6);
+ const sound=A0*Math.sqrt(T/288.15),mach=v/sound;
+ const VMO=profile().vmo/KT,MMO=profile().mmo;const qc=pressure*(Math.pow(1+.2*mach*mach,3.5)-1);
+ const ias=A0*Math.sqrt(5*(Math.pow(1+qc,2/7)-1));
+ const limitQC=Math.pow(1+.2*Math.pow(VMO/A0,2),3.5)-1;
+ const maxMachCAS=Math.sqrt(5*(Math.pow(1+limitQC/pressure,2/7)-1));
+ return {ias,mach,density:pressure*288.15/T,maxTAS:sound*Math.min(MMO,maxMachCAS)};
+}
+function update(dt){
+ const gp=gamepad();
+ if(paused||p.ended)return;
+ const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);
+ const rc=strongest(axis('rollRight','rollLeft')+axis('right','left'),mouseMode?mouseX:0,gp.roll);
+ const yc=strongest(axis('yawRight','yawLeft'),gp.yaw);
+ const tau=(current,target)=>1-Math.exp(-dt*(Math.abs(target)>Math.abs(current)?4.2:6));
+ for(const [k,target] of Object.entries({pitch:clamp(pc,-1,1),roll:clamp(rc,-1,1),yaw:clamp(yc,-1,1)}))controls[k]=mix(controls[k],target,tau(controls[k],target));
+ if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.08)p.ap=false;
+ const power=strongest(axis('throttleUp','throttleDown'),gp.throttle);
+ if(power){p.th=clamp(p.th+power*dt*.28,0,1);if(p.th>0)p.reverse=false;$('throttle').value=p.th*100}
+ p.trim=clamp(p.trim+axis('trimUp','trimDown')*dt*1.3,-5,5);
+ const brake=p.brake||keys.wheelBrake||gp.brake;
+ if(!p.ground)p.reverse=false;
+ p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));
+ if(p.ap&&!p.ground){
+  const hd=((p.hd+540)%360)-180;
+  const goalPitch=mode==='landing'&&!p.touch?-2.8:5;
+  const goalHeading=clamp(-hd*.8-p.x*.018,-12,12);
+  // AP may level wings and steer explicitly; manual roll never induces yaw.
+  const bankCorrection=clamp(-p.roll*1.8,-35,35);
+  const pitchCorrection=clamp((goalPitch-p.pitch)*1.4,-20,20);
+  rotateLocal(pitchCorrection*dt,bankCorrection*dt,goalHeading*dt);
+  p.rollRate=p.pitchRate=0;
+ }else{
+  const authority=clamp(airData(p.y,p.v).ias/65,.15,1.35)*(1-.65*p.stallLevel);
+  const pitchTarget=controls.pitch*profile().pitch*settings.pitch*authority*(controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1)+p.trim*.32*(1-p.stallLevel);
+  const rollTarget=controls.roll*profile().roll*settings.roll*authority;
+  const gRate=fighter()?8*9.81/Math.max(55,p.v)/rad:Infinity;const limited=clamp(pitchTarget,-gRate*.5,gRate);p.pitchRate=mix(p.pitchRate,limited,1-Math.exp(-dt*4));
+  p.rollRate=mix(p.rollRate,rollTarget,1-Math.exp(-dt*4));
+  if(p.ground){
+   // On wheels only rudder steers. Bank inputs do not steer the aircraft.
+   const heading=p.hd+controls.yaw*settings.yaw*dt*clamp(p.v*.32,0,12);
+   orient(heading,clamp(p.pitch+p.pitchRate*dt,0,12));p.rollRate=0;
+  }else{
+   // Rudder authority is limited by lateral acceleration and falls with speed.
+   const yawLimit=(fighter()?1.5:.35)*9.81/Math.max(35,p.v)/rad;
+   const yawTarget=controls.yaw*settings.yaw*profile().yaw*authority;
+   const yawRate=clamp(yawTarget,-yawLimit,yawLimit);
+   rotateLocal(p.pitchRate*dt,p.rollRate*dt,yawRate*dt);
+  }
+ }
+ const air=airData(p.y,p.v),ias=air.ias;
+ const stallSpeed=p.flaps>0?profile().stallDirty:profile().stallClean;
+ if(p.ground){p.travel=p.forward.slice();p.stallLevel=0;p.departure=0;p.aoa=0;p.slip=0}
+ else{
+  const travel=p.travel||p.forward;
+  p.aoa=Math.atan2(-dot(travel,p.up),dot(travel,p.forward))/rad;
+  p.slip=Math.asin(clamp(dot(travel,p.right),-1,1))/rad;
+  const critical=fighter()?29:16;
+  const low=clamp((stallSpeed-ias)/(stallSpeed*.35),0,1);
+  const alpha=clamp((Math.abs(p.aoa)-critical)/18,0,1);
+  const demand=Math.max(low,alpha),old=p.stallLevel;
+  p.stallLevel=mix(old,demand,1-Math.exp(-dt*(demand>old?2.6:1.8)));
+  if(old<.18&&p.stallLevel>=.18){p.stallSide=Math.sign(p.slip||controls.yaw||controls.roll||Math.sin(p.x+p.z))||1;p.ap=false;msg('STALL — reduce angle of attack, add power and oppose spin with rudder.')}
+  if(old>=.18&&p.stallLevel<.18)msg('Stall recovering — regain airspeed before pulling up.');
+  p.stallPhase+=dt*19;
+  const severity=p.stallLevel;
+  const recovery=clamp(-controls.yaw*p.stallSide,0,1);
+  // Departure requires asymmetric airflow or sustained aggressive controls.
+  const asymmetric=Math.max(Math.abs(p.slip)/35,Math.abs(controls.yaw)*.8,Math.abs(controls.roll)*.65);
+  const extreme=clamp((Math.abs(p.aoa)-critical-18)/45,0,1);
+  const trigger=severity*clamp(asymmetric+extreme*.55,0,1);
+  const departTarget=trigger>.48?trigger:0;
+  p.departure=mix(p.departure,departTarget,1-Math.exp(-dt*(departTarget>p.departure?1.5:1.1+recovery*3)));
+  const spin=clamp((p.departure-.18)/.65,0,1);
+  // Align in both local axes, including when inverted or flying tail-first.
+  const target=unit(add(travel,mul(p.up,Math.tan((fighter()?5:3)*rad))));
+  const pitchError=Math.atan2(dot(target,p.up),dot(target,p.forward))/rad;
+  const yawError=Math.atan2(dot(target,p.right),dot(target,p.forward))/rad;
+  const stability=clamp(ias/stallSpeed,.35,2);
+  const restore=severity*(1-.75*spin)*stability;
+  const nose=clamp(pitchError*3.4,-120,120)*restore;
+  const yawAlign=clamp(yawError*2.8,-100,100)*restore;
+  const buffet=Math.sin(p.stallPhase)*severity*3;
+  const rollDamp=-p.rollRate*severity*.65;
+  const uprightBreak=low*(1-spin)*clamp((p.pitch+10)/30,0,1)*clamp(p.up[1],0,1)*45;
+  if(severity>.35&&p.pitchRate>0&&p.aoa>0)p.pitchRate*=Math.exp(-dt*10);
+  rotateLocal((nose-uprightBreak+buffet)*dt,(rollDamp+p.stallSide*spin*(fighter()?85:65)*(1-.8*recovery)+buffet)*dt,(yawAlign+p.stallSide*spin*(fighter()?38:27)*(1-recovery))*dt);
+
+ }
+ const induced=1.7*Math.pow(67/Math.max(45,ias),2)*(p.ground?clamp(ias/70,0,1):1);
+ const parasitic=.00033*ias*ias;
+ const config=.00030*ias*ias*(p.flaps/20+(p.gear?.5:0)+(p.spoilers?1.35:0));
+ const thrust=p.engine*10.8*Math.pow(air.density,.35);
+ const rolling=p.ground?(.12+(brake?2.8:0)+(p.reverse?1.5:0)):0;
+ let acc=.25*(thrust-parasitic-induced-config)-rolling;
+ if(fighter()){
+  const ab=p.ab?clamp((p.engine-.85)/.15,0,1):0;
+  const jetThrust=(p.engine*7.2+ab*5.8)*Math.pow(air.density,.32);
+  const jetDrag=.000019*ias*ias+.65*Math.pow(70/Math.max(50,ias),2)+1.7*Math.exp(-Math.pow((air.mach-1.05)/.24,2));
+  const extra=.000045*ias*ias*(p.flaps/20+(p.gear?.7:0)+(p.spoilers?1.5:0));
+  acc=jetThrust-jetDrag-extra-rolling;
+  if(p.ground)p.g=1;
+ }
+
+ // Gameplay envelope: respect both the low-altitude CAS and high-altitude Mach limits.
+ if(p.ground){p.v=clamp(p.v+acc*dt,0,air.maxTAS);p.velocity=mul(p.forward,p.v)}
+ else{
+  // Specific forces (N/kg): lift perpendicular to airflow, thrust along nose,
+  // drag opposite velocity and gravity fixed in world coordinates.
+  const flow=p.travel,alpha=p.aoa*rad;
+  const rho=1.225*air.density,q=.5*rho*p.v*p.v;
+  const wingArea=fighter()?27.87:124.6,mass=fighter()?12000:65000;
+  const cl0=fighter()?.10:.24+p.flaps*.018;
+  const clSlope=fighter()?4.1:5.2;
+  const cl=clamp(cl0+clSlope*alpha,fighter()?-1.4:-1.1,fighter()?1.65:1.65+p.flaps*.025)*(1-.82*p.stallLevel);
+  const liftDir=add(p.up,mul(flow,-dot(p.up,flow)));
+  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1);
+  const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
+  const thrustAcc=fighter()?(p.engine*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8:0))*Math.pow(air.density,.32):p.engine*3.8*Math.pow(air.density,.35);
+  const cd=(fighter()?.023:.025)+.045*cl*cl+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+(fighter()?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
+  const drag=q*wingArea/mass*cd;
+  const side=mul(p.right,-clamp(p.slip*rad*q*wingArea/mass*.65,-15,15));
+  const force=add(add(mul(p.forward,thrustAcc),mul(flow,-drag)),add(add(liftForce,side),[0,-9.81,0]));
+  p.velocity=add(p.velocity,mul(force,dt));
+  const speed=Math.hypot(...p.velocity);
+  p.v=Math.min(speed,air.maxTAS);
+  p.travel=speed>.001?mul(p.velocity,1/speed):p.forward.slice();
+  p.velocity=mul(p.travel,p.v);
+  p.g=mix(p.g,lift/9.81,1-Math.exp(-dt*5));
+ }if(fighter()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
+if(p.ground){p.vy=0;if(!p.touch&&p.v>profile().rotation&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=.2;p.travel=unit([Math.sin(p.hd*rad),.025,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
+else{p.vy=p.velocity[1];p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&airData(p.y,p.v).ias<profile().landingMax&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);p.y=0;p.ground=true;p.touch=true;orient(p.hd,0);p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;finish('Flight ended: '+(!p.gear?'landing gear was retracted.':!runway?'you touched down outside the runway.':'unstable or hard landing.')+' Restart to try again.')}}}
+if(p.ground){p.x+=Math.sin(p.hd*rad)*p.v*dt;p.z+=Math.cos(p.hd*rad)*p.v*dt}else{p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt}if(p.ground&&Math.abs(p.x)>38&&p.v>15)finish('Runway excursion. Restart to try again.');if(p.ground&&p.z>2800&&p.v>8)finish('Runway overrun. Restart to try again.');if(p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
