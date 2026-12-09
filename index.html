@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#0b121b;color:#e8f0f6;font-family:system-ui,sans-serif}#fsim{max-width:1200px;margin:auto;background:#101923;overflow:hidden;user-select:none}.top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;gap:8px;flex-wrap:wrap}.brand{font-size:19px;font-weight:800;letter-spacing:1.5px}.sub{font-size:10px;letter-spacing:2px;color:#8ca9bf}button{background:#243647;border:1px solid #3a5266;border-radius:7px;color:#eef6ff;padding:9px 12px;font-weight:650;cursor:pointer;touch-action:none;font-size:12px}button:active,button.held{background:#4478a1}button.active{background:#265674;border-color:#65b3da}.screen{position:relative;overflow:hidden}canvas{width:100%;height:auto;aspect-ratio:1.65;display:block;background:#729fbe}.mode{position:absolute;top:10px;left:10px;background:#102333bb;padding:6px 9px;border-radius:4px;font-size:10px;letter-spacing:1px}.pause{position:absolute;top:8px;right:8px;background:#152638aa}.readings{display:grid;grid-template-columns:repeat(4,1fr);background:#0a121b;border-bottom:1px solid #324657}.read{padding:10px 8px;text-align:center;border-right:1px solid #243342}.read small{display:block;color:#89a5bb;font-size:9px;letter-spacing:1px}.read strong{font-size:clamp(17px,4vw,25px);font-variant-numeric:tabular-nums;color:#f0f7fc}.read em{font-size:9px;color:#8ca9bf;font-style:normal}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;background:#192634}.clabel{color:#91a8bb;font-size:10px;letter-spacing:1.2px;margin-bottom:8px}.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:230px;margin:auto}.pad button{font-size:21px;min-height:43px;padding:4px}.pad .center{font-size:10px}.throttle{width:100%;accent-color:#70bce5;touch-action:pan-x}.systems{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.systems button{padding:9px 4px}.msg{padding:10px 13px;border-top:1px solid #334759;font-size:12px;color:#c6d9e7;line-height:1.5;min-height:38px}.bottom{display:flex;gap:6px;padding:0 12px 12px;flex-wrap:wrap}.bottom button{flex:1}.hint{font-size:11px;color:#849bad;padding:0 13px 12px}@media(min-width:900px){canvas{max-width:1072px;margin:auto;display:block;background:#101923}}
 #flightview{touch-action:none} .settings{margin:0 12px 12px;padding:12px;background:#142231;border:1px solid #344c61;border-radius:8px}.settings[hidden]{display:none}.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.settings label{display:block;font-size:12px;color:#adbfce}.settings input[type=range]{width:100%;accent-color:#70bce5}.bindgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px;margin:12px 0}.bindgrid button{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left}.bindgrid kbd{color:#a8d9f5;font:12px monospace}.inputstatus{font-size:11px;color:#9db5c9;margin-top:8px}.systemreadout{padding:7px 12px;background:#101923;color:#a9bdce;font-size:11px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}#mouseaim{position:absolute;left:50%;top:47%;width:18px;height:18px;border:1px solid #fff;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);display:none}#mouseaim.active{display:block} .screen.mouseflight canvas{cursor:crosshair}
 </style></head><body><main id="fsim">
-<div class="top"><div><div class="brand">FLIGHT / 737</div><div class="sub">FLIGHT SIMULATION</div></div><div><button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button></div></div>
+<div class="top"><div><div class="brand">FLIGHT / 737</div><div class="sub">FLIGHT SIMULATION</div></div><div><button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button> <button id="freeflight">Free flight</button></div></div>
 <div class="screen"><canvas id="flightview" width="990" height="600"></canvas><div class="mode" id="flightmode">FINAL APPROACH · RWY 36</div><span id="mouseaim"></span><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
 <div class="readings"><div class="read"><small>AIRSPEED</small><strong id="speed">130</strong> <em>KT</em></div><div class="read"><small>ALTITUDE</small><strong id="altitude">590</strong> <em>FT</em></div><div class="read"><small>HEADING</small><strong id="heading">360</strong><em>°</em></div><div class="read"><small>VERT. SPEED</small><strong id="vs">−600</strong> <em>FPM</em></div></div>
 <div class="controls"><div><div class="clabel">FLIGHT CONTROLS</div><div class="pad"><span></span><button data-hold="up" aria-label="Pitch up">▲</button><span></span><button data-hold="left" aria-label="Bank left">◀</button><button id="level" class="center">LEVEL</button><button data-hold="right" aria-label="Bank right">▶</button><span></span><button data-hold="down" aria-label="Pitch down">▼</button><span></span></div></div><div><div class="clabel">THROTTLE <span id="powerlabel" style="float:right;color:white">48%</span></div><input id="throttle" aria-label="Throttle" class="throttle" type="range" min="0" max="100" value="48"><div class="systems"><button id="gear" class="active">GEAR DOWN</button><button id="flaps" class="active">FLAPS 20°</button><button id="brake">BRAKES</button><button id="autopilot">AP OFF</button><button id="spoilers">SPEEDBRAKES</button><button id="reverse">REVERSE</button></div></div></div>
@@ -46,7 +46,34 @@ function action(a){
  if(['gear','spoilers','reverse','autopilot','camera','pause'].includes(a))$(a).click()
 }
 
-function reset(m=mode){recenter();mode=m;paused=false;neutral();controls.pitch=controls.roll=controls.yaw=0;p={x:0,z:m==='landing'?-3400:90,y:m==='landing'?180:0,v:m==='landing'?67:0,hd:0,pitch:m==='landing'?-2.8:0,roll:0,vy:m==='landing'?-3.3:0,th:m==='landing'?.48:0,gear:true,flaps:20,brake:false,spoilers:false,reverse:false,trim:0,engine:m==='landing'?.48:0,pitchRate:0,rollRate:0,ap:false,ground:m==='takeoff',ended:false,touch:false};$('throttle').value=p.th*100;$('approach').classList.toggle('active',m==='landing');$('departure').classList.toggle('active',m==='takeoff');$('pause').textContent='Ⅱ';$('flightmode').textContent=m==='landing'?'FINAL APPROACH · RWY 36':'DEPARTURE · RWY 36';msg(m==='landing'?'Maintain 125–145 knots. Keep the runway centered and flare just before landing.':'Set throttle to 100%. At 140 knots, gently pull the nose up.');sync()}
+// Orthonormal body frame: X right, Y up, Z forward. Integrate rotations
+// about the current body axes, never about clamped world Euler angles.
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const add=(a,b)=>a.map((v,i)=>v+b[i]), mul=(a,s)=>a.map(v=>v*s);
+const unit=a=>mul(a,1/(Math.hypot(...a)||1));
+function orient(hd=0,pitch=0){
+ const a=hd*rad,b=pitch*rad;
+ p.forward=[Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)];
+ p.right=[Math.cos(a),0,-Math.sin(a)];p.up=cross(p.forward,p.right);
+ attitude();
+}
+function attitude(){
+ const f=p.forward,r=p.right,u=p.up;
+ if(Math.hypot(f[0],f[2])>1e-6)p.hd=(Math.atan2(f[0],f[2])/rad+360)%360;
+ p.pitch=Math.asin(clamp(f[1],-1,1))/rad;
+ p.roll=Math.atan2(-r[1],u[1])/rad;
+}
+function rotateLocal(pitch,roll,yaw){
+ let f=p.forward,r=p.right,u=p.up;
+ // Nose-up rotation about local right; right bank about local forward.
+ let a=pitch*rad,b=roll*rad,c=yaw*rad;
+ [f,u]=[add(mul(f,Math.cos(a)),mul(u,Math.sin(a))),add(mul(u,Math.cos(a)),mul(f,-Math.sin(a)))];
+ [r,u]=[add(mul(r,Math.cos(b)),mul(u,-Math.sin(b))),add(mul(u,Math.cos(b)),mul(r,Math.sin(b)))];
+ [f,r]=[add(mul(f,Math.cos(c)),mul(r,Math.sin(c))),add(mul(r,Math.cos(c)),mul(f,-Math.sin(c)))];
+ p.forward=unit(f);p.right=unit(cross(u,p.forward));p.up=cross(p.forward,p.right);attitude();
+}
+function reset(m=mode){recenter();mode=m;paused=false;neutral();controls.pitch=controls.roll=controls.yaw=0;p={x:0,z:m==='landing'?-3400:m==='free'?100:90,y:m==='landing'?180:m==='free'?1800:0,v:m==='landing'?67:m==='free'?115:0,hd:0,pitch:m==='landing'?-2.8:0,roll:0,vy:m==='landing'?-3.3:0,th:m==='landing'?.48:m==='free'?.9:0,gear:m!=='free',flaps:m==='free'?0:20,brake:false,spoilers:false,reverse:false,trim:0,engine:m==='landing'?.48:m==='free'?.9:0,pitchRate:0,rollRate:0,ap:false,ground:m==='takeoff',ended:false,touch:false,takeoffComplete:false};orient(p.hd,p.pitch);$('throttle').value=p.th*100;$('approach').classList.toggle('active',m==='landing');$('departure').classList.toggle('active',m==='takeoff');$('freeflight').classList.toggle('active',m==='free');$('pause').textContent='Ⅱ';$('flightmode').textContent=m==='landing'?'FINAL APPROACH · RWY 36':m==='free'?'FREE FLIGHT · AEROBATICS':'DEPARTURE · RWY 36';msg(m==='landing'?'Maintain 125–145 knots. Keep the runway centered and flare just before landing.':m==='free'?'Free flight: S pulls up, W pushes down, A/D roll, Q/E yaw. Try full loops and rolls.':'Set throttle to 100%. At 140 knots, gently pull the nose up.');sync()}
 function msg(t){$('message').textContent=t}
 function sync(){$('gear').textContent='GEAR '+(p.gear?'DOWN':'UP');$('gear').classList.toggle('active',p.gear);$('flaps').textContent='FLAPS '+p.flaps+'°';$('flaps').classList.toggle('active',p.flaps>0);$('brake').classList.toggle('active',p.brake);$('autopilot').textContent='AP '+(p.ap?'ON':'OFF');$('autopilot').classList.toggle('active',p.ap);$('powerlabel').textContent=Math.round(p.th*100)+'%';$('spoilers').classList.toggle('active',p.spoilers);$('reverse').classList.toggle('active',p.reverse);$('reverse').textContent=p.reverse?'REVERSE ON':'REVERSE';$('trimread').textContent='TRIM '+p.trim.toFixed(1)+'°';$('engineread').textContent='ENGINE '+Math.round(p.engine*100)+'%';$('inputread').textContent=padConnected?'GAMEPAD CONNECTED':mouseMode?'MOUSE YOKE ACTIVE':'KEYBOARD READY'}
 function finish(t){p.ended=true;msg(t)}
@@ -65,47 +92,57 @@ function update(dt){
  const brake=p.brake||keys.wheelBrake||gp.brake;
  if(!p.ground)p.reverse=false;
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));
- if(p.ap){
-  let hd=((p.hd+540)%360)-180;
-  p.roll=mix(p.roll,clamp(-hd*.7-p.x*.018,-22,22),dt);
-  p.pitch=mix(p.pitch,mode==='landing'&&!p.touch?-2.8:5,dt*.6);
+ if(p.ap&&!p.ground){
+  const hd=((p.hd+540)%360)-180;
+  const goalPitch=mode==='landing'&&!p.touch?-2.8:5;
+  const goalHeading=clamp(-hd*.8-p.x*.018,-12,12);
+  // AP may level wings and steer explicitly; manual roll never induces yaw.
+  const bankCorrection=clamp(-p.roll*1.8,-35,35);
+  const pitchCorrection=clamp((goalPitch-p.pitch)*1.4,-20,20);
+  rotateLocal(pitchCorrection*dt,bankCorrection*dt,goalHeading*dt);
   p.rollRate=p.pitchRate=0;
  }else{
-  const authority=clamp(p.v/65,.15,1.15);
-  const pitchTarget=controls.pitch*11*settings.pitch*authority+p.trim*.32;
-  const rollTarget=controls.roll*36*settings.roll*authority;
+  const authority=clamp(p.v/65,.15,1.35);
+  const pitchTarget=controls.pitch*24*settings.pitch*authority+p.trim*.32;
+  const rollTarget=controls.roll*75*settings.roll*authority;
   p.pitchRate=mix(p.pitchRate,pitchTarget,1-Math.exp(-dt*4));
   p.rollRate=mix(p.rollRate,rollTarget,1-Math.exp(-dt*4));
-  p.pitch=clamp(p.pitch+p.pitchRate*dt,-20,25);
-  p.roll=clamp(p.roll+p.rollRate*dt,-55,55);
+  if(p.ground){
+   // On wheels only rudder steers. Bank inputs do not steer the aircraft.
+   const heading=p.hd+controls.yaw*settings.yaw*dt*clamp(p.v*.32,0,12);
+   orient(heading,clamp(p.pitch+p.pitchRate*dt,0,12));p.rollRate=0;
+  }else rotateLocal(p.pitchRate*dt,p.rollRate*dt,controls.yaw*settings.yaw*18*authority*dt);
  }
- if(p.ground){p.hd+=clamp(controls.yaw+controls.roll*.55,-1,1)*settings.yaw*dt*clamp(p.v*.32,0,12);p.roll=0;p.rollRate=0;p.pitch=clamp(p.pitch,0,12)}
- else{p.hd+=(Math.tan(p.roll*rad)*9.81/Math.max(p.v,22)/rad+controls.yaw*settings.yaw*3)*dt}
- p.hd=(p.hd+360)%360;
  const drag=.0009*p.v*p.v*(1+p.flaps*.009+(p.gear?.10:0)+(p.spoilers?.55:0));
- const acc=p.engine*10.8-drag-(p.ground?(.30+(brake?7:0)+(p.reverse?4.5:0)):0)-Math.sin(p.pitch*rad)*3;
+ const acc=p.engine*10.8-drag-(p.ground?(.30+(brake?7:0)+(p.reverse?4.5:0)):0)-p.forward[1]*3;
  p.v=clamp(p.v+acc*dt,0,145);
 if(p.ground){p.vy=0;if(!p.touch&&p.v>68&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=.2;msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
-else{let stall=p.flaps>0?51:62;let sink=Math.max(0,stall-p.v)*.38;let target=p.v*Math.sin(p.pitch*rad)-sink-(Math.abs(p.roll)/55)*2-(p.spoilers?1.5:0);p.vy=mix(p.vy,target,clamp(dt*1.2,0,1));p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&p.v<86&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);p.y=0;p.ground=true;p.touch=true;p.pitch=0;p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;finish('Flight ended: '+(!p.gear?'landing gear was retracted.':!runway?'you touched down outside the runway.':'unstable or hard landing.')+' Restart to try again.')}}}
-p.x+=Math.sin(p.hd*rad)*p.v*dt;p.z+=Math.cos(p.hd*rad)*p.v*dt;if(p.ground&&Math.abs(p.x)>38&&p.v>15)finish('Runway excursion. Restart to try again.');if(p.ground&&p.z>2800&&p.v>8)finish('Runway overrun. Restart to try again.');if(p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y>460&&!p.gear)finish('SUCCESS — takeoff and initial climb completed!')}
+else{let stall=p.flaps>0?51:62;let sink=Math.max(0,stall-p.v)*.38;let target=p.v*p.forward[1]-sink-(p.spoilers?1.5:0);p.vy=mix(p.vy,target,clamp(dt*1.2,0,1));p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&p.v<86&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);p.y=0;p.ground=true;p.touch=true;orient(p.hd,0);p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;finish('Flight ended: '+(!p.gear?'landing gear was retracted.':!runway?'you touched down outside the runway.':'unstable or hard landing.')+' Restart to try again.')}}}
+if(p.ground){p.x+=Math.sin(p.hd*rad)*p.v*dt;p.z+=Math.cos(p.hd*rad)*p.v*dt}else{p.x+=p.forward[0]*p.v*dt;p.z+=p.forward[2]*p.v*dt}if(p.ground&&Math.abs(p.x)>38&&p.v>15)finish('Runway excursion. Restart to try again.');if(p.ground&&p.z>2800&&p.v>8)finish('Runway overrun. Restart to try again.');if(p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
 let seed=183;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 const fields=[],buildings=[],trees=[];for(let z=-7000;z<11000;z+=420)for(let x=-5700;x<5700;x+=420){if(Math.abs(x)<250&&z>-400&&z<3300)continue;fields.push({x,z,w:395,d:395,color:['#64845b','#79935d','#718b59','#879961','#5d805b','#9a9c67'][Math.floor(rand()*6)]});if(rand()<.18)trees.push({x:x+rand()*350,z:z+rand()*350,h:8+rand()*12})}
 for(let i=0;i<85;i++){let x=(rand()>.5?1:-1)*(400+rand()*3800),z=-1000+rand()*6500;buildings.push({x,z,w:35+rand()*90,d:35+rand()*100,h:10+rand()*80,col:['#c0c5c2','#b3b9b6','#d2cabb','#929da1'][Math.floor(rand()*4)]})}
 buildings.push({x:130,z:960,w:95,d:470,h:18,col:'#c2ccd0'},{x:245,z:1250,w:170,d:160,h:13,col:'#abbac4'},{x:180,z:1650,w:17,d:17,h:47,col:'#e0e4df'});
 let cam={},chase=null;
 function camera(){
- const hd=p.hd*rad;
- if(!external){cam={x:p.x,y:p.y+3.2,z:p.z,a:hd,b:p.pitch*rad,r:p.roll*rad};return}
- // Orbit about the fuselage center, not the ground reference. Default azimuth
- // is exactly the aircraft heading; no off-axis offset or turn-lag.
- const a=hd+orbitYaw*rad,e=orbitElev*rad,d=zoom*Math.cos(e);
- const targetY=p.y+3.48;
- const cameraY=Math.max(1.8,targetY+zoom*Math.sin(e));
- const actualElev=Math.atan2(cameraY-targetY,d);
- cam={x:p.x-d*Math.sin(a),y:cameraY,z:p.z-d*Math.cos(a),a,b:-actualElev+2.5*rad,r:0};
+ const f=p.forward,r=p.right,u=p.up;
+ if(!external){cam={x:p.x,y:p.y+3.48,z:p.z,right:r,up:u,forward:f};return}
+ // Parallel-transport the chase up axis along the flight direction. Pure roll
+ // does not rotate the camera; vertical flight and inversion remain continuous.
+ let ref=chase?.up||[0,1,0],up=add(ref,mul(f,-dot(ref,f)));
+ if(Math.hypot(...up)<.01)up=add(u,mul(f,-dot(u,f)));
+ up=unit(up);let right=unit(cross(up,f));up=cross(f,right);chase={up};
+ const a=orbitYaw*rad,e=orbitElev*rad;
+ const back=add(mul(f,-Math.cos(a)),mul(right,-Math.sin(a)));
+ const offset=add(mul(back,zoom*Math.cos(e)),mul(up,zoom*Math.sin(e)));
+ const target=[p.x,p.y+3.48,p.z],pos=add(target,offset);pos[1]=Math.max(1.8,pos[1]);
+ const look=unit(add(target,mul(pos,-1)));
+ let cr=unit(cross(up,look));if(Math.hypot(...cr)<.01)cr=right;
+ let cu=cross(look,cr);
+ cam={x:pos[0],y:pos[1],z:pos[2],right:cr,up:cu,forward:look};
 }
-function trans(v){let x=v[0]-cam.x,y=v[1]-cam.y,z=v[2]-cam.z;let xx=x*Math.cos(cam.a)-z*Math.sin(cam.a),zz=x*Math.sin(cam.a)+z*Math.cos(cam.a);return [xx,y*Math.cos(cam.b)-zz*Math.sin(cam.b),y*Math.sin(cam.b)+zz*Math.cos(cam.b)]}
-function proj(v){let x=v[0]*Math.cos(cam.r)-v[1]*Math.sin(cam.r),y=v[0]*Math.sin(cam.r)+v[1]*Math.cos(cam.r);return [cx+F*x/v[2],cy-F*y/v[2]]}
+function trans(v){const d=[v[0]-cam.x,v[1]-cam.y,v[2]-cam.z];return [dot(d,cam.right),dot(d,cam.up),dot(d,cam.forward)]}
+function proj(v){return [cx+F*v[0]/v[2],cy-F*v[1]/v[2]]}
 function poly(v,color){let a=v.map(trans),out=[];for(let i=0;i<a.length;i++){let u=a[i],w=a[(i+1)%a.length],ui=u[2]>=2,wi=w[2]>=2;if(ui)out.push(u);if(ui!==wi){let t=(2-u[2])/(w[2]-u[2]);out.push([mix(u[0],w[0],t),mix(u[1],w[1],t),2])}}if(out.length<3)return;ctx.beginPath();out.map(proj).forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fillStyle=color;ctx.fill()}
 function rect(x,z,w,d,color,y=0){poly([[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d]],color)}
 function box(b){let{x,z,w,d,h,col}=b;poly([[x,0,z],[x+w,0,z],[x+w,h,z],[x,h,z]],'#8d989c');poly([[x+w,0,z],[x+w,0,z+d],[x+w,h,z+d],[x+w,h,z]],'#74848b');poly([[x,0,z],[x,0,z+d],[x,h,z+d],[x,h,z]],col);rect(x,z,w,d,col,h)}
@@ -163,12 +200,7 @@ function wheel(x,y,z,r,w){
 }
 for(let s of [-1,1]){strut(s*3,-2.5,-2.25);wheel(s*3-.27,-3.0,-2.5,.48,.36);wheel(s*3+.27,-3.0,-2.5,.48,.36)}
 strut(0,13,-2.25);wheel(-.23,-3.1,13,.38,.27);wheel(.23,-3.1,13,.38,.27);
-function modelWorld(v){
- const r=p.roll*rad,b=p.pitch*rad,a=p.hd*rad;
- const x=v[0]*Math.cos(r)+v[1]*Math.sin(r),y=-v[0]*Math.sin(r)+v[1]*Math.cos(r);
- const yy=y*Math.cos(b)+v[2]*Math.sin(b),z=-y*Math.sin(b)+v[2]*Math.cos(b);
- return [p.x+x*Math.cos(a)+z*Math.sin(a),p.y+3.48+yy,p.z-x*Math.sin(a)+z*Math.cos(a)]
-}
+function modelWorld(v){return add([p.x,p.y+3.48,p.z],add(add(mul(p.right,v[0]),mul(p.up,v[1])),mul(p.forward,v[2])))}
 function shade(color,n){
  const l=Math.hypot(...n)||1;
  // Two-sided lighting retains detail on thin wing surfaces and the curved body.
@@ -191,17 +223,42 @@ function drawJet(){
  for(const f of sorted)poly(f.world,f.color);
 }
 
-function draw(){camera();ctx.save();ctx.translate(cx,cy);ctx.rotate(-cam.r);let hz=F*Math.tan(cam.b);let sky=ctx.createLinearGradient(0,-650,0,hz+80);sky.addColorStop(0,'#23669b');sky.addColorStop(1,'#c4deec');ctx.fillStyle=sky;ctx.fillRect(-2000,-2000,4000,4000);ctx.fillStyle='#78915f';ctx.fillRect(-2000,hz,4000,2000);line(-2000,hz,2000,hz,'#dde6c8',1);
-for(let i=0;i<8;i++){let x=((i*291-p.hd*5)%1800)-900,y=hz-100-(i%3)*70;ctx.fillStyle='#edf6fb50';ctx.beginPath();ctx.ellipse(x,y,85+(i%4)*25,12,0,0,Math.PI*2);ctx.fill()}ctx.restore();
+const archFaces=[];
+(function buildArch(){
+ const height=760,half=380,k=1.65,centerX=950,centerZ=1250,n=96;
+ const ring=i=>{
+  const t=-1+2*i/n,x=half*t,y=height*(Math.cosh(k)-Math.cosh(k*t))/(Math.cosh(k)-1);
+  const slope=-height*k*Math.sinh(k*t)/(half*(Math.cosh(k)-1));
+  const normal=unit([-slope,1,0]),radius=14+23*Math.pow(Math.abs(t),1.45);
+  return [0,1,2].map(j=>{const a=j*2*Math.PI/3+Math.PI/2;return [centerX+x+normal[0]*radius*Math.cos(a),Math.max(0,y+normal[1]*radius*Math.cos(a)),centerZ+radius*Math.sin(a)]});
+ };
+ for(let i=0;i<n;i++){const a=ring(i),b=ring(i+1);for(let j=0;j<3;j++){let k=(j+1)%3;archFaces.push({v:[a[j],a[k],b[k],b[j]],color:['#e0e6ea','#9aaab5','#c0cbd3'][j]})}}
+})();
+function drawArch(){
+ if(Math.hypot(p.x-950,p.z-1250)>18000)return;
+ const visible=archFaces.map(f=>({f,depth:f.v.reduce((s,v)=>s+trans(v)[2],0)/f.v.length})).sort((a,b)=>b.depth-a.depth);
+ for(const {f} of visible)poly(f.v,f.color);
+}
+// Clip the ground half-plane using world-up direction for every camera ray.
+// Unlike a tangent-based Euler horizon, this works upside down and vertically.
+function drawBackground(){
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#23669b');sky.addColorStop(1,'#c4deec');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ const value=q=>cam.forward[1]+cam.right[1]*(q[0]-cx)/F+cam.up[1]*(cy-q[1])/F;
+ const corners=[[0,0],[W,0],[W,H],[0,H]],out=[];
+ for(let i=0;i<4;i++){const a=corners[i],b=corners[(i+1)%4],av=value(a),bv=value(b);if(av<=0)out.push(a);if((av<=0)!==(bv<=0)){let t=av/(av-bv);out.push([mix(a[0],b[0],t),mix(a[1],b[1],t)])}}
+ if(out.length){ctx.beginPath();out.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fillStyle='#78915f';ctx.fill()}
+}
+function draw(){camera();drawBackground();
 for(const a of fields){if(Math.abs(a.z-p.z)<11000&&Math.abs(a.x-p.x)<8500)rect(a.x,a.z,a.w,a.d,a.color)}
 rect(-650,-100,1300,3500,'#8a9f73');rect(-39,-35,78,2870,'#5b6366');rect(-32,0,64,2800,'#454d55',.03);rect(-30,0,2,2800,'#f0efdc',.06);rect(28,0,2,2800,'#f0efdc',.06);rect(95,50,18,2700,'#687277');rect(113,760,240,780,'#8a9295');rect(105,1000,180,20,'#ddbb54',.08);
 for(let z=70;z<2700;z+=65)rect(-.7,z,1.4,31,'#e7e8e2',.08);for(let i=0;i<8;i++){let x=-25+i*7;rect(x,12,3.5,28,'#f6f5e9',.08);rect(x,2755,3.5,28,'#f6f5e9',.08)}
 for(let s of [-1,1]){rect(s*13-3,300,6,45,'#f0f0e6',.08);for(let z=0;z<2800;z+=90){let q=trans([s*35,.3,z]);if(q[2]>5){let a=proj(q);ctx.fillStyle='#fffbd2';ctx.fillRect(a[0]-1.5,a[1]-1.5,3,3)}}}
 for(let i=0;i<4;i++){let q=trans([-43-i*4,.7,280]);if(q[2]>4){let a=proj(q);let glide=Math.atan2(p.y,Math.max(1,280-p.z))/rad;ctx.fillStyle=glide>3.7?'#fff':glide<2.5?'#ff4945':i<2?'#fff':'#ff4945';ctx.beginPath();ctx.arc(...a,3.4,0,Math.PI*2);ctx.fill()}}
 buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).sort((a,b)=>Math.hypot(b.x-p.x,b.z-p.z)-Math.hypot(a.x-p.x,a.z-p.z)).forEach(box);for(const t of trees){if(Math.hypot(t.x-p.x,t.z-p.z)>2200)continue;poly([[t.x-4,0,t.z],[t.x+4,0,t.z],[t.x,t.h,t.z]],'#456a48')}
+drawArch();
 if(external){drawJet()}
 else{ctx.fillStyle='#18242e';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(39,0);ctx.lineTo(114,H*.82);ctx.lineTo(W-114,H*.82);ctx.lineTo(W-39,0);ctx.lineTo(W,0);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();line(114,H*.82,W-114,H*.82,'#334553',5);for(let i=0;i<3;i++){let x=W/2+(i-1)*133,y=H*.91;ctx.fillStyle='#080f17';ctx.fillRect(x-59,y-36,118,70);text(['IAS','ATTITUDE','ALT'][i],x,y-17,12,'#829aab');text([Math.round(p.v*1.94384),Math.round(p.pitch)+'°',Math.round(p.y*3.28084)][i],x,y+12,24,'#a8e9e8')}}
-ctx.save();ctx.translate(cx,cy);ctx.rotate(-p.roll*rad);for(let deg=-20;deg<=20;deg+=5){let y=(p.pitch-deg)*10;if(Math.abs(y)>190)continue;let l=deg===0?65:deg%10===0?43:23;line(-l,y,-13,y,'#b9fbd9aa');line(13,y,l,y,'#b9fbd9aa');if(deg!==0&&deg%10===0){text(deg,-l-18,y+4,11);text(deg,l+18,y+4,11)}}ctx.restore();line(cx-38,cy,cx-13,cy);line(cx+13,cy,cx+38,cy);line(cx-13,cy,cx-13,cy+7);line(cx+13,cy,cx+13,cy+7);ctx.strokeStyle='#d1ffe3';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.stroke();
+if(!external){ctx.save();ctx.translate(cx,cy);ctx.rotate(-p.roll*rad);for(let deg=-20;deg<=20;deg+=5){let y=(p.pitch-deg)*10;if(Math.abs(y)>190)continue;let l=deg===0?65:deg%10===0?43:23;line(-l,y,-13,y,'#b9fbd9aa');line(13,y,l,y,'#b9fbd9aa');if(deg!==0&&deg%10===0){text(deg,-l-18,y+4,11);text(deg,l+18,y+4,11)}}ctx.restore();line(cx-38,cy,cx-13,cy);line(cx+13,cy,cx+38,cy);line(cx-13,cy,cx-13,cy+7);line(cx+13,cy,cx+13,cy+7);ctx.strokeStyle='#d1ffe3';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.stroke();}
 ctx.fillStyle='#183b3a99';ctx.fillRect(65,cy-20,76,39);ctx.fillRect(W-141,cy-20,76,39);text(Math.round(p.v*1.94384),103,cy+7,24);text(Math.round(p.y*3.28084),W-103,cy+7,24);text('KNOTS',103,cy-29,11);text('FEET',W-103,cy-29,11);text(String(Math.round(p.hd)||360).padStart(3,'0')+'°',cx,40,23);line(cx-85,49,cx+85,49);for(let i=-4;i<=4;i++)line(cx+i*20,49,cx+i*20,55);
 if(p.v<51&&!p.ground&&!p.ended)text('STALL — INCREASE AIRSPEED',cx,88,19,'#ffb269');if(p.y<100&&!p.gear&&!p.ground)text('LANDING GEAR',cx,111,17,'#ffb269');let dist=Math.max(0,-p.z)/1852;text(mode==='landing'&&!p.touch?'RWY 36  '+dist.toFixed(1)+' NM':'RWY 36',cx,H*.78,15);if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':$('message').textContent.startsWith('SUCCESS')?'FLIGHT COMPLETE':'FLIGHT ENDED',cx,H*.34,33,'#ffffff');text(paused?'Tap pause to continue':'Tap restart to fly again',cx,H*.42,17,'#d3e3ef')}
 $('speed').textContent=Math.round(p.v*1.94384);$('altitude').textContent=Math.round(p.y*3.28084).toLocaleString();$('heading').textContent=String(Math.round(p.hd)||360).padStart(3,'0');$('vs').textContent=(p.vy>0?'+':'')+Math.round(p.vy*196.85/10)*10;sync()}
@@ -214,9 +271,9 @@ $('brake').onclick=()=>{p.brake=!p.brake;sync()};
 $('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
 $('reverse').onclick=()=>{if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
 $('autopilot').onclick=()=>{p.ap=!p.ap;sync()};
-$('level').onclick=()=>{p.roll=0;p.pitch=0;p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
+$('level').onclick=()=>{orient(p.hd,0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
 $('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
-$('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');
+$('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');$('freeflight').onclick=()=>reset('free');
 $('camera').onclick=()=>{external=!external;recenter();$('camera').textContent=external?'Cockpit camera':'Change camera'};
 $('mousemode').onclick=toggleMouse;
 $('settingsToggle').onclick=()=>{$('settings').hidden=!$('settings').hidden;neutral()};
