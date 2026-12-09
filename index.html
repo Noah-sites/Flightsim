@@ -8,7 +8,7 @@
 <div class="screen"><canvas id="flightview" width="990" height="600"></canvas><div class="mode" id="flightmode">FINAL APPROACH · RWY 36</div><span id="mouseaim"></span><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
 <div class="readings"><div class="read"><small>AIRSPEED</small><strong id="speed">130</strong> <em>KT</em></div><div class="read"><small>ALTITUDE</small><strong id="altitude">590</strong> <em>FT</em></div><div class="read"><small>HEADING</small><strong id="heading">360</strong><em>°</em></div><div class="read"><small>VERT. SPEED</small><strong id="vs">−600</strong> <em>FPM</em></div></div>
 <div class="controls"><div><div class="clabel">FLIGHT CONTROLS</div><div class="pad"><span></span><button data-hold="up" aria-label="Pitch up">▲</button><span></span><button data-hold="left" aria-label="Bank left">◀</button><button id="level" class="center">LEVEL</button><button data-hold="right" aria-label="Bank right">▶</button><span></span><button data-hold="down" aria-label="Pitch down">▼</button><span></span></div></div><div><div class="clabel">THROTTLE <span id="powerlabel" style="float:right;color:white">48%</span></div><input id="throttle" aria-label="Throttle" class="throttle" type="range" min="0" max="100" value="48"><div class="systems"><button id="gear" class="active">GEAR DOWN</button><button id="flaps" class="active">FLAPS 20°</button><button id="brake">BRAKES</button><button id="autopilot">AP OFF</button><button id="spoilers">SPEEDBRAKES</button><button id="reverse">REVERSE</button></div></div></div>
-<div class="systemreadout"><span id="trimread">TRIM 0.0°</span><span id="engineread">ENGINE 48%</span><span id="inputread">KEYBOARD READY</span></div><div class="msg" id="message"></div><div class="bottom"><button id="reset">↻ Restart flight</button><button id="camera">Change camera</button><button id="mousemode">Mouse yoke: Off</button><button id="settingsToggle">Controls</button></div>
+<div class="systemreadout"><span id="trimread">TRIM 0.0°</span><span id="engineread">ENGINE 48%</span><span id="inputread">KEYBOARD READY</span></div><div class="msg" id="message"></div><div class="bottom"><button id="reset">↻ Restart flight</button><button id="camera">Change camera</button><button id="mousemode">Mouse yoke: Off</button><button id="settingsToggle">Controls</button><label style="display:flex;align-items:center;gap:5px;font-size:12px"><input type="checkbox" id="landmarkLabels" checked> Landmark labels</label></div>
 <section id="settings" class="settings" hidden><div class="settings-grid"><label>Pitch sensitivity <span id="pitchVal"></span><input id="pitchSens" type="range" min="30" max="180" value="100"></label><label>Roll sensitivity <span id="rollVal"></span><input id="rollSens" type="range" min="30" max="180" value="100"></label><label>Rudder sensitivity <span id="yawVal"></span><input id="yawSens" type="range" min="30" max="180" value="100"></label><label>Mouse sensitivity <span id="mouseVal"></span><input id="mouseSens" type="range" min="30" max="180" value="100"></label><label><input id="invert" type="checkbox"> Invert mouse pitch</label></div><div class="inputstatus">Click a key binding, then press its replacement. Duplicate bindings swap automatically.</div><div class="bindgrid" id="bindgrid"></div><button id="defaults">Restore default controls</button><div class="inputstatus">Gamepad: left stick pitch/roll · right stick X rudder · triggers throttle · A brake · B gear · X/Y flaps · LB speedbrakes · RB reverse · View camera · Menu pause.</div></section>
 <div class="hint">W/S pitch down/up · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space brakes · C camera · M mouse yoke. Right-drag to orbit, scroll to zoom, double-click to recenter. Open Controls for all bindings. Original simplified simulator.</div></main>
 <script>
@@ -241,6 +241,112 @@ function drawArch(){
 }
 // Clip the ground half-plane using world-up direction for every camera ray.
 // Unlike a tangent-based Euler horizon, this works upside down and vertically.
+
+/* Low-poly sightseeing world. Geometry is generated once, culled by landmark,
+   and depth-sorted as a single mesh batch rather than per individual structure. */
+const landmarks=[];
+function landmark(name,x,z,scale,build){
+ const faces=[];const emit=(v,color)=>faces.push({v:v.map(q=>[x+q[0]*scale,q[1]*scale,z+q[2]*scale]),color});
+ const box=(x,y,z,w,h,d,c)=>{const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],e=[x+w/2,y,z+d/2],g=[x-w/2,y,z+d/2],top=v=>[v[0],v[1]+h,v[2]];for(const [u,v] of [[a,b],[b,e],[e,g],[g,a]])emit([u,v,top(v),top(u)],c);emit([a,b,e,g].map(top),c)};
+ const tower=(x,z,rings,c,n=12)=>{const rr=rings.map(([y,r,dx=0,dz=0])=>Array.from({length:n},(_,i)=>{let a=i*Math.PI*2/n;return[x+dx+r*Math.cos(a),y,z+dz+r*Math.sin(a)]}));for(let j=0;j<rr.length-1;j++)for(let i=0;i<n;i++)emit([rr[j][i],rr[j][(i+1)%n],rr[j+1][(i+1)%n],rr[j+1][i]],c);emit(rr[rr.length-1],c)};
+ const beam=(a,b,r,c,n=6)=>{let d=unit(add(b,mul(a,-1))),u=unit(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u);let ring=p=>Array.from({length:n},(_,i)=>add(p,add(mul(u,r*Math.cos(i*2*Math.PI/n)),mul(v,r*Math.sin(i*2*Math.PI/n)))));let aa=ring(a),bb=ring(b);for(let i=0;i<n;i++)emit([aa[i],aa[(i+1)%n],bb[(i+1)%n],bb[i]],c);emit(bb,c)};
+ const dome=(x,y,z,r,h,c)=>tower(x,z,[[y,r*.86],[y+h*.20,r],[y+h*.53,r*.87],[y+h*.80,r*.48],[y+h,0]],c,20);
+ const clock=(x,y,z,r,c)=>{let points=Array.from({length:20},(_,i)=>[x+r*Math.cos(i*2*Math.PI/20),y+r*Math.sin(i*2*Math.PI/20),z]);emit(points,c);beam([x,y,z-.2],[x,y+r*.72,z-.2],.55,'#343a3e');beam([x,y,z-.2],[x+r*.51,y+r*.18,z-.2],.55,'#343a3e')};
+ build({emit,box,tower,beam,dome,clock});
+ let height=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>v[1]))));
+ let radius=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>Math.hypot(v[0]-x,v[2]-z)))));
+ landmarks.push({name,x,z,height,radius,faces});
+}
+const stone='#d3b991',white='#e8e5db',steel='#b8c8d3',green='#79a690';
+function lattice({beam,box},h,b,c,accent=c){
+ const levels=[0,.22,.44,.67,.85,1].map((t,i)=>({y:t*h,r:b*[1,.68,.40,.23,.13,.045][i]}));
+ for(let i=0;i<levels.length-1;i++){
+  const l=levels[i],u=levels[i+1];
+  for(let s of [-1,1])for(let t of [-1,1]){
+   const a=[s*l.r,l.y,t*l.r],b=[s*u.r,u.y,t*u.r];beam(a,b,Math.max(1,l.r*.075),c);
+   beam(a,[-s*u.r,u.y,t*u.r],Math.max(.65,l.r*.034),accent);
+   beam(a,[s*u.r,u.y,-t*u.r],Math.max(.65,l.r*.034),accent);
+   beam([s*l.r,l.y,t*l.r],[-s*l.r,l.y,t*l.r],Math.max(.7,l.r*.05),c);
+  }
+ }
+ for(let i of [1,2,4]){const l=levels[i];box(0,l.y-2,0,l.r*2.5,4,l.r*2.5,c)}
+ beam([0,h,0],[0,h*1.1,0],1.5,accent);
+}
+landmark('Eiffel Tower',-1450,1250,2.2,g=>lattice(g,300,58,'#82664f','#a38b71'));
+landmark('Great Pyramid of Giza',-2650,2550,2.2,({emit,box})=>{
+ const b=115;for(let i=0;i<4;i++){let a=i*Math.PI/2+Math.PI/4,d=a+Math.PI/2;emit([[Math.cos(a)*b*1.414,0,Math.sin(a)*b*1.414],[Math.cos(d)*b*1.414,0,Math.sin(d)*b*1.414],[0,147,0]],i%2?'#c8ac7b':'#dfc697')}
+ for(let i=0;i<8;i++){let t=i/8,y=t*147,r=115*(1-t);box(0,y,0,r*2,.6,r*2,'#d7bd8d')}
+});
+landmark('Statue of Liberty',-2350,-900,4,({box,tower,beam})=>{
+ box(0,0,0,34,9,34,stone);box(0,9,0,22,25,22,'#a69d90');box(0,34,0,26,4,26,stone);
+ tower(0,0,[[38,8],[45,7],[62,5],[70,5]],green,12);tower(0,0,[[69,3],[71,4],[77,3.7],[79,1.8]],green,12);
+ beam([4,65,0],[10,77,0],2.4,green);beam([10,77,0],[10,88,0],2,green);tower(10,0,[[86,2.5],[89,2.5],[94,.4]],'#e8bd63');
+ beam([-4,65,0],[-6,56,3],2.5,green);box(-6,54,4,5,9,2,'#6f9784');
+ for(let i=0;i<7;i++){let a=i*2*Math.PI/7;beam([3*Math.cos(a),77,3*Math.sin(a)],[6*Math.cos(a),81,6*Math.sin(a)],.45,green)}
+});
+landmark('Big Ben',-1050,-1450,3,({box,tower,clock})=>{
+ box(0,0,0,12,76,12,stone);for(let x of [-5,5])for(let z of [-5,5])box(x,0,z,1.4,82,1.4,'#b49c75');box(0,74,0,15,10,15,'#c4ad84');
+ clock(0,79,-7.6,4.3,'#f7f1d7');box(0,84,0,14,3,14,'#8b795c');tower(0,0,[[87,9],[102,0]],'#655d51',4);tower(0,0,[[102,1],[106,0]],'#79664c',8);
+});
+landmark('Leaning Tower of Pisa',-3350,-2200,4.5,({tower,beam})=>{
+ for(let i=0;i<8;i++){let y=i*7,dx=y*.075; tower(0,0,[[y,7,dx],[y+1,7.2,dx],[y+1.3,6.1,dx],[y+6.4,6.1,dx],[y+7,7.1,dx]],white,18);
+ for(let j=0;j<12;j++){let a=j*Math.PI/6;beam([dx+6.35*Math.cos(a),y+1.3,6.35*Math.sin(a)],[dx+.45+6.35*Math.cos(a),y+6.4,6.35*Math.sin(a)],.43,'#f5f0df')}}
+});
+landmark('Christ the Redeemer',-1550,3750,5,({box,tower,beam})=>{
+ box(0,0,0,11,8,10,'#827f75');tower(0,0,[[8,5],[13,4],[25,3],[29,3]],white,12);beam([-3,27,0],[-14,26,0],1.9,white);beam([3,27,0],[14,26,0],1.9,white);tower(0,0,[[29,1.6],[30,2.2],[34,2],[35,.7]],white,12);
+});
+landmark('Taj Mahal',2600,3150,3.4,({box,tower,dome})=>{
+ box(0,0,0,100,4,100,white);box(0,4,0,56,26,56,'#f0eee6');dome(0,30,0,20,24,'#f7f5ee');tower(0,0,[[53,1.2],[59,0]],'#c7a96e',10);
+ for(let x of [-18,18])for(let z of [-18,18])dome(x,30,z,7,10,white);
+ for(let x of [-44,44])for(let z of [-44,44]){tower(x,z,[[4,3.6],[16,3],[18,3.7],[30,2.8],[32,3.7],[43,2.4],[45,3.3]],white,12);dome(x,45,z,3.2,5,white)}
+ box(0,4,-28.15,14,16,.3,'#7f857f');
+});
+landmark('Sydney Opera House',-3500,650,3.7,({box,emit})=>{
+ box(0,0,0,100,6,65,'#a5a29a');
+ for(let j=0;j<5;j++){let x=-37+j*17,h=22+12*Math.sin((j+1)*Math.PI/6);for(let i=0;i<10;i++){
+ let t=i/10,u=(i+1)/10;const v=(s,k)=>[x+s*12*Math.sin(Math.PI*k),6+h*Math.sin(Math.PI*k*.85),-20+45*k];emit([v(-1,t),v(0,t),v(0,u),v(-1,u)],'#faf7eb');emit([v(0,t),v(1,t),v(1,u),v(0,u)],'#dce4e3');
+ }}
+});
+landmark('Burj Khalifa',3950,4500,1.1,({tower,box})=>{
+ tower(0,0,[[0,32],[165,30],[165,25],[315,25],[315,20],[465,20],[465,14],[590,14],[590,8],[705,8],[705,3],[828,0]],steel,12);
+ for(let i=0;i<3;i++){let a=i*2*Math.PI/3;for(let j=0;j<5;j++){let r=37-j*5;box(r*Math.cos(a),0,r*Math.sin(a),22-j*2,140+j*75,22-j*2,'#95acba')}}
+});
+landmark('Tokyo Tower',1900,-2450,1.8,g=>lattice(g,300,45,'#d9543b','#f1e9dc'));
+landmark('Colosseum',3500,-750,3,({emit,box})=>{
+ const n=36;for(let tier=0;tier<3;tier++)for(let i=0;i<n;i++){if(tier===2&&i>15&&i<27)continue;let a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n,m=(a+b)/2,y=tier*14;const v=(t,h,r=1)=>[Math.cos(t)*80*r,h,Math.sin(t)*60*r];emit([v(a,y+10),v(b,y+10),v(b,y+14),v(a,y+14)],stone);emit([v(a,y),v(a+.035,y),v(a+.035,y+10),v(a,y+10)],'#c2a989');emit([v(b-.035,y),v(b,y),v(b,y+10),v(b-.035,y+10)],'#c2a989');emit([v(a,y+14),v(b,y+14),v(b,y+14,.85),v(a,y+14,.85)],'#c7b28e');}
+});
+landmark('CN Tower',-4100,4300,1.5,({tower})=>{
+ tower(0,0,[[0,15],[100,12],[320,7],[350,8]],'#c7c9c6',12);tower(0,0,[[335,9],[342,25],[355,25],[365,16],[372,8]],'#c6d5da',20);tower(0,0,[[372,5],[446,5],[446,2],[553,0]],'#e6e5de',12);
+});
+landmark('Space Needle',-4350,-850,2.6,({tower,beam})=>{
+ for(let i=0;i<3;i++){let a=i*2*Math.PI/3;beam([20*Math.cos(a),0,20*Math.sin(a)],[5*Math.cos(a),120,5*Math.sin(a)],2.5,white)}
+ tower(0,0,[[0,5],[125,4],[139,17],[144,23],[150,20],[156,9],[160,3]],steel,20);tower(0,0,[[160,2],[184,0]],white,10);
+});
+landmark('Petronas Towers',4950,2000,1.4,({tower,box})=>{
+ for(let x of [-38,38]){tower(x,0,[[0,23],[170,23],[170,20],[245,20],[245,17],[315,17],[315,13],[370,13],[370,8],[407,8],[452,0]],steel,16);for(let y=15;y<370;y+=15)tower(x,0,[[y, y<170?23.5:y<245?20.5:y<315?17.5:13.5],[y+1,y<170?23.5:y<245?20.5:y<315?17.5:13.5]],'#d9e0e3',16)}
+ box(0,170,0,76,9,8,'#d6dde2');
+});
+landmark('Moai of Rapa Nui',1050,-4150,7,({box,emit})=>{
+ box(0,0,0,19,3,16,'#776f60');
+ for(let x of [-6,0,6]){box(x,3,0,4.2,5,4,'#82796d');box(x,8,0,3.5,6,3.3,'#9a9081');box(x,10.8,-2,1.1,2.2,1.2,'#a09685');box(x,12.2,-1.8,3.2,.7,.8,'#71695d');box(x,8.8,-1.8,2.5,.35,.6,'#6c655b')}
+});
+function drawWorldLandmarks(){
+ const batch=[];
+ for(const l of landmarks){
+  if(Math.hypot(p.x-l.x,p.z-l.z)>14000)continue;
+  const q=trans([l.x,l.height*.5,l.z]),r=Math.hypot(l.radius,l.height*.5);
+  if(q[2]+r<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+r*1.5||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+r*1.5)continue;
+  for(const f of l.faces){let v=f.v.map(trans),depth=v.reduce((s,q)=>s+q[2],0)/v.length;if(v.every(q=>q[2]<2))continue;const a=add(f.v[1],mul(f.v[0],-1)),b=add(f.v[2],mul(f.v[0],-1));batch.push({f,depth,color:shade(f.color,cross(a,b))})}
+ }
+ batch.sort((a,b)=>b.depth-a.depth);for(const {f,color} of batch)poly(f.v,color);
+}
+function drawLandmarkLabels(){
+ if(!$('landmarkLabels').checked)return;
+ const list=[...landmarks,{name:'Gateway Arch',x:950,z:1250,height:760}];
+ for(const l of list){const q=trans([l.x,l.height+20,l.z]);if(q[2]<100||q[2]>10000)continue;const [x,y]=proj(q);if(x<60||x>W-60||y<65||y>H-110)continue;
+ ctx.font='12px system-ui';let w=ctx.measureText(l.name).width+14;ctx.fillStyle='#101923d9';ctx.fillRect(x-w/2,y-16,w,21);text(l.name,x,y,12,'#edf6fc');}
+}
+
 function drawBackground(){
  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#23669b');sky.addColorStop(1,'#c4deec');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
  const value=q=>cam.forward[1]+cam.right[1]*(q[0]-cx)/F+cam.up[1]*(cy-q[1])/F;
@@ -254,12 +360,14 @@ rect(-650,-100,1300,3500,'#8a9f73');rect(-39,-35,78,2870,'#5b6366');rect(-32,0,6
 for(let z=70;z<2700;z+=65)rect(-.7,z,1.4,31,'#e7e8e2',.08);for(let i=0;i<8;i++){let x=-25+i*7;rect(x,12,3.5,28,'#f6f5e9',.08);rect(x,2755,3.5,28,'#f6f5e9',.08)}
 for(let s of [-1,1]){rect(s*13-3,300,6,45,'#f0f0e6',.08);for(let z=0;z<2800;z+=90){let q=trans([s*35,.3,z]);if(q[2]>5){let a=proj(q);ctx.fillStyle='#fffbd2';ctx.fillRect(a[0]-1.5,a[1]-1.5,3,3)}}}
 for(let i=0;i<4;i++){let q=trans([-43-i*4,.7,280]);if(q[2]>4){let a=proj(q);let glide=Math.atan2(p.y,Math.max(1,280-p.z))/rad;ctx.fillStyle=glide>3.7?'#fff':glide<2.5?'#ff4945':i<2?'#fff':'#ff4945';ctx.beginPath();ctx.arc(...a,3.4,0,Math.PI*2);ctx.fill()}}
-buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).sort((a,b)=>Math.hypot(b.x-p.x,b.z-p.z)-Math.hypot(a.x-p.x,a.z-p.z)).forEach(box);for(const t of trees){if(Math.hypot(t.x-p.x,t.z-p.z)>2200)continue;poly([[t.x-4,0,t.z],[t.x+4,0,t.z],[t.x,t.h,t.z]],'#456a48')}
+buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000&&!landmarks.some(l=>Math.hypot(b.x+b.w/2-l.x,b.z+b.d/2-l.z)<l.radius+90)).sort((a,b)=>Math.hypot(b.x-p.x,b.z-p.z)-Math.hypot(a.x-p.x,a.z-p.z)).forEach(box);for(const t of trees){if(Math.hypot(t.x-p.x,t.z-p.z)>2200)continue;poly([[t.x-4,0,t.z],[t.x+4,0,t.z],[t.x,t.h,t.z]],'#456a48')}
 drawArch();
+drawWorldLandmarks();
 if(external){drawJet()}
 else{ctx.fillStyle='#18242e';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(39,0);ctx.lineTo(114,H*.82);ctx.lineTo(W-114,H*.82);ctx.lineTo(W-39,0);ctx.lineTo(W,0);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();line(114,H*.82,W-114,H*.82,'#334553',5);for(let i=0;i<3;i++){let x=W/2+(i-1)*133,y=H*.91;ctx.fillStyle='#080f17';ctx.fillRect(x-59,y-36,118,70);text(['IAS','ATTITUDE','ALT'][i],x,y-17,12,'#829aab');text([Math.round(p.v*1.94384),Math.round(p.pitch)+'°',Math.round(p.y*3.28084)][i],x,y+12,24,'#a8e9e8')}}
 if(!external){ctx.save();ctx.translate(cx,cy);ctx.rotate(-p.roll*rad);for(let deg=-20;deg<=20;deg+=5){let y=(p.pitch-deg)*10;if(Math.abs(y)>190)continue;let l=deg===0?65:deg%10===0?43:23;line(-l,y,-13,y,'#b9fbd9aa');line(13,y,l,y,'#b9fbd9aa');if(deg!==0&&deg%10===0){text(deg,-l-18,y+4,11);text(deg,l+18,y+4,11)}}ctx.restore();line(cx-38,cy,cx-13,cy);line(cx+13,cy,cx+38,cy);line(cx-13,cy,cx-13,cy+7);line(cx+13,cy,cx+13,cy+7);ctx.strokeStyle='#d1ffe3';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.stroke();}
 ctx.fillStyle='#183b3a99';ctx.fillRect(65,cy-20,76,39);ctx.fillRect(W-141,cy-20,76,39);text(Math.round(p.v*1.94384),103,cy+7,24);text(Math.round(p.y*3.28084),W-103,cy+7,24);text('KNOTS',103,cy-29,11);text('FEET',W-103,cy-29,11);text(String(Math.round(p.hd)||360).padStart(3,'0')+'°',cx,40,23);line(cx-85,49,cx+85,49);for(let i=-4;i<=4;i++)line(cx+i*20,49,cx+i*20,55);
+drawLandmarkLabels();
 if(p.v<51&&!p.ground&&!p.ended)text('STALL — INCREASE AIRSPEED',cx,88,19,'#ffb269');if(p.y<100&&!p.gear&&!p.ground)text('LANDING GEAR',cx,111,17,'#ffb269');let dist=Math.max(0,-p.z)/1852;text(mode==='landing'&&!p.touch?'RWY 36  '+dist.toFixed(1)+' NM':'RWY 36',cx,H*.78,15);if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':$('message').textContent.startsWith('SUCCESS')?'FLIGHT COMPLETE':'FLIGHT ENDED',cx,H*.34,33,'#ffffff');text(paused?'Tap pause to continue':'Tap restart to fly again',cx,H*.42,17,'#d3e3ef')}
 $('speed').textContent=Math.round(p.v*1.94384);$('altitude').textContent=Math.round(p.y*3.28084).toLocaleString();$('heading').textContent=String(Math.round(p.hd)||360).padStart(3,'0');$('vs').textContent=(p.vy>0?'+':'')+Math.round(p.vy*196.85/10)*10;sync()}
 function loop(t){let dt=last?Math.min((t-last)/1000,.05):0;last=t;update(dt);draw();requestAnimationFrame(loop)}
