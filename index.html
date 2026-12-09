@@ -145,18 +145,21 @@ let cam={},chase=null;
 function camera(){
  const f=p.forward,r=p.right,u=p.up;
  if(!external){cam={x:p.x,y:p.y+3.48,z:p.z,right:r,up:u,forward:f};return}
- // Parallel-transport the chase up axis along the flight direction. Pure roll
- // does not rotate the camera; vertical flight and inversion remain continuous.
- let ref=chase?.up||[0,1,0],up=add(ref,mul(f,-dot(ref,f)));
- if(Math.hypot(...up)<.01)up=add(u,mul(f,-dot(u,f)));
- up=unit(up);let right=unit(cross(up,f));up=cross(f,right);chase={up};
- const a=orbitYaw*rad,e=orbitElev*rad;
- const back=add(mul(f,-Math.cos(a)),mul(right,-Math.sin(a)));
- const offset=add(mul(back,zoom*Math.cos(e)),mul(up,zoom*Math.sin(e)));
- const target=[p.x,p.y+3.48,p.z],pos=add(target,offset);pos[1]=Math.max(1.8,pos[1]);
+ // World-stabilized chase: follow horizontal heading, never aircraft roll or pitch.
+ const horizontal=Math.hypot(f[0],f[2]);
+ const now=performance.now(),dt=chase?Math.min(.1,Math.max(0,(now-chase.time)/1000)):0;
+ let heading=chase?.heading ?? (horizontal>.15?Math.atan2(f[0],f[2]):p.hd*rad);
+ if(horizontal>.25){
+  const desired=Math.atan2(f[0],f[2]);
+  const delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));
+  heading+=delta*(1-Math.exp(-dt*3.5));
+ }
+ chase={heading,time:now};
+ const a=heading+orbitYaw*rad,e=orbitElev*rad;
+ const target=[p.x,p.y+3.48,p.z];
+ const pos=[target[0]-Math.sin(a)*zoom*Math.cos(e),Math.max(1.8,target[1]+zoom*Math.sin(e)),target[2]-Math.cos(a)*zoom*Math.cos(e)];
  const look=unit(add(target,mul(pos,-1)));
- let cr=unit(cross(up,look));if(Math.hypot(...cr)<.01)cr=right;
- let cu=cross(look,cr);
+ const cr=unit(cross([0,1,0],look)),cu=cross(look,cr);
  cam={x:pos[0],y:pos[1],z:pos[2],right:cr,up:cu,forward:look};
 }
 function trans(v){const d=[v[0]-cam.x,v[1]-cam.y,v[2]-cam.z];return [dot(d,cam.right),dot(d,cam.up),dot(d,cam.forward)]}
