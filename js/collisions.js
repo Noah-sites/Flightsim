@@ -63,15 +63,42 @@ function interpolatePose(a,b,t){
  return {center:interp(a.center,b.center),forward,right,up:cross(forward,right)};
 }
 function posePoint(v,q){return add(q.center,add(add(mul(q.right,v[0]),mul(q.up,v[1])),mul(q.forward,v[2])))}
-function crash(hit){p.v=0;p.vy=0;p.engine=0;p.th=0;$('throttle').value=0;finish('Collision — '+hit+'. Restart to fly again.')}
+function wingSide(v){if(rocket())return 0;const x=v.reduce((s,q)=>s+q[0],0)/v.length,z=v.reduce((s,q)=>s+q[2],0)/v.length;return Math.abs(x)>(fighter()?1.45:3.5)&&z>(fighter()?-4.1:-9)?Math.sign(x):0}
+function missingWing(v){const side=wingSide(v);return side&&p.lostWings?.includes(side)}
+function shearWing(side,hit){
+ if(!side||p.lostWings?.includes(side))return false;
+ (p.lostWings??=[]).push(side);
+ const faces=(fighter()?f16Faces.concat(fighterDynamic(false)):jetFaces).filter(f=>wingSide(f.v)===side);
+ const center=[p.x,p.y+profile().height,p.z];
+ (p.debris??=[]).push({faces:faces.map(f=>({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))})),center,velocity:add(p.velocity||mul(p.forward,p.v),mul(p.right,side*5)),angle:0});
+ p.ap=false;msg('WING SEPARATION — '+hit);return true;
+}
+function crash(hit){
+ if(rocket()){p.v=0;p.vy=0;p.engine=0;p.th=0;finish('Collision — '+hit);return}
+ if(p.crashing)return;
+ p.crashing=true;p.ap=false;p.th=0;p.engine=0;p.ab=false;p.engineOut=true;
+ p.velocity=mul(p.velocity||mul(p.forward,p.v),.45);p.crashSpin=25+Math.min(100,p.v*.4);
+ $('throttle').value=0;msg('CRASH — '+hit);
+}
+function updateWreck(dt){
+ p.velocity=add(p.velocity,[0,-9.81*dt,0]);
+ p.velocity=mul(p.velocity,Math.exp(-dt*(p.y<=0?3:.35)));
+ p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;p.y+=p.velocity[1]*dt;
+ rotateLocal(p.crashSpin*.4*dt,p.crashSpin*dt,p.crashSpin*.3*dt);
+ if(p.y<=0){p.y=0;p.velocity[1]=Math.max(0,-p.velocity[1]*.18);p.crashSpin*=Math.exp(-dt*3)}
+ p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];
+ if(p.y===0&&p.v<.5){p.velocity=[0,0,0];p.v=0;p.crashSpin=0;msg('Wreck at rest — restart to fly again.')}
+}
+function updateDebris(dt){for(const d of p.debris||[]){if(d.center[1]<=.2)continue;d.velocity=mul(add(d.velocity,[0,-9.81*dt,0]),Math.exp(-dt*.35));d.center=add(d.center,mul(d.velocity,dt));d.center[1]=Math.max(.2,d.center[1]);d.angle+=dt*2.4}}
+
 function collisionStep(previous){
- if(rocket()&&p.ground)return;
+ if(p.crashing||rocket()&&p.ground)return;
  const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?25:fighter()?9:21;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
  const nearGround=envelope.lo[1]<0,nearObject=visitBVH(collisionBVH,envelope,()=>true);
  if(!nearGround&&!nearObject)return;
  const body=airframeTriangles[aircraft].concat(fighter()?trianglesFrom(fighterDynamic(false),'control surface'):[]);
- const all=body.concat(p.gear?wheelTriangles[aircraft]:[]);
+ const all=body.concat(p.gear?wheelTriangles[aircraft]:[]).filter(t=>!missingWing(t.v));
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation
  // is continuous, regardless of aircraft speed. Inflate only by the small angular error.
@@ -81,7 +108,7 @@ function collisionStep(previous){
   mid.center=a.center;
   const move=add(b.center,mul(a.center,-1));
   if(nearGround&&!p.ground&&!previous.ground){
-   for(const t of body)if(t.v.some(v=>posePoint(v,a)[1]<-CONTACT||posePoint(v,b)[1]<-CONTACT)){crash('airframe struck terrain');return}
+   for(const t of body)if(!missingWing(t.v)&&t.v.some(v=>posePoint(v,a)[1]<-CONTACT||posePoint(v,b)[1]<-CONTACT)){crash('airframe struck terrain');return}
   }
   if(!nearObject)continue;
   for(const t of all){
@@ -90,7 +117,7 @@ function collisionStep(previous){
    const sweep=sweptBounds(moving,move,rotPad);
    let hit=null;
    visitBVH(collisionBVH,sweep,obstacle=>{if(sweptTriangle(moving,obstacle,move,rotPad)){hit=obstacle.name;return true}return false});
-   if(hit){crash(hit);return}
+   if(hit){if(!rocket()&&p.v>25&&shearWing(wingSide(t.v),hit))return;crash(hit);return}
   }
  }
 }
