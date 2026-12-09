@@ -14,6 +14,12 @@ function airData(h,v){
 }
 // Calibrated clean drag polar: peak L/D approximately 17 (737), 9 (F-16).
 function aeroPolar(){return fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
+// Angular acceleration with aircraft-specific response and aerodynamic damping.
+function angularStep(rate,target,dt,axis,authority){
+ const inertia=fighter()?{pitch:1.1,roll:.65,yaw:1.2}:{pitch:2.4,roll:2.1,yaw:3};
+ const response=clamp(authority,.15,1.35)/inertia[axis];
+ return rate+clamp((target-rate)*response*3,-180,180)*dt;
+}
 function update(dt){
  if(rocket()){updateRocket(dt);return}
  const gp=gamepad();
@@ -38,7 +44,7 @@ function update(dt){
   const bankCorrection=clamp(-p.roll*1.8,-35,35);
   const pitchCorrection=clamp((goalPitch-p.pitch)*1.4,-20,20);
   rotateLocal(pitchCorrection*dt,bankCorrection*dt,goalHeading*dt);
-  p.rollRate=p.pitchRate=0;
+  p.rollRate=p.pitchRate=p.yawRate=0;
  }else{
   const authority=clamp(airData(p.y,p.v).ias/65,.15,1.35)*(1-.65*p.stallLevel);
   const polar=aeroPolar();
@@ -48,8 +54,8 @@ function update(dt){
   const stabilityPitch=clamp((glideAlpha+p.trim*.6-currentAlpha)*1.4,-12,12)*glideWeight;
   const pitchTarget=stabilityPitch+controls.pitch*profile().pitch*settings.pitch*authority*(controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1)+p.trim*.32*(1-p.stallLevel);
   const rollTarget=controls.roll*profile().roll*settings.roll*authority;
-  const gRate=fighter()?8*9.81/Math.max(55,p.v)/rad:Infinity;const limited=clamp(pitchTarget,-gRate*.5,gRate);p.pitchRate=mix(p.pitchRate,limited,1-Math.exp(-dt*4));
-  p.rollRate=mix(p.rollRate,rollTarget,1-Math.exp(-dt*4));
+  const gRate=fighter()?8*9.81/Math.max(55,p.v)/rad:Infinity;const limited=clamp(pitchTarget,-gRate*.5,gRate);p.pitchRate=angularStep(p.pitchRate,limited,dt,'pitch',authority);
+  p.rollRate=angularStep(p.rollRate,rollTarget,dt,'roll',authority);
   if(p.ground){
    // On wheels only rudder steers. Bank inputs do not steer the aircraft.
    const heading=p.hd+controls.yaw*settings.yaw*dt*clamp(p.v*.32,0,12);
@@ -58,8 +64,8 @@ function update(dt){
    // Rudder authority is limited by lateral acceleration and falls with speed.
    const yawLimit=(fighter()?1.5:.35)*9.81/Math.max(35,p.v)/rad;
    const yawTarget=controls.yaw*settings.yaw*profile().yaw*authority;
-   const yawRate=clamp(yawTarget,-yawLimit,yawLimit);
-   rotateLocal(p.pitchRate*dt,p.rollRate*dt,yawRate*dt);
+   p.yawRate=angularStep(p.yawRate||0,clamp(yawTarget,-yawLimit,yawLimit),dt,'yaw',authority);
+   rotateLocal(p.pitchRate*dt,p.rollRate*dt,p.yawRate*dt);
   }
  }
  const air=airData(p.y,p.v),ias=air.ias;
@@ -72,7 +78,7 @@ function update(dt){
   const critical=fighter()?29:16;
   const low=clamp((stallSpeed-ias)/(stallSpeed*.35),0,1);
   const alpha=clamp((Math.abs(p.aoa)-critical)/18,0,1);
-  const demand=Math.max(low,alpha),old=p.stallLevel;
+  const demand=Math.max(low*.65,alpha,low*clamp(Math.abs(p.aoa)/critical,0,1)),old=p.stallLevel;
   p.stallLevel=mix(old,demand,1-Math.exp(-dt*(demand>old?2.6:1.8)));
   if(old<.18&&p.stallLevel>=.18){p.stallSide=Math.sign(p.slip||controls.yaw||controls.roll||Math.sin(p.x+p.z))||1;p.ap=false;msg('STALL — reduce angle of attack, add power and oppose spin with rudder.')}
   if(old>=.18&&p.stallLevel<.18)msg('Stall recovering — regain airspeed before pulling up.');
@@ -86,10 +92,11 @@ function update(dt){
   const extreme=clamp((Math.abs(p.aoa)-critical-18)/45,0,1);
   const trigger=severity*clamp(asymmetric+extreme*.55,0,1);
   const forced=deliberate&&(severity>.18||ias<stallSpeed*1.15||Math.abs(p.aoa)>critical);
-  const departTarget=forced?1:deliberate&&p.departure>.35?1:trigger>.48?trigger:0;
+  const heldSpin=p.departure>.45&&severity>.22&&recovery<.25&&controls.pitch>-.35;
+  const departTarget=forced?1:heldSpin?Math.max(.65,trigger):trigger>.48?trigger:0;
   p.departure=mix(p.departure,departTarget,1-Math.exp(-dt*(departTarget>p.departure?3:1.1+recovery*3)));
   const spin=clamp((p.departure-.18)/.65,0,1);
-  if(spin>.55&&deliberate)msg('DEEP STALL — release controls and apply opposite rudder to recover.');
+  if(spin>.55&&deliberate&&!p.spinWarned){p.spinWarned=true;msg('DEEP STALL — release controls and apply opposite rudder to recover.');}if(spin<.2)p.spinWarned=false;
   // Align in both local axes, including when inverted or flying tail-first.
   const target=unit(add(travel,mul(p.up,Math.tan((fighter()?5:3)*rad))));
   const pitchError=Math.atan2(dot(target,p.up),dot(target,p.forward))/rad;
@@ -100,9 +107,10 @@ function update(dt){
   const yawAlign=clamp(yawError*2.8,-100,100)*restore;
   const buffet=Math.sin(p.stallPhase)*severity*3;
   const rollDamp=-p.rollRate*severity*.65;
+  const wingDrop=p.stallSide*severity*(1-spin)*clamp(asymmetric,.12,1)*22;
   const uprightBreak=low*(1-spin)*clamp((p.pitch+10)/30,0,1)*clamp(p.up[1],0,1)*45;
   if(severity>.35&&p.pitchRate>0&&p.aoa>0)p.pitchRate*=Math.exp(-dt*10);
-  rotateLocal((nose-uprightBreak+buffet)*dt,(rollDamp+p.stallSide*spin*(fighter()?85:65)*(1-.8*recovery)+buffet)*dt,(yawAlign+p.stallSide*spin*(fighter()?38:27)*(1-recovery))*dt);
+  rotateLocal((nose-uprightBreak+buffet)*dt,(rollDamp+wingDrop+p.stallSide*spin*(fighter()?85:65)*(1-.8*recovery)+buffet)*dt,(yawAlign+p.stallSide*spin*(fighter()?38:27)*(1-recovery))*dt);
 
  }
  const induced=1.7*Math.pow(67/Math.max(45,ias),2)*(p.ground?clamp(ias/70,0,1):1);
