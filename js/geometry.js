@@ -129,13 +129,14 @@ function drawJet(){
   poly(shadow,'rgba(24,35,32,'+alpha+')');
  }
  const faces=fighter()?f16Faces.concat(p.gear?f16Gear:[],fighterDynamic()):p.gear?jetFaces.concat(gearFaces):jetFaces;
- const sorted=faces.map(f=>{
+ const sorted=faces.filter(f=>!missingWing(f.v)).map(f=>{
   const world=f.v.map(modelWorld),view=world.map(trans);
   let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);
   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
   return {world,depth:view.reduce((s,v)=>s+v[2],0)/view.length,color:f.color.startsWith('#')?shade(f.color,n):f.color};
  }).sort((a,b)=>b.depth-a.depth);
  for(const f of sorted)poly(f.world,f.color);
+ for(const d of p.debris||[]){const c=Math.cos(d.angle),s=Math.sin(d.angle);for(const f of d.faces)poly(f.v.map(v=>add(d.center,[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]])),f.color)}
 }
 
 const archFaces=[];
