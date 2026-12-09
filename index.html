@@ -1,31 +1,92 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flight / 737</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b121b;color:#e8f0f6;font-family:system-ui,sans-serif}#fsim{max-width:1200px;margin:auto;background:#101923;overflow:hidden;user-select:none}.top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;gap:8px;flex-wrap:wrap}.brand{font-size:19px;font-weight:800;letter-spacing:1.5px}.sub{font-size:10px;letter-spacing:2px;color:#8ca9bf}button{background:#243647;border:1px solid #3a5266;border-radius:7px;color:#eef6ff;padding:9px 12px;font-weight:650;cursor:pointer;touch-action:none;font-size:12px}button:active,button.held{background:#4478a1}button.active{background:#265674;border-color:#65b3da}.screen{position:relative;overflow:hidden}canvas{width:100%;height:auto;aspect-ratio:1.65;display:block;background:#729fbe}.mode{position:absolute;top:10px;left:10px;background:#102333bb;padding:6px 9px;border-radius:4px;font-size:10px;letter-spacing:1px}.pause{position:absolute;top:8px;right:8px;background:#152638aa}.readings{display:grid;grid-template-columns:repeat(4,1fr);background:#0a121b;border-bottom:1px solid #324657}.read{padding:10px 8px;text-align:center;border-right:1px solid #243342}.read small{display:block;color:#89a5bb;font-size:9px;letter-spacing:1px}.read strong{font-size:clamp(17px,4vw,25px);font-variant-numeric:tabular-nums;color:#f0f7fc}.read em{font-size:9px;color:#8ca9bf;font-style:normal}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;background:#192634}.clabel{color:#91a8bb;font-size:10px;letter-spacing:1.2px;margin-bottom:8px}.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:230px;margin:auto}.pad button{font-size:21px;min-height:43px;padding:4px}.pad .center{font-size:10px}.throttle{width:100%;accent-color:#70bce5;touch-action:pan-x}.systems{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.systems button{padding:9px 4px}.msg{padding:10px 13px;border-top:1px solid #334759;font-size:12px;color:#c6d9e7;line-height:1.5;min-height:38px}.bottom{display:flex;gap:6px;padding:0 12px 12px;flex-wrap:wrap}.bottom button{flex:1}.hint{font-size:11px;color:#849bad;padding:0 13px 12px}@media(min-width:900px){canvas{max-height:65vh;object-fit:contain;background:#101923}}
+*{box-sizing:border-box}body{margin:0;background:#0b121b;color:#e8f0f6;font-family:system-ui,sans-serif}#fsim{max-width:1200px;margin:auto;background:#101923;overflow:hidden;user-select:none}.top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;gap:8px;flex-wrap:wrap}.brand{font-size:19px;font-weight:800;letter-spacing:1.5px}.sub{font-size:10px;letter-spacing:2px;color:#8ca9bf}button{background:#243647;border:1px solid #3a5266;border-radius:7px;color:#eef6ff;padding:9px 12px;font-weight:650;cursor:pointer;touch-action:none;font-size:12px}button:active,button.held{background:#4478a1}button.active{background:#265674;border-color:#65b3da}.screen{position:relative;overflow:hidden}canvas{width:100%;height:auto;aspect-ratio:1.65;display:block;background:#729fbe}.mode{position:absolute;top:10px;left:10px;background:#102333bb;padding:6px 9px;border-radius:4px;font-size:10px;letter-spacing:1px}.pause{position:absolute;top:8px;right:8px;background:#152638aa}.readings{display:grid;grid-template-columns:repeat(4,1fr);background:#0a121b;border-bottom:1px solid #324657}.read{padding:10px 8px;text-align:center;border-right:1px solid #243342}.read small{display:block;color:#89a5bb;font-size:9px;letter-spacing:1px}.read strong{font-size:clamp(17px,4vw,25px);font-variant-numeric:tabular-nums;color:#f0f7fc}.read em{font-size:9px;color:#8ca9bf;font-style:normal}.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;background:#192634}.clabel{color:#91a8bb;font-size:10px;letter-spacing:1.2px;margin-bottom:8px}.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;max-width:230px;margin:auto}.pad button{font-size:21px;min-height:43px;padding:4px}.pad .center{font-size:10px}.throttle{width:100%;accent-color:#70bce5;touch-action:pan-x}.systems{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.systems button{padding:9px 4px}.msg{padding:10px 13px;border-top:1px solid #334759;font-size:12px;color:#c6d9e7;line-height:1.5;min-height:38px}.bottom{display:flex;gap:6px;padding:0 12px 12px;flex-wrap:wrap}.bottom button{flex:1}.hint{font-size:11px;color:#849bad;padding:0 13px 12px}@media(min-width:900px){canvas{max-width:1072px;margin:auto;display:block;background:#101923}}
+#flightview{touch-action:none} .settings{margin:0 12px 12px;padding:12px;background:#142231;border:1px solid #344c61;border-radius:8px}.settings[hidden]{display:none}.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.settings label{display:block;font-size:12px;color:#adbfce}.settings input[type=range]{width:100%;accent-color:#70bce5}.bindgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px;margin:12px 0}.bindgrid button{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left}.bindgrid kbd{color:#a8d9f5;font:12px monospace}.inputstatus{font-size:11px;color:#9db5c9;margin-top:8px}.systemreadout{padding:7px 12px;background:#101923;color:#a9bdce;font-size:11px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}#mouseaim{position:absolute;left:50%;top:47%;width:18px;height:18px;border:1px solid #fff;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);display:none}#mouseaim.active{display:block} .screen.mouseflight canvas{cursor:crosshair}
 </style></head><body><main id="fsim">
 <div class="top"><div><div class="brand">FLIGHT / 737</div><div class="sub">FLIGHT SIMULATION</div></div><div><button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button></div></div>
-<div class="screen"><canvas id="flightview" width="990" height="600"></canvas><div class="mode" id="flightmode">FINAL APPROACH · RWY 36</div><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
+<div class="screen"><canvas id="flightview" width="990" height="600"></canvas><div class="mode" id="flightmode">FINAL APPROACH · RWY 36</div><span id="mouseaim"></span><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
 <div class="readings"><div class="read"><small>AIRSPEED</small><strong id="speed">130</strong> <em>KT</em></div><div class="read"><small>ALTITUDE</small><strong id="altitude">590</strong> <em>FT</em></div><div class="read"><small>HEADING</small><strong id="heading">360</strong><em>°</em></div><div class="read"><small>VERT. SPEED</small><strong id="vs">−600</strong> <em>FPM</em></div></div>
-<div class="controls"><div><div class="clabel">FLIGHT CONTROLS</div><div class="pad"><span></span><button data-hold="up" aria-label="Pitch up">▲</button><span></span><button data-hold="left" aria-label="Bank left">◀</button><button id="level" class="center">LEVEL</button><button data-hold="right" aria-label="Bank right">▶</button><span></span><button data-hold="down" aria-label="Pitch down">▼</button><span></span></div></div><div><div class="clabel">THROTTLE <span id="powerlabel" style="float:right;color:white">48%</span></div><input id="throttle" aria-label="Throttle" class="throttle" type="range" min="0" max="100" value="48"><div class="systems"><button id="gear" class="active">GEAR DOWN</button><button id="flaps" class="active">FLAPS 20°</button><button id="brake">BRAKES</button><button id="autopilot">AP OFF</button></div></div></div>
-<div class="msg" id="message"></div><div class="bottom"><button id="reset">↻ Restart flight</button><button id="camera">Change camera</button></div><div class="hint">Keyboard: W/S pitch · A/D bank · Q/E throttle · G gear · F flaps · B brakes · P pause. Touch controls work without a keyboard. Original simplified simulator; not affiliated with Microsoft.</div></main>
+<div class="controls"><div><div class="clabel">FLIGHT CONTROLS</div><div class="pad"><span></span><button data-hold="up" aria-label="Pitch up">▲</button><span></span><button data-hold="left" aria-label="Bank left">◀</button><button id="level" class="center">LEVEL</button><button data-hold="right" aria-label="Bank right">▶</button><span></span><button data-hold="down" aria-label="Pitch down">▼</button><span></span></div></div><div><div class="clabel">THROTTLE <span id="powerlabel" style="float:right;color:white">48%</span></div><input id="throttle" aria-label="Throttle" class="throttle" type="range" min="0" max="100" value="48"><div class="systems"><button id="gear" class="active">GEAR DOWN</button><button id="flaps" class="active">FLAPS 20°</button><button id="brake">BRAKES</button><button id="autopilot">AP OFF</button><button id="spoilers">SPEEDBRAKES</button><button id="reverse">REVERSE</button></div></div></div>
+<div class="systemreadout"><span id="trimread">TRIM 0.0°</span><span id="engineread">ENGINE 48%</span><span id="inputread">KEYBOARD READY</span></div><div class="msg" id="message"></div><div class="bottom"><button id="reset">↻ Restart flight</button><button id="camera">Change camera</button><button id="mousemode">Mouse yoke: Off</button><button id="settingsToggle">Controls</button></div>
+<section id="settings" class="settings" hidden><div class="settings-grid"><label>Pitch sensitivity <span id="pitchVal"></span><input id="pitchSens" type="range" min="30" max="180" value="100"></label><label>Roll sensitivity <span id="rollVal"></span><input id="rollSens" type="range" min="30" max="180" value="100"></label><label>Rudder sensitivity <span id="yawVal"></span><input id="yawSens" type="range" min="30" max="180" value="100"></label><label>Mouse sensitivity <span id="mouseVal"></span><input id="mouseSens" type="range" min="30" max="180" value="100"></label><label><input id="invert" type="checkbox"> Invert mouse pitch</label></div><div class="inputstatus">Click a key binding, then press its replacement. Duplicate bindings swap automatically.</div><div class="bindgrid" id="bindgrid"></div><button id="defaults">Restore default controls</button><div class="inputstatus">Gamepad: left stick pitch/roll · right stick X rudder · triggers throttle · A brake · B gear · X/Y flaps · LB speedbrakes · RB reverse · View camera · Menu pause.</div></section>
+<div class="hint">W/S pitch down/up · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space brakes · C camera · M mouse yoke. Right-drag to orbit, scroll to zoom, double-click to recenter. Open Controls for all bindings. Original simplified simulator.</div></main>
 <script>
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id),c=$('flightview'),ctx=c.getContext('2d'),W=c.width,H=c.height,F=760,cx=W/2,cy=H*.47;
 const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 let p,mode='landing',paused=false,external=false,keys={},last=0;
-function reset(m=mode){chase=null;mode=m;paused=false;keys={};p={x:0,z:m==='landing'?-3400:90,y:m==='landing'?180:0,v:m==='landing'?67:0,hd:0,pitch:m==='landing'?-2.8:0,roll:0,vy:m==='landing'?-3.3:0,th:m==='landing'?.48:0,gear:true,flaps:20,brake:false,ap:false,ground:m==='takeoff',ended:false,touch:false};$('throttle').value=p.th*100;$('approach').classList.toggle('active',m==='landing');$('departure').classList.toggle('active',m==='takeoff');$('pause').textContent='Ⅱ';$('flightmode').textContent=m==='landing'?'FINAL APPROACH · RWY 36':'DEPARTURE · RWY 36';msg(m==='landing'?'Maintain 125–145 knots. Keep the runway centered and flare just before landing.':'Set throttle to 100%. At 140 knots, gently pull the nose up.');sync()}
+const defaultBindings={pitchDown:'KeyW',pitchUp:'KeyS',rollLeft:'KeyA',rollRight:'KeyD',yawLeft:'KeyQ',yawRight:'KeyE',throttleUp:'ShiftLeft',throttleDown:'ControlLeft',wheelBrake:'Space',gear:'KeyG',flapsExtend:'KeyF',flapsRetract:'KeyR',trimUp:'KeyT',trimDown:'KeyY',spoilers:'KeyB',reverse:'KeyV',autopilot:'KeyZ',camera:'KeyC',pause:'KeyP',mouse:'KeyM',recenter:'Home'};
+const names={pitchDown:'Pitch down',pitchUp:'Pitch up',rollLeft:'Roll left',rollRight:'Roll right',yawLeft:'Rudder left',yawRight:'Rudder right',throttleUp:'Throttle up',throttleDown:'Throttle down',wheelBrake:'Wheel brakes',gear:'Landing gear',flapsExtend:'Extend flaps',flapsRetract:'Retract flaps',trimUp:'Trim nose up',trimDown:'Trim nose down',spoilers:'Speedbrakes',reverse:'Reverse thrust',autopilot:'Autopilot',camera:'Camera',pause:'Pause',mouse:'Mouse yoke',recenter:'Center camera'};
+let settings={pitch:1,roll:1,yaw:1,mouse:1,invert:false,bindings:{...defaultBindings}};
+try{const saved=JSON.parse(localStorage.getItem('flight737-controls-v2')||'null');if(saved){for(const k of ['pitch','roll','yaw','mouse'])if(Number.isFinite(saved[k]))settings[k]=clamp(saved[k],.3,1.8);settings.invert=!!saved.invert;for(const k of Object.keys(defaultBindings))if(typeof saved.bindings?.[k]==='string')settings.bindings[k]=saved.bindings[k]}}catch{}
+let mouseMode=false,mouseX=0,mouseY=0,orbitYaw=0,orbitElev=12,zoom=72,orbitDrag=null,rebinding=null,gamepadPrev=[],padConnected=false,spaceBrake=false;
+const controls={pitch:0,roll:0,yaw:0};
+function saveControls(){try{localStorage.setItem('flight737-controls-v2',JSON.stringify(settings))}catch{}}
+function neutral(){keys={};mouseX=mouseY=0;spaceBrake=false;orbitDrag=null}
+function recenter(){orbitYaw=0;orbitElev=12;zoom=72;chase=null}
+function toggleMouse(){mouseMode=!mouseMode;mouseX=mouseY=0;$('mousemode').textContent='Mouse yoke: '+(mouseMode?'On':'Off');$('mousemode').classList.toggle('active',mouseMode);$('mouseaim').classList.toggle('active',mouseMode);c.parentElement.classList.toggle('mouseflight',mouseMode)}
+function dead(x){return Math.abs(x)<.12?0:Math.sign(x)*(Math.abs(x)-.12)/.88}
+function gamepad(){
+ const gp=typeof navigator!=='undefined'&&navigator.getGamepads?Array.from(navigator.getGamepads()).find(g=>g&&g.connected):null;
+ padConnected=!!gp;
+ if(!gp){gamepadPrev=[];return {pitch:0,roll:0,yaw:0,throttle:0,brake:false}}
+ const b=i=>gp.buttons[i]?.value||0;
+ const actions={1:'gear',2:'flapsRetract',3:'flapsExtend',4:'spoilers',5:'reverse',8:'camera',9:'pause'};
+ for(const i of Object.keys(actions)){let v=b(+i)>.5;if(v&&!gamepadPrev[i])action(actions[i]);gamepadPrev[i]=v}
+ return {pitch:dead(gp.axes[1]||0),roll:dead(gp.axes[0]||0),yaw:dead(gp.axes[2]||0),throttle:b(7)-b(6),brake:b(0)>.5}
+}
+function axis(a,b){return (keys[a]?1:0)-(keys[b]?1:0)}
+function strongest(...v){return v.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0)}
+function action(a){
+ if(a==='flapsExtend'||a==='flapsRetract'){p.flaps=clamp(p.flaps+(a==='flapsExtend'?10:-10),0,30);return}
+ if(a==='recenter'){recenter();return}
+ if(a==='mouse'){toggleMouse();return}
+ if(['gear','spoilers','reverse','autopilot','camera','pause'].includes(a))$(a).click()
+}
+
+function reset(m=mode){recenter();mode=m;paused=false;neutral();controls.pitch=controls.roll=controls.yaw=0;p={x:0,z:m==='landing'?-3400:90,y:m==='landing'?180:0,v:m==='landing'?67:0,hd:0,pitch:m==='landing'?-2.8:0,roll:0,vy:m==='landing'?-3.3:0,th:m==='landing'?.48:0,gear:true,flaps:20,brake:false,spoilers:false,reverse:false,trim:0,engine:m==='landing'?.48:0,pitchRate:0,rollRate:0,ap:false,ground:m==='takeoff',ended:false,touch:false};$('throttle').value=p.th*100;$('approach').classList.toggle('active',m==='landing');$('departure').classList.toggle('active',m==='takeoff');$('pause').textContent='Ⅱ';$('flightmode').textContent=m==='landing'?'FINAL APPROACH · RWY 36':'DEPARTURE · RWY 36';msg(m==='landing'?'Maintain 125–145 knots. Keep the runway centered and flare just before landing.':'Set throttle to 100%. At 140 knots, gently pull the nose up.');sync()}
 function msg(t){$('message').textContent=t}
-function sync(){$('gear').textContent='GEAR '+(p.gear?'DOWN':'UP');$('gear').classList.toggle('active',p.gear);$('flaps').textContent='FLAPS '+p.flaps+'°';$('flaps').classList.toggle('active',p.flaps>0);$('brake').classList.toggle('active',p.brake);$('autopilot').textContent='AP '+(p.ap?'ON':'OFF');$('autopilot').classList.toggle('active',p.ap);$('powerlabel').textContent=Math.round(p.th*100)+'%'}
+function sync(){$('gear').textContent='GEAR '+(p.gear?'DOWN':'UP');$('gear').classList.toggle('active',p.gear);$('flaps').textContent='FLAPS '+p.flaps+'°';$('flaps').classList.toggle('active',p.flaps>0);$('brake').classList.toggle('active',p.brake);$('autopilot').textContent='AP '+(p.ap?'ON':'OFF');$('autopilot').classList.toggle('active',p.ap);$('powerlabel').textContent=Math.round(p.th*100)+'%';$('spoilers').classList.toggle('active',p.spoilers);$('reverse').classList.toggle('active',p.reverse);$('reverse').textContent=p.reverse?'REVERSE ON':'REVERSE';$('trimread').textContent='TRIM '+p.trim.toFixed(1)+'°';$('engineread').textContent='ENGINE '+Math.round(p.engine*100)+'%';$('inputread').textContent=padConnected?'GAMEPAD CONNECTED':mouseMode?'MOUSE YOKE ACTIVE':'KEYBOARD READY'}
 function finish(t){p.ended=true;msg(t)}
-function update(dt){if(paused||p.ended)return;let up=keys.up?1:0,down=keys.down?1:0,left=keys.left?1:0,right=keys.right?1:0;if(up||down||left||right)p.ap=false;
-if(keys.q||keys.e){p.th=clamp(p.th+(keys.e?1:-1)*dt*.3,0,1);$('throttle').value=p.th*100}
-if(p.ap){let hd=((p.hd+540)%360)-180;p.roll=mix(p.roll,clamp(-hd*.7-p.x*.018,-22,22),dt);p.pitch=mix(p.pitch,mode==='landing'&&!p.touch?-2.8:5,dt*.6)}
-else{p.pitch=clamp(p.pitch+(up-down)*dt*8,-20,25);p.roll=clamp(p.roll+(right-left)*dt*29,-55,55);if(!left&&!right)p.roll*=Math.pow(.35,dt)}
-if(p.ground){p.hd+=(right-left)*dt*9;p.roll=0;p.pitch=clamp(p.pitch,0,12)}else p.hd+=Math.tan(p.roll*rad)*9.81/Math.max(p.v,22)/rad*dt;p.hd=(p.hd+360)%360;
-let drag=.0009*p.v*p.v*(1+p.flaps*.009+(p.gear?.10:0));let acc=p.th*10.8-drag-(p.ground?(.30+(p.brake?7:0)):0)-Math.sin(p.pitch*rad)*3;p.v=clamp(p.v+acc*dt,0,145);
-if(p.ground){p.vy=0;if(!p.touch&&p.v>68&&p.pitch>5&&p.th>.4&&!p.brake){p.ground=false;p.y=.2;msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
-else{let stall=p.flaps>0?51:62;let sink=Math.max(0,stall-p.v)*.38;let target=p.v*Math.sin(p.pitch*rad)-sink-(Math.abs(p.roll)/55)*2;p.vy=mix(p.vy,target,clamp(dt*1.2,0,1));p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&p.v<86&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);p.y=0;p.ground=true;p.touch=true;p.pitch=0;p.vy=0;p.th=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;finish('Flight ended: '+(!p.gear?'landing gear was retracted.':!runway?'you touched down outside the runway.':'unstable or hard landing.')+' Restart to try again.')}}}
+function update(dt){
+ const gp=gamepad();
+ if(paused||p.ended)return;
+ const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);
+ const rc=strongest(axis('rollRight','rollLeft')+axis('right','left'),mouseMode?mouseX:0,gp.roll);
+ const yc=strongest(axis('yawRight','yawLeft'),gp.yaw);
+ const tau=(current,target)=>1-Math.exp(-dt*(Math.abs(target)>Math.abs(current)?4.2:6));
+ for(const [k,target] of Object.entries({pitch:clamp(pc,-1,1),roll:clamp(rc,-1,1),yaw:clamp(yc,-1,1)}))controls[k]=mix(controls[k],target,tau(controls[k],target));
+ if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.08)p.ap=false;
+ const power=strongest(axis('throttleUp','throttleDown'),gp.throttle);
+ if(power){p.th=clamp(p.th+power*dt*.28,0,1);if(p.th>0)p.reverse=false;$('throttle').value=p.th*100}
+ p.trim=clamp(p.trim+axis('trimUp','trimDown')*dt*1.3,-5,5);
+ const brake=p.brake||keys.wheelBrake||gp.brake;
+ if(!p.ground)p.reverse=false;
+ p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));
+ if(p.ap){
+  let hd=((p.hd+540)%360)-180;
+  p.roll=mix(p.roll,clamp(-hd*.7-p.x*.018,-22,22),dt);
+  p.pitch=mix(p.pitch,mode==='landing'&&!p.touch?-2.8:5,dt*.6);
+  p.rollRate=p.pitchRate=0;
+ }else{
+  const authority=clamp(p.v/65,.15,1.15);
+  const pitchTarget=controls.pitch*11*settings.pitch*authority+p.trim*.32;
+  const rollTarget=controls.roll*36*settings.roll*authority;
+  p.pitchRate=mix(p.pitchRate,pitchTarget,1-Math.exp(-dt*4));
+  p.rollRate=mix(p.rollRate,rollTarget,1-Math.exp(-dt*4));
+  p.pitch=clamp(p.pitch+p.pitchRate*dt,-20,25);
+  p.roll=clamp(p.roll+p.rollRate*dt,-55,55);
+ }
+ if(p.ground){p.hd+=clamp(controls.yaw+controls.roll*.55,-1,1)*settings.yaw*dt*clamp(p.v*.32,0,12);p.roll=0;p.rollRate=0;p.pitch=clamp(p.pitch,0,12)}
+ else{p.hd+=(Math.tan(p.roll*rad)*9.81/Math.max(p.v,22)/rad+controls.yaw*settings.yaw*3)*dt}
+ p.hd=(p.hd+360)%360;
+ const drag=.0009*p.v*p.v*(1+p.flaps*.009+(p.gear?.10:0)+(p.spoilers?.55:0));
+ const acc=p.engine*10.8-drag-(p.ground?(.30+(brake?7:0)+(p.reverse?4.5:0)):0)-Math.sin(p.pitch*rad)*3;
+ p.v=clamp(p.v+acc*dt,0,145);
+if(p.ground){p.vy=0;if(!p.touch&&p.v>68&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=.2;msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
+else{let stall=p.flaps>0?51:62;let sink=Math.max(0,stall-p.v)*.38;let target=p.v*Math.sin(p.pitch*rad)-sink-(Math.abs(p.roll)/55)*2-(p.spoilers?1.5:0);p.vy=mix(p.vy,target,clamp(dt*1.2,0,1));p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&p.v<86&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);p.y=0;p.ground=true;p.touch=true;p.pitch=0;p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;finish('Flight ended: '+(!p.gear?'landing gear was retracted.':!runway?'you touched down outside the runway.':'unstable or hard landing.')+' Restart to try again.')}}}
 p.x+=Math.sin(p.hd*rad)*p.v*dt;p.z+=Math.cos(p.hd*rad)*p.v*dt;if(p.ground&&Math.abs(p.x)>38&&p.v>15)finish('Runway excursion. Restart to try again.');if(p.ground&&p.z>2800&&p.v>8)finish('Runway overrun. Restart to try again.');if(p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y>460&&!p.gear)finish('SUCCESS — takeoff and initial climb completed!')}
 let seed=183;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 const fields=[],buildings=[],trees=[];for(let z=-7000;z<11000;z+=420)for(let x=-5700;x<5700;x+=420){if(Math.abs(x)<250&&z>-400&&z<3300)continue;fields.push({x,z,w:395,d:395,color:['#64845b','#79935d','#718b59','#879961','#5d805b','#9a9c67'][Math.floor(rand()*6)]});if(rand()<.18)trees.push({x:x+rand()*350,z:z+rand()*350,h:8+rand()*12})}
@@ -34,14 +95,14 @@ buildings.push({x:130,z:960,w:95,d:470,h:18,col:'#c2ccd0'},{x:245,z:1250,w:170,d
 let cam={},chase=null;
 function camera(){
  const hd=p.hd*rad;
- if(!external){chase=null;cam={x:p.x,y:p.y+3.2,z:p.z,a:hd,b:p.pitch*rad,r:p.roll*rad};return}
- // A slightly off-axis, stabilized chase view: the jet is visible from behind and above.
- const desiredA=hd+12*rad;
- if(!chase)chase={a:desiredA,b:-7*rad};
- chase.a+=Math.atan2(Math.sin(desiredA-chase.a),Math.cos(desiredA-chase.a))*.075;
- chase.b+=((-7+p.pitch*.25)*rad-chase.b)*.07;
- const distance=72;
- cam={x:p.x-distance*Math.sin(chase.a),y:p.y+15,z:p.z-distance*Math.cos(chase.a),a:chase.a,b:chase.b,r:0};
+ if(!external){cam={x:p.x,y:p.y+3.2,z:p.z,a:hd,b:p.pitch*rad,r:p.roll*rad};return}
+ // Orbit about the fuselage center, not the ground reference. Default azimuth
+ // is exactly the aircraft heading; no off-axis offset or turn-lag.
+ const a=hd+orbitYaw*rad,e=orbitElev*rad,d=zoom*Math.cos(e);
+ const targetY=p.y+3.48;
+ const cameraY=Math.max(1.8,targetY+zoom*Math.sin(e));
+ const actualElev=Math.atan2(cameraY-targetY,d);
+ cam={x:p.x-d*Math.sin(a),y:cameraY,z:p.z-d*Math.cos(a),a,b:-actualElev+2.5*rad,r:0};
 }
 function trans(v){let x=v[0]-cam.x,y=v[1]-cam.y,z=v[2]-cam.z;let xx=x*Math.cos(cam.a)-z*Math.sin(cam.a),zz=x*Math.sin(cam.a)+z*Math.cos(cam.a);return [xx,y*Math.cos(cam.b)-zz*Math.sin(cam.b),y*Math.sin(cam.b)+zz*Math.cos(cam.b)]}
 function proj(v){let x=v[0]*Math.cos(cam.r)-v[1]*Math.sin(cam.r),y=v[0]*Math.sin(cam.r)+v[1]*Math.cos(cam.r);return [cx+F*x/v[2],cy-F*y/v[2]]}
@@ -146,7 +207,56 @@ if(p.v<51&&!p.ground&&!p.ended)text('STALL — INCREASE AIRSPEED',cx,88,19,'#ffb
 $('speed').textContent=Math.round(p.v*1.94384);$('altitude').textContent=Math.round(p.y*3.28084).toLocaleString();$('heading').textContent=String(Math.round(p.hd)||360).padStart(3,'0');$('vs').textContent=(p.vy>0?'+':'')+Math.round(p.vy*196.85/10)*10;sync()}
 function loop(t){let dt=last?Math.min((t-last)/1000,.05):0;last=t;update(dt);draw();requestAnimationFrame(loop)}
 document.querySelectorAll('[data-hold]').forEach(b=>{let k=b.dataset.hold;function on(e){e.preventDefault();keys[k]=true;b.classList.add('held');try{b.setPointerCapture(e.pointerId)}catch{}}function off(){keys[k]=false;b.classList.remove('held')}b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)});
-$('throttle').oninput=e=>{p.th=Number(e.target.value)/100;sync()};$('gear').onclick=()=>{p.gear=!p.gear;sync()};$('flaps').onclick=()=>{p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};$('brake').onclick=()=>{p.brake=!p.brake;sync()};$('autopilot').onclick=()=>{p.ap=!p.ap;sync()};$('level').onclick=()=>{p.roll=0;p.pitch=0;p.ap=false};$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'▶':'Ⅱ'};$('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');$('camera').onclick=()=>{external=!external;chase=null;$('camera').textContent=external?'Cockpit camera':'Change camera'};
-const km={w:'up',s:'down',a:'left',d:'right',arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right',q:'q',e:'e'};document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.key.startsWith('Arrow'))return;let k=e.key.toLowerCase();if(km[k]){e.preventDefault();keys[km[k]]=true}if(e.repeat)return;let b={g:'gear',f:'flaps',b:'brake',p:'pause'}[k];if(b)$(b).click()});document.addEventListener('keyup',e=>{let k=km[e.key.toLowerCase()];if(k)keys[k]=false});window.addEventListener('blur',()=>{keys={};document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))});reset();draw();requestAnimationFrame(loop);
+$('throttle').oninput=e=>{p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
+$('gear').onclick=()=>{if(!p.ground)p.gear=!p.gear;sync()};
+$('flaps').onclick=()=>{p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
+$('brake').onclick=()=>{p.brake=!p.brake;sync()};
+$('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
+$('reverse').onclick=()=>{if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
+$('autopilot').onclick=()=>{p.ap=!p.ap;sync()};
+$('level').onclick=()=>{p.roll=0;p.pitch=0;p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
+$('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
+$('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');
+$('camera').onclick=()=>{external=!external;recenter();$('camera').textContent=external?'Cockpit camera':'Change camera'};
+$('mousemode').onclick=toggleMouse;
+$('settingsToggle').onclick=()=>{$('settings').hidden=!$('settings').hidden;neutral()};
+function displayKey(code){return code.replace(/^Key/,'').replace(/^Digit/,'').replace(/Left$|Right$/,'').replace('Control','Ctrl')}
+function drawBindings(){
+ const grid=$('bindgrid');grid.replaceChildren();
+ for(const [a,k] of Object.entries(settings.bindings)){
+  const b=document.createElement('button'),label=document.createElement('span'),key=document.createElement('kbd');label.textContent=names[a];key.textContent=rebinding===a?'Press key…':displayKey(k);b.append(label,key);
+  b.onclick=()=>{rebinding=a;neutral();drawBindings()};grid.append(b);
+ }
+}
+function drawSettings(){for(const k of ['pitch','roll','yaw','mouse']){$(k+'Sens').value=Math.round(settings[k]*100);$(k+'Val').textContent=Math.round(settings[k]*100)+'%'}$('invert').checked=settings.invert;drawBindings()}
+for(const k of ['pitch','roll','yaw','mouse'])$(k+'Sens').oninput=e=>{settings[k]=Number(e.target.value)/100;$(k+'Val').textContent=e.target.value+'%';saveControls()};
+$('invert').onchange=e=>{settings.invert=e.target.checked;saveControls()};
+$('defaults').onclick=()=>{settings={pitch:1,roll:1,yaw:1,mouse:1,invert:false,bindings:{...defaultBindings}};rebinding=null;saveControls();drawSettings()};
+const continuous=new Set(['pitchUp','pitchDown','rollLeft','rollRight','yawLeft','yawRight','throttleUp','throttleDown','wheelBrake','trimUp','trimDown']);
+const arrows={ArrowUp:'pitchDown',ArrowDown:'pitchUp',ArrowLeft:'rollLeft',ArrowRight:'rollRight'};
+const canonical=code=>code==='ShiftRight'?'ShiftLeft':code==='ControlRight'?'ControlLeft':code;
+function getAction(code){return Object.keys(settings.bindings).find(a=>settings.bindings[a]===canonical(code))||arrows[code]}
+document.addEventListener('keydown',e=>{
+ const code=canonical(e.code);
+ if(rebinding){e.preventDefault();if(code==='Escape'){rebinding=null;drawBindings();return}const old=settings.bindings[rebinding],other=Object.keys(settings.bindings).find(a=>a!==rebinding&&settings.bindings[a]===code);if(other)settings.bindings[other]=old;settings.bindings[rebinding]=code;rebinding=null;saveControls();drawBindings();return}
+ if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
+ if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
+ const a=getAction(code);if(!a)return;e.preventDefault();
+ if(continuous.has(a)){keys[a]=true;return}if(!e.repeat)action(a)
+});
+document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});
+c.addEventListener('contextmenu',e=>e.preventDefault());
+c.addEventListener('pointerdown',e=>{if(e.button===2&&external){orbitDrag={x:e.clientX,y:e.clientY};c.setPointerCapture?.(e.pointerId);e.preventDefault()}});
+c.addEventListener('pointermove',e=>{
+ if(orbitDrag){orbitYaw=(orbitYaw-(e.clientX-orbitDrag.x)*.35+540)%360-180;orbitElev=clamp(orbitElev+(e.clientY-orbitDrag.y)*.25,-5,65);orbitDrag={x:e.clientX,y:e.clientY};return}
+ if(mouseMode&&e.pointerType==='mouse'&&$('settings').hidden){const r=c.getBoundingClientRect();mouseX=clamp((e.clientX-r.left-r.width/2)/(r.width*.27)*settings.mouse,-1,1);mouseY=clamp((e.clientY-r.top-r.height*.47)/(r.height*.30)*settings.mouse*(settings.invert?-1:1),-1,1);$('mouseaim').style.left=((e.clientX-r.left)/r.width*100)+'%';$('mouseaim').style.top=((e.clientY-r.top)/r.height*100)+'%'}
+});
+function stopOrbit(){orbitDrag=null}
+c.addEventListener('pointerup',stopOrbit);c.addEventListener('pointercancel',stopOrbit);c.addEventListener('lostpointercapture',stopOrbit);
+c.addEventListener('pointerleave',()=>{if(!orbitDrag){mouseX=mouseY=0;$('mouseaim').style.left='50%';$('mouseaim').style.top='47%'}});
+c.addEventListener('wheel',e=>{if(external){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),42,155)}},{passive:false});
+c.addEventListener('dblclick',()=>{if(external)recenter()});
+window.addEventListener('blur',()=>{neutral();document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))});
+drawSettings();reset();draw();requestAnimationFrame(loop);
 })();
 </script></body></html>
