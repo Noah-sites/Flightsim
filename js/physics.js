@@ -12,6 +12,8 @@ function airData(h,v){
  const maxMachCAS=Math.sqrt(5*(Math.pow(1+limitQC/pressure,2/7)-1));
  return {ias,mach,density:pressure*288.15/T,maxTAS:sound*Math.min(MMO,maxMachCAS)};
 }
+// Calibrated clean drag polar: peak L/D approximately 17 (737), 9 (F-16).
+function aeroPolar(){return fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
 function update(dt){
  if(rocket()){updateRocket(dt);return}
  const gp=gamepad();
@@ -39,7 +41,12 @@ function update(dt){
   p.rollRate=p.pitchRate=0;
  }else{
   const authority=clamp(airData(p.y,p.v).ias/65,.15,1.35)*(1-.65*p.stallLevel);
-  const pitchTarget=controls.pitch*profile().pitch*settings.pitch*authority*(controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1)+p.trim*.32*(1-p.stallLevel);
+  const polar=aeroPolar();
+  const glideAlpha=(Math.sqrt(polar.cd0/polar.k)-polar.cl0)/polar.slope/rad;
+  const currentAlpha=Math.atan2(-dot(p.travel||p.forward,p.up),dot(p.travel||p.forward,p.forward))/rad;
+  const glideWeight=!p.ground?clamp((.35-p.engine)/.3,0,1)*clamp(1-Math.abs(controls.pitch)*3,0,1)*(1-p.stallLevel)*(1-p.departure):0;
+  const stabilityPitch=clamp((glideAlpha+p.trim*.6-currentAlpha)*1.4,-12,12)*glideWeight;
+  const pitchTarget=stabilityPitch+controls.pitch*profile().pitch*settings.pitch*authority*(controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1)+p.trim*.32*(1-p.stallLevel);
   const rollTarget=controls.roll*profile().roll*settings.roll*authority;
   const gRate=fighter()?8*9.81/Math.max(55,p.v)/rad:Infinity;const limited=clamp(pitchTarget,-gRate*.5,gRate);p.pitchRate=mix(p.pitchRate,limited,1-Math.exp(-dt*4));
   p.rollRate=mix(p.rollRate,rollTarget,1-Math.exp(-dt*4));
@@ -120,7 +127,7 @@ function update(dt){
   // drag opposite velocity and gravity fixed in world coordinates.
   const flow=p.travel,alpha=p.aoa*rad;
   const rho=1.225*air.density,q=.5*rho*p.v*p.v;
-  const wingArea=fighter()?27.87:124.6,mass=fighter()?12000:65000;
+  const polar=aeroPolar(),wingArea=polar.area,mass=polar.mass;
   const cl0=fighter()?.10:.24+p.flaps*.018;
   const clSlope=fighter()?4.1:5.2;
   const cl=clamp(cl0+clSlope*alpha,fighter()?-1.4:-1.1,fighter()?1.65:1.65+p.flaps*.025)*(1-.82*p.stallLevel);
@@ -128,13 +135,15 @@ function update(dt){
   const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1);
   const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
   const thrustAcc=fighter()?(p.engine*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8:0))*Math.pow(air.density,.32):p.engine*3.8*Math.pow(air.density,.35);
-  const cd=(fighter()?.023:.025)+.045*cl*cl+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+(fighter()?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
-  const drag=q*wingArea/mass*cd;
+  const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
+  const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+(fighter()?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
+  const overspeed=Math.max(0,p.v/air.maxTAS-1);
+  const drag=q*wingArea/mass*(cd+Math.min(1,overspeed*overspeed*4));
   const side=mul(p.right,-clamp(p.slip*rad*q*wingArea/mass*.65,-15,15));
   const force=add(add(mul(p.forward,thrustAcc),mul(flow,-drag)),add(add(liftForce,side),[0,-9.81,0]));
   p.velocity=add(p.velocity,mul(force,dt));
   const speed=Math.hypot(...p.velocity);
-  p.v=Math.min(speed,air.maxTAS);
+  p.v=speed;
   p.travel=speed>.001?mul(p.velocity,1/speed):p.forward.slice();
   p.velocity=mul(p.travel,p.v);
   p.g=mix(p.g,lift/9.81,1-Math.exp(-dt*5));
