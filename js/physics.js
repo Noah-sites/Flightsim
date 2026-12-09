@@ -70,14 +70,18 @@ function update(dt){
   if(old>=.18&&p.stallLevel<.18)msg('Stall recovering — regain airspeed before pulling up.');
   p.stallPhase+=dt*19;
   const severity=p.stallLevel;
+  const deliberate=controls.pitch>.45&&Math.abs(controls.yaw)>.45&&Math.abs(controls.roll)>.35;
+  if(deliberate&&p.departure<.2)p.stallSide=Math.sign(controls.yaw);
   const recovery=clamp(-controls.yaw*p.stallSide,0,1);
   // Departure requires asymmetric airflow or sustained aggressive controls.
   const asymmetric=Math.max(Math.abs(p.slip)/35,Math.abs(controls.yaw)*.8,Math.abs(controls.roll)*.65);
   const extreme=clamp((Math.abs(p.aoa)-critical-18)/45,0,1);
   const trigger=severity*clamp(asymmetric+extreme*.55,0,1);
-  const departTarget=trigger>.48?trigger:0;
-  p.departure=mix(p.departure,departTarget,1-Math.exp(-dt*(departTarget>p.departure?1.5:1.1+recovery*3)));
+  const forced=deliberate&&(severity>.18||ias<stallSpeed*1.15||Math.abs(p.aoa)>critical);
+  const departTarget=forced?1:deliberate&&p.departure>.35?1:trigger>.48?trigger:0;
+  p.departure=mix(p.departure,departTarget,1-Math.exp(-dt*(departTarget>p.departure?3:1.1+recovery*3)));
   const spin=clamp((p.departure-.18)/.65,0,1);
+  if(spin>.55&&deliberate)msg('DEEP STALL — release controls and apply opposite rudder to recover.');
   // Align in both local axes, including when inverted or flying tail-first.
   const target=unit(add(travel,mul(p.up,Math.tan((fighter()?5:3)*rad))));
   const pitchError=Math.atan2(dot(target,p.up),dot(target,p.forward))/rad;
