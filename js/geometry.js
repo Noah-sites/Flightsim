@@ -2,6 +2,7 @@
 // Flightsim — geometry
 let cam={},chase=null;
 function camera(){
+ if(rocket()){rocketCamera();return}
  const f=p.forward,r=p.right,u=p.up;
  F=external?760-100*clamp(airData(p.y,p.v).mach/(fighter()?2:1),0,1):760;if(!external){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
  // World-stabilized chase: follow horizontal heading, never aircraft roll or pitch.

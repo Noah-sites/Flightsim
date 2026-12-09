@@ -13,6 +13,7 @@ function airData(h,v){
  return {ias,mach,density:pressure*288.15/T,maxTAS:sound*Math.min(MMO,maxMachCAS)};
 }
 function update(dt){
+ if(rocket()){updateRocket(dt);return}
  const gp=gamepad();
  if(paused||p.ended)return;
  const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);

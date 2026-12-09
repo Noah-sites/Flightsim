@@ -36,10 +36,10 @@ function boxCollisionFaces(b){
  return [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]].map(ids=>({v:ids.map(i=>v[i])}));
 }
 function treeFace(t){return [[t.x-4,0,t.z],[t.x+4,0,t.z],[t.x,t.h,t.z]]}
-const worldTriangles=[...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.flatMap(l=>trianglesFrom(l.faces,l.name)),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
+const worldTriangles=[...trianglesFrom(padFaces,'launch complex'),...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.flatMap(l=>trianglesFrom(l.faces,l.name)),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
 const collisionBVH=buildBVH(worldTriangles);
-const airframeTriangles={'737':trianglesFrom(jetFaces,'airframe'),f16:trianglesFrom(f16Faces,'airframe')};
-const wheelTriangles={'737':trianglesFrom(gearFaces,'gear'),f16:trianglesFrom(f16Gear,'gear')};
+const airframeTriangles={'737':trianglesFrom(jetFaces,'airframe'),f16:trianglesFrom(f16Faces,'airframe'),rocket:trianglesFrom(rocketFaces,'rocket')};
+const wheelTriangles={'737':trianglesFrom(gearFaces,'gear'),f16:trianglesFrom(f16Gear,'gear'),rocket:[]};
 // Exact continuous separating-axis test for two triangles when one translates.
 // Extra in-plane axes also handle coplanar contact and thin wing/fin surfaces.
 function sweptTriangle(a,b,d,pad=CONTACT){
@@ -65,7 +65,8 @@ function interpolatePose(a,b,t){
 function posePoint(v,q){return add(q.center,add(add(mul(q.right,v[0]),mul(q.up,v[1])),mul(q.forward,v[2])))}
 function crash(hit){p.v=0;p.vy=0;p.engine=0;p.th=0;$('throttle').value=0;finish('Collision — '+hit+'. Restart to fly again.')}
 function collisionStep(previous){
- const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=fighter()?9:21;
+ if(rocket()&&p.ground)return;
+ const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?25:fighter()?9:21;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
  const nearGround=envelope.lo[1]<0,nearObject=visitBVH(collisionBVH,envelope,()=>true);
  if(!nearGround&&!nearObject)return;

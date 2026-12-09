@@ -9,14 +9,15 @@ $('brake').onclick=()=>{p.brake=!p.brake;sync()};
 $('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
 $('reverse').onclick=()=>{if(fighter())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
 $('autopilot').onclick=()=>{p.ap=!p.ap;sync()};
-$('level').onclick=()=>{orient(p.hd,0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
+$('level').onclick=()=>{orient(p.hd,rocket()?90:0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
 $('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
 $('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');$('freeflight').onclick=()=>reset('free');
 const cameraNames=['Cockpit','Chase','Free Orbit','Cinematic'];function selectCamera(i){cameraMode=i;external=i!==0;recenter();$('camera').textContent='Camera: '+cameraNames[i]}
 $('camera').onclick=()=>selectCamera((cameraMode+1)%cameraNames.length);
 $('rollFollow').onclick=()=>{followRoll=!followRoll;const b=$('rollFollow');b.textContent='Follow roll: '+(followRoll?'On':'Off');b.setAttribute('aria-pressed',String(followRoll));b.classList.toggle('active',followRoll);b.blur()};
+$('launch').onclick=()=>{if(rocket())igniteRocket()};
 $('afterburner').onclick=()=>{if(fighter()){unlockAudio();p.ab=!p.ab;sync()}};
-$('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset('free');$('aircraftSelect').blur()};
+$('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':'free');$('aircraftSelect').blur()};
 $('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpit';
 document.addEventListener('pointerdown',unlockAudio,{once:true});
 $('mousemode').onclick=toggleMouse;
@@ -42,7 +43,7 @@ document.addEventListener('keydown',e=>{
  if(rebinding){e.preventDefault();if(code==='Escape'){rebinding=null;drawBindings();return}const old=settings.bindings[rebinding],other=Object.keys(settings.bindings).find(a=>a!==rebinding&&settings.bindings[a]===code);if(other)settings.bindings[other]=old;settings.bindings[rebinding]=code;rebinding=null;saveControls();drawBindings();return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
- if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
+ if(code==='Space'&&rocket()&&!e.repeat){e.preventDefault();igniteRocket();return}if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
  if(continuous.has(a)){keys[a]=true;return}if(!e.repeat)action(a)
 });
 document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});
