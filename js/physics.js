@@ -36,6 +36,8 @@ function update(dt){
  const brake=p.brake||keys.wheelBrake||gp.brake;
  if(!p.ground)p.reverse=false;
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));
+ const engineFactor=(1-(p.engineDamage||0))*(fighter()?(p.engineOut?0:1):(p.engineOut?.5:1));
+ const effectivePower=p.engine*engineFactor;
  if(p.ap&&!p.ground){
   const hd=((p.hd+540)%360)-180;
   const goalPitch=mode==='landing'&&!p.touch?-2.8:5;
@@ -63,7 +65,7 @@ function update(dt){
   }else{
    // Rudder authority is limited by lateral acceleration and falls with speed.
    const yawLimit=(fighter()?1.5:.35)*9.81/Math.max(35,p.v)/rad;
-   const yawTarget=controls.yaw*settings.yaw*profile().yaw*authority;
+   const yawTarget=controls.yaw*settings.yaw*profile().yaw*authority+(!fighter()&&p.engineOut?effectivePower*3:0);
    p.yawRate=angularStep(p.yawRate||0,clamp(yawTarget,-yawLimit,yawLimit),dt,'yaw',authority);
    rotateLocal(p.pitchRate*dt,p.rollRate*dt,p.yawRate*dt);
   }
@@ -116,12 +118,12 @@ function update(dt){
  const induced=1.7*Math.pow(67/Math.max(45,ias),2)*(p.ground?clamp(ias/70,0,1):1);
  const parasitic=.00033*ias*ias;
  const config=.00030*ias*ias*(p.flaps/20+(p.gear?.5:0)+(p.spoilers?1.35:0));
- const thrust=p.engine*10.8*Math.pow(air.density,.35);
+ const thrust=effectivePower*10.8*Math.pow(air.density,.35);
  const rolling=p.ground?(.12+(brake?2.8:0)+(p.reverse?1.5:0)):0;
  let acc=.25*(thrust-parasitic-induced-config)-rolling;
  if(fighter()){
   const ab=p.ab?clamp((p.engine-.85)/.15,0,1):0;
-  const jetThrust=(p.engine*7.2+ab*5.8)*Math.pow(air.density,.32);
+  const jetThrust=(effectivePower*7.2+ab*5.8*engineFactor)*Math.pow(air.density,.32);
   const jetDrag=.000019*ias*ias+.65*Math.pow(70/Math.max(50,ias),2)+1.7*Math.exp(-Math.pow((air.mach-1.05)/.24,2));
   const extra=.000045*ias*ias*(p.flaps/20+(p.gear?.7:0)+(p.spoilers?1.5:0));
   acc=jetThrust-jetDrag-extra-rolling;
@@ -140,9 +142,9 @@ function update(dt){
   const clSlope=fighter()?4.1:5.2;
   const cl=clamp(cl0+clSlope*alpha,fighter()?-1.4:-1.1,fighter()?1.65:1.65+p.flaps*.025)*(1-.82*p.stallLevel);
   const liftDir=add(p.up,mul(flow,-dot(p.up,flow)));
-  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1);
+  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.45*(p.structuralDamage||0));
   const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
-  const thrustAcc=fighter()?(p.engine*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8:0))*Math.pow(air.density,.32):p.engine*3.8*Math.pow(air.density,.35);
+  const thrustAcc=fighter()?(effectivePower*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
   const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
   const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+(fighter()?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
   const overspeed=Math.max(0,p.v/air.maxTAS-1);
@@ -155,7 +157,17 @@ function update(dt){
   p.travel=speed>.001?mul(p.velocity,1/speed):p.forward.slice();
   p.velocity=mul(p.travel,p.v);
   p.g=mix(p.g,lift/9.81,1-Math.exp(-dt*5));
+  const stress=Math.max(0,Math.abs(q*wingArea/mass*cl/9.81)/(fighter()?9:3.5)-1,overspeed*2-.12);
+  const oldDamage=p.structuralDamage||0;
+  p.structuralDamage=clamp(oldDamage+stress*dt*.075,0,1);
+  if(oldDamage<.2&&p.structuralDamage>=.2)msg('STRUCTURAL DAMAGE — reduce speed and G-load.');
+  if(p.structuralDamage>=1){finish('Flight ended: structural failure.');return}
+  p.engineDamage=clamp((p.engineDamage||0)+Math.max(0,overspeed-.15)*dt*.045,0,1);
+  if(p.engineDamage>.65&&!p.engineOut){p.engineOut=true;msg('ENGINE FAILURE — reduce speed and prepare to glide.')}
+
  }if(fighter()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
-if(p.ground){p.vy=0;if(!p.touch&&p.v>profile().rotation&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=.2;p.travel=unit([Math.sin(p.hd*rad),.025,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
-else{p.vy=p.velocity[1];p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&airData(p.y,p.v).ias<profile().landingMax&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);p.y=0;p.ground=true;p.touch=true;orient(p.hd,0);p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;finish('Flight ended: '+(!p.gear?'landing gear was retracted.':!runway?'you touched down outside the runway.':'unstable or hard landing.')+' Restart to try again.')}}}
+if(p.ground){p.vy=0;p.gearCompression=(p.gearCompression||0)*Math.exp(-dt*5);if(!p.touch&&p.v>profile().rotation&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=.2;p.travel=unit([Math.sin(p.hd*rad),.025,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
+else{p.vy=p.velocity[1];p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&airData(p.y,p.v).ias<profile().landingMax&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);const impact=-p.vy;
+ if(impact>2.8&&!p.bounced){p.bounced=true;p.gearCompression=.35;p.y=.05;p.velocity[1]=impact*.22;p.vy=p.velocity[1];msg('Firm touchdown — hold a gentle flare.');return}
+ p.gearCompression=clamp(impact*.08,0,.45);p.y=0;p.ground=true;p.touch=true;orient(p.hd,0);p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;finish('Flight ended: '+(!p.gear?'landing gear was retracted.':!runway?'you touched down outside the runway.':'unstable or hard landing.')+' Restart to try again.')}}}
 if(p.ground){p.x+=Math.sin(p.hd*rad)*p.v*dt;p.z+=Math.cos(p.hd*rad)*p.v*dt}else{p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt}if(p.ground&&Math.abs(p.x)>38&&p.v>15)finish('Runway excursion. Restart to try again.');if(p.ground&&p.z>2800&&p.v>8)finish('Runway overrun. Restart to try again.');if(p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
