@@ -1,6 +1,8 @@
 'use strict';
 // Flightsim — main
-function loop(t){let dt=last?Math.min((t-last)/1000,.05):0;last=t;const active=!paused&&!p.ended;const previous=active?pose():null;update(dt);if(active&&!p.ended)collisionStep(previous);draw();requestAnimationFrame(loop)}
+let physicsAccumulator=0;
+const PHYSICS_STEP=1/120;
+function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended){const previous=pose();update(PHYSICS_STEP);if(!p.ended)collisionStep(previous);physicsAccumulator-=PHYSICS_STEP}}draw();requestAnimationFrame(loop)}
 document.querySelectorAll('[data-hold]').forEach(b=>{let k=b.dataset.hold;function on(e){e.preventDefault();keys[k]=true;b.classList.add('held');try{b.setPointerCapture(e.pointerId)}catch{}}function off(){keys[k]=false;b.classList.remove('held')}b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)});
 $('throttle').oninput=e=>{p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
 $('gear').onclick=()=>{if(!p.ground)p.gear=!p.gear;sync()};
