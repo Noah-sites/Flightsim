@@ -130,7 +130,13 @@ function update(dt){
    // On wheels only rudder steers. Bank inputs do not steer the aircraft.
    const heading=p.hd+controls.yaw*settings.yaw*dt*clamp(p.v*.32,0,12);
    orient(heading,clamp(p.pitch+p.pitchRate*dt,0,12));p.rollRate=0;
-  }else rotateLocal(p.pitchRate*dt,p.rollRate*dt,controls.yaw*settings.yaw*profile().yaw*authority*dt);
+  }else{
+   // Rudder authority is limited by lateral acceleration and falls with speed.
+   const yawLimit=(fighter()?1.5:.35)*9.81/Math.max(35,p.v)/rad;
+   const yawTarget=controls.yaw*settings.yaw*profile().yaw*authority;
+   const yawRate=clamp(yawTarget,-yawLimit,yawLimit);
+   rotateLocal(p.pitchRate*dt,p.rollRate*dt,yawRate*dt);
+  }
  }
  const air=airData(p.y,p.v),ias=air.ias;
  const induced=1.7*Math.pow(67/Math.max(45,ias),2)*(p.ground?clamp(ias/70,0,1):1);
