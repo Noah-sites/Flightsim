@@ -1,0 +1,61 @@
+'use strict';
+// Flightsim — main
+function loop(t){let dt=last?Math.min((t-last)/1000,.05):0;last=t;const active=!paused&&!p.ended;const previous=active?pose():null;update(dt);if(active&&!p.ended)collisionStep(previous);draw();requestAnimationFrame(loop)}
+document.querySelectorAll('[data-hold]').forEach(b=>{let k=b.dataset.hold;function on(e){e.preventDefault();keys[k]=true;b.classList.add('held');try{b.setPointerCapture(e.pointerId)}catch{}}function off(){keys[k]=false;b.classList.remove('held')}b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)});
+$('throttle').oninput=e=>{p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
+$('gear').onclick=()=>{if(!p.ground)p.gear=!p.gear;sync()};
+$('flaps').onclick=()=>{p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
+$('brake').onclick=()=>{p.brake=!p.brake;sync()};
+$('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
+$('reverse').onclick=()=>{if(fighter())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
+$('autopilot').onclick=()=>{p.ap=!p.ap;sync()};
+$('level').onclick=()=>{orient(p.hd,0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
+$('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
+$('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');$('freeflight').onclick=()=>reset('free');
+const cameraNames=['Cockpit','Chase','Free Orbit','Cinematic'];function selectCamera(i){cameraMode=i;external=i!==0;recenter();$('camera').textContent='Camera: '+cameraNames[i]}
+$('camera').onclick=()=>selectCamera((cameraMode+1)%cameraNames.length);
+$('rollFollow').onclick=()=>{followRoll=!followRoll;const b=$('rollFollow');b.textContent='Follow roll: '+(followRoll?'On':'Off');b.setAttribute('aria-pressed',String(followRoll));b.classList.toggle('active',followRoll);b.blur()};
+$('afterburner').onclick=()=>{if(fighter()){unlockAudio();p.ab=!p.ab;sync()}};
+$('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset('free');$('aircraftSelect').blur()};
+$('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpit';
+document.addEventListener('pointerdown',unlockAudio,{once:true});
+$('mousemode').onclick=toggleMouse;
+$('settingsToggle').onclick=()=>{$('settings').hidden=!$('settings').hidden;neutral()};
+function displayKey(code){return code.replace(/^Key/,'').replace(/^Digit/,'').replace(/Left$|Right$/,'').replace('Control','Ctrl')}
+function drawBindings(){
+ const grid=$('bindgrid');grid.replaceChildren();
+ for(const [a,k] of Object.entries(settings.bindings)){
+  const b=document.createElement('button'),label=document.createElement('span'),key=document.createElement('kbd');label.textContent=names[a];key.textContent=rebinding===a?'Press key…':displayKey(k);b.append(label,key);
+  b.onclick=()=>{rebinding=a;neutral();drawBindings()};grid.append(b);
+ }
+}
+function drawSettings(){for(const k of ['pitch','roll','yaw','mouse']){$(k+'Sens').value=Math.round(settings[k]*100);$(k+'Val').textContent=Math.round(settings[k]*100)+'%'}$('invert').checked=settings.invert;drawBindings()}
+for(const k of ['pitch','roll','yaw','mouse'])$(k+'Sens').oninput=e=>{settings[k]=Number(e.target.value)/100;$(k+'Val').textContent=e.target.value+'%';saveControls()};
+$('invert').onchange=e=>{settings.invert=e.target.checked;saveControls()};
+$('defaults').onclick=()=>{settings={pitch:1,roll:1,yaw:1,mouse:1,invert:false,bindings:{...defaultBindings}};rebinding=null;saveControls();drawSettings()};
+const continuous=new Set(['pitchUp','pitchDown','rollLeft','rollRight','yawLeft','yawRight','throttleUp','throttleDown','wheelBrake','trimUp','trimDown']);
+const arrows={ArrowUp:'pitchDown',ArrowDown:'pitchUp',ArrowLeft:'rollLeft',ArrowRight:'rollRight'};
+const canonical=code=>code==='ShiftRight'?'ShiftLeft':code==='ControlRight'?'ControlLeft':code;
+function getAction(code){return Object.keys(settings.bindings).find(a=>settings.bindings[a]===canonical(code))||arrows[code]}
+document.addEventListener('keydown',e=>{
+ const code=canonical(e.code);
+ if(rebinding){e.preventDefault();if(code==='Escape'){rebinding=null;drawBindings();return}const old=settings.bindings[rebinding],other=Object.keys(settings.bindings).find(a=>a!==rebinding&&settings.bindings[a]===code);if(other)settings.bindings[other]=old;settings.bindings[rebinding]=code;rebinding=null;saveControls();drawBindings();return}
+ if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
+ if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
+ if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
+ if(continuous.has(a)){keys[a]=true;return}if(!e.repeat)action(a)
+});
+document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});
+c.addEventListener('contextmenu',e=>e.preventDefault());
+c.addEventListener('pointerdown',e=>{if((e.button===2||e.pointerType==='touch')&&external){orbitDrag={x:e.clientX,y:e.clientY};c.setPointerCapture?.(e.pointerId);e.preventDefault()}});
+c.addEventListener('pointermove',e=>{
+ if(orbitDrag){orbitYaw=(orbitYaw-(e.clientX-orbitDrag.x)*.35+540)%360-180;orbitElev=clamp(orbitElev+(e.clientY-orbitDrag.y)*.25,-5,65);orbitDrag={x:e.clientX,y:e.clientY};return}
+ if(mouseMode&&e.pointerType==='mouse'&&$('settings').hidden){const r=c.getBoundingClientRect();mouseX=clamp((e.clientX-r.left-r.width/2)/(r.width*.27)*settings.mouse,-1,1);mouseY=clamp((e.clientY-r.top-r.height*.47)/(r.height*.30)*settings.mouse*(settings.invert?-1:1),-1,1);$('mouseaim').style.left=((e.clientX-r.left)/r.width*100)+'%';$('mouseaim').style.top=((e.clientY-r.top)/r.height*100)+'%'}
+});
+function stopOrbit(){orbitDrag=null}
+c.addEventListener('pointerup',stopOrbit);c.addEventListener('pointercancel',stopOrbit);c.addEventListener('lostpointercapture',stopOrbit);
+c.addEventListener('pointerleave',()=>{if(!orbitDrag){mouseX=mouseY=0;$('mouseaim').style.left='50%';$('mouseaim').style.top='47%'}});
+c.addEventListener('wheel',e=>{if(external){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),profile().near,profile().far)}},{passive:false});
+c.addEventListener('dblclick',()=>{if(external)recenter()});
+window.addEventListener('blur',()=>{neutral();document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))});
+drawSettings();reset();draw();requestAnimationFrame(loop);
