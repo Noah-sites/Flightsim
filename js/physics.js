@@ -13,7 +13,7 @@ function airData(h,v){
  return {ias,mach,density:pressure*288.15/T,maxTAS:sound*Math.min(MMO,maxMachCAS)};
 }
 // Calibrated clean drag polar: peak L/D approximately 17 (737), 9 (F-16).
-function aeroPolar(){return fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
+function aeroPolar(){return concorde()?{cd0:.014,k:.13,cl0:.12,slope:3.1,area:358.25,mass:135000,span:25.6}:fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
 // Angular acceleration with aircraft-specific response and aerodynamic damping.
 function angularStep(rate,target,dt,axis,authority){
  const inertia=fighter()?{pitch:1.1,roll:.65,yaw:1.2}:{pitch:2.4,roll:2.1,yaw:3};
@@ -84,7 +84,7 @@ function update(dt,framePad){
   const travel=p.travel||p.forward;
   p.aoa=Math.atan2(-dot(travel,p.up),dot(travel,p.forward))/rad;
   p.slip=Math.asin(clamp(dot(travel,p.right),-1,1))/rad;
-  const critical=fighter()?29:16;
+  const critical=concorde()?26:fighter()?29:16;
   const low=clamp((stallSpeed-ias)/(stallSpeed*.35),0,1);
   const alpha=clamp((Math.abs(p.aoa)-critical)/18,0,1);
   const demand=Math.max(low*.65,alpha,low*clamp(Math.abs(p.aoa)/critical,0,1)),old=p.stallLevel;
@@ -138,6 +138,7 @@ function update(dt,framePad){
  }
 
  // Gameplay envelope: respect both the low-altitude CAS and high-altitude Mach limits.
+ if(concorde()&&p.ground)acc=effectivePower*5.8-.000035*ias*ias-rolling;
  if(p.ground){p.v=clamp(p.v+acc*dt,0,air.maxTAS);p.velocity=mul(p.forward,p.v)}
  else{
   // Specific forces (N/kg): lift perpendicular to airflow, thrust along nose,
@@ -145,15 +146,15 @@ function update(dt,framePad){
   const flow=p.travel,alpha=p.aoa*rad;
   const rho=1.225*air.density,q=.5*rho*p.v*p.v;
   const polar=aeroPolar(),wingArea=polar.area,mass=polar.mass;
-  const cl0=fighter()?.10:.24+p.flaps*.018;
-  const clSlope=fighter()?4.1:5.2;
+  const cl0=concorde()?.12:fighter()?.10:.24+p.flaps*.018;
+  const clSlope=polar.slope;
   const cl=clamp(cl0+clSlope*alpha,fighter()?-1.4:-1.1,fighter()?1.65:1.65+p.flaps*.025)*(1-.82*p.stallLevel);
   const liftDir=add(p.up,mul(flow,-dot(p.up,flow)));
   const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.45*(p.structuralDamage||0))*(1-.48*((p.wingLoss?.[0]||0)+(p.wingLoss?.[1]||0)));
   const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
-  const thrustAcc=fighter()?(effectivePower*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
+  const thrustAcc=concorde()?effectivePower*5.8*Math.pow(air.density,.32):fighter()?(effectivePower*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
   const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
-  const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+(fighter()?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
+  const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+((fighter()||concorde())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
   const overspeed=Math.max(0,p.v/air.maxTAS-1);
   const drag=q*wingArea/mass*(cd+Math.min(1,overspeed*overspeed*4));
   const lateralSpeed=dot(p.velocity,p.right);
@@ -175,7 +176,7 @@ function update(dt,framePad){
   p.engineDamage=clamp((p.engineDamage||0)+dt*(Math.max(0,overspeed-.08)*.12+intakeStress*.035),0,1);
   if(p.engineDamage>.65&&!p.engineOut){p.engineOut=true;msg('ENGINE FAILURE — reduce speed and prepare to glide.')}
 
- }if(fighter()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
+ }if(fighter()||concorde()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
 if(p.ground){p.vy=0;p.gearCompression=(p.gearCompression||0)*Math.exp(-dt*5);if(!p.touch&&p.v>profile().rotation&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=.2;p.travel=unit([Math.sin(p.hd*rad),.025,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
 else{p.vy=p.velocity[1];p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&airData(p.y,p.v).ias<profile().landingMax&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);const impact=-p.vy;
  if(impact>2.8&&!p.bounced){p.bounced=true;p.gearCompression=.35;p.y=.05;p.velocity[1]=impact*.22;p.vy=p.velocity[1];msg('Firm touchdown — hold a gentle flare.');return}
