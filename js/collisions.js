@@ -38,7 +38,25 @@ function boxCollisionFaces(b){
 function treeFace(t){return [[t.x-4,0,t.z],[t.x+4,0,t.z],[t.x,t.h,t.z]]}
 const worldTriangles=[...trianglesFrom(padFaces,'launch complex'),...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.flatMap(l=>trianglesFrom(l.faces,l.name)),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
 const collisionBVH=buildBVH(worldTriangles);
-const airframeTriangles={'737':trianglesFrom(jetFaces,'airframe'),f16:trianglesFrom(f16Faces,'airframe'),rocket:trianglesFrom(rocketFaces,'rocket')};
+// Low-poly aircraft proxies; world obstacles retain their exact mesh.
+function proxyMesh(isJet){
+ const out=[];
+ function part(v,id){for(let i=1;i<v.length-1;i++){const t=triangle(v[0],v[i],v[i+1],id);if(t)out.push(t)}}
+ function hull(x,y,z0,z1,w,h){const v=[[x-w,y-h,z0],[x+w,y-h,z0],[x+w,y+h,z0],[x-w,y+h,z0],[x-w,y-h,z1],[x+w,y-h,z1],[x+w,y+h,z1],[x-w,y+h,z1]];for(const ids of [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,3,7,4],[1,2,6,5]])part(ids.map(i=>v[i]),'body')}
+ hull(0,0,isJet?-7:-18,isJet?7:18,isJet?.8:1.8,isJet?.8:1.8);
+ for(const side of [-1,1]){
+ const id=side<0?'leftWing':'rightWing';
+ part(isJet?[[side*.7,0,1.6],[side*4.95,.05,-2.3],[side*4.95,.05,-3.1],[side*1.1,0,-3.9]]:[[side*1.3,-.45,4.8],[side*17.8,.75,-4.25],[side*17.9,.75,-6.05],[side*6.4,-.15,-6.8],[side*1.3,-.45,-5.3]],id);
+ part(isJet?[[side*.65,.05,-4.35],[side*2.85,.08,-6.1],[side*2.85,.08,-6.65],[side*.6,.05,-6.6]]:[[side*.8,.18,-12.3],[side*6.8,.57,-16.5],[side*6.8,.57,-17.75],[side*.8,.18,-17.5]],'tail');
+ if(!isJet)hull(side*5.55,-1.2,-2.5,3,1.1,1.1);
+ }
+ part(isJet?[[0,.55,-3.1],[0,3.3,-5.35],[0,3.3,-6.25],[0,.5,-6.8]]:[[0,.5,-10.8],[0,6.5,-16.2],[0,6.5,-18],[0,.4,-18.2]],'tail');
+ return out;
+}
+const airframeTriangles={'737':proxyMesh(false),f16:proxyMesh(true),rocket:trianglesFrom(rocketFaces,'rocket')};
+function componentSide(t){return t.name==='leftWing'?-1:t.name==='rightWing'?1:0}
+function activeTriangle(t){return !p.lostWings?.includes(componentSide(t))}
+
 const wheelTriangles={'737':trianglesFrom(gearFaces,'gear'),f16:trianglesFrom(f16Gear,'gear'),rocket:[]};
 // Exact continuous separating-axis test for two triangles when one translates.
 // Extra in-plane axes also handle coplanar contact and thin wing/fin surfaces.
@@ -82,13 +100,16 @@ function crash(hit){
  $('throttle').value=0;msg('CRASH — '+hit);
 }
 function updateWreck(dt){
+ if(p.wreckRest)return;
  p.velocity=add(p.velocity,[0,-9.81*dt,0]);
  p.velocity=mul(p.velocity,Math.exp(-dt*(p.y<=0?3:.35)));
  p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;p.y+=p.velocity[1]*dt;
  rotateLocal(p.crashSpin*.4*dt,p.crashSpin*dt,p.crashSpin*.3*dt);
- if(p.y<=0){p.y=0;p.velocity[1]=Math.max(0,-p.velocity[1]*.18);p.crashSpin*=Math.exp(-dt*3)}
+ const bottom=Math.min(...airframeTriangles[aircraft].filter(activeTriangle).flatMap(t=>t.v.map(v=>profile().height+dot(v,[p.right[1],p.up[1],p.forward[1]]))));
+ const floor=Math.max(0,-bottom);
+ if(p.y<=floor){p.y=floor;p.velocity[1]=Math.max(0,-p.velocity[1]*.12);p.velocity[0]*=Math.exp(-dt*3);p.velocity[2]*=Math.exp(-dt*3);p.crashSpin*=Math.exp(-dt*3)}
  p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];
- if(p.y===0&&p.v<.5){p.velocity=[0,0,0];p.v=0;p.crashSpin=0;msg('Wreck at rest — restart to fly again.')}
+ if(p.y<=floor+.01&&p.v<.5&&!p.wreckRest){p.velocity=[0,0,0];p.v=0;p.crashSpin=0;p.wreckRest=true;msg('Wreck at rest — restart to fly again.')}
 }
 function updateDebris(dt){for(const d of p.debris||[]){if(d.center[1]<=.2)continue;d.velocity=mul(add(d.velocity,[0,-9.81*dt,0]),Math.exp(-dt*.35));d.center=add(d.center,mul(d.velocity,dt));d.center[1]=Math.max(.2,d.center[1]);d.angle+=dt*2.4}}
 
@@ -98,8 +119,8 @@ function collisionStep(previous){
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
  const nearGround=envelope.lo[1]<0,nearObject=visitBVH(collisionBVH,envelope,()=>true);
  if(!nearGround&&!nearObject)return;
- const body=airframeTriangles[aircraft].concat(fighter()?trianglesFrom(fighterDynamic(false),'control surface'):[]);
- const all=body.concat(p.gear?wheelTriangles[aircraft]:[]).filter(t=>!missingWing(t.v));
+ const body=airframeTriangles[aircraft].filter(activeTriangle);
+ const all=body.concat(p.gear?wheelTriangles[aircraft]:[]);
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation
  // is continuous, regardless of aircraft speed. Inflate only by the small angular error.
@@ -109,7 +130,7 @@ function collisionStep(previous){
   mid.center=a.center;
   const move=add(b.center,mul(a.center,-1));
   if(nearGround&&!p.ground&&!previous.ground){
-   for(const t of body)if(!missingWing(t.v)&&t.v.some(v=>posePoint(v,a)[1]<-CONTACT||posePoint(v,b)[1]<-CONTACT)){crash('airframe struck terrain');return}
+   for(const t of body)if(t.v.some(v=>posePoint(v,a)[1]<-CONTACT||posePoint(v,b)[1]<-CONTACT)){crash('airframe struck terrain');return}
   }
   if(!nearObject)continue;
   for(const t of all){
@@ -118,7 +139,7 @@ function collisionStep(previous){
    const sweep=sweptBounds(moving,move,rotPad);
    let hit=null;
    visitBVH(collisionBVH,sweep,obstacle=>{if(sweptTriangle(moving,obstacle,move,rotPad)){hit=obstacle.name;return true}return false});
-   if(hit){if(!rocket()&&p.v>25&&shearWing(wingSide(t.v),hit))return;crash(hit);return}
+   if(hit){if(!rocket()&&p.v>25&&shearWing(componentSide(t),hit))return;crash(hit);return}
   }
  }
 }
