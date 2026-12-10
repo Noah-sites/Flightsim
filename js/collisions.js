@@ -102,14 +102,32 @@ function shearWing(side,hit,point){
  for(let i=0;i<3;i++)if(chunks[i].length)(p.debris??=[]).push({faces:chunks[i],center:center.slice(),velocity:add(p.velocity||mul(p.forward,p.v),mul(p.right,side*(3+i*2))),angle:0});
  p.ap=false;msg('WING FRACTURE — '+hit);return true;
 }
+function breakup(){
+ if(p.broken)return;
+ p.broken=true;p.engineOut=true;p.engineDamage=1;p.engine=0;
+ const faces=damagedFaces(fighter()?f16Faces.concat(f16Gear,fighterDynamic(false)):jetFaces.concat(p.gear?gearFaces:[]));
+ const groups=new Map(),size=fighter()?1.7:3.8;
+ for(const f of faces){const c=f.v.reduce((a,v)=>add(a,mul(v,1/f.v.length)),[0,0,0]);const key=c.map(x=>Math.floor(x/size)).join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
+ const chunks=[...groups.values()];const limit=48;
+ for(let i=limit;i<chunks.length;i++)chunks[i%limit].push(...chunks[i]);
+ for(const fs of chunks.slice(0,limit)){
+ const verts=fs.flatMap(f=>f.v),local=verts.reduce((a,v)=>add(a,mul(v,1/verts.length)),[0,0,0]),center=modelWorld(local);
+ const spread=unit(add(local,[.1,.7,.2])),kick=add(mul(p.right,spread[0]*12),add(mul(p.up,Math.abs(spread[1])*8+3),mul(p.forward,spread[2]*9)));
+ const pieces=fs.map(f=>({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))}));
+ (p.debris??=[]).push({faces:pieces,center,velocity:add(mul(p.velocity||mul(p.forward,p.v),.65),kick),angle:0,angles:[0,0,0],spin:[1.5+Math.sin(center[0])*2,2+Math.cos(center[2])*2,1+Math.sin(center[1])*2],radius:Math.min(3,Math.max(.15,...pieces.flatMap(f=>f.v.map(v=>Math.hypot(...v))))),fragment:true});
+ }
+ msg('AIRFRAME BREAKUP — restart to fly again.');
+}
 function crash(hit){
  if(rocket()){p.v=0;p.vy=0;p.engine=0;p.th=0;finish('Collision — '+hit);return}
  if(p.crashing)return;
  p.crashing=true;p.ap=false;p.ab=false;p.engineDamage=clamp((p.engineDamage||0)+Math.min(.85,p.v/180),0,1);if(p.engineDamage>.8)p.engineOut=true;
  p.velocity=mul(p.velocity||mul(p.forward,p.v),.45);p.crashSpin=25+Math.min(100,p.v*.4);
  msg('CRASH — '+hit);
+ if(p.v>45||Math.abs(p.vy)>12||hit==='structural failure')breakup();
 }
 function updateWreck(dt){
+ if(p.broken){p.v=0;p.vy=0;p.engine=0;return;}
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt*1.5));
  const power=p.engine*(1-(p.engineDamage||0))*(p.engineOut?(fighter()?0:.5):1);
  if(p.wreckRest&&power<.08)return;
@@ -125,7 +143,16 @@ function updateWreck(dt){
  p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];
  if(p.y<=floor+.01&&p.v<.5&&!p.wreckRest){p.velocity=[0,0,0];p.v=0;p.crashSpin=0;p.wreckRest=true;msg('Wreck at rest — restart to fly again.')}
 }
-function updateDebris(dt){for(const d of p.debris||[]){if(d.center[1]<=.2)continue;d.velocity=mul(add(d.velocity,[0,-9.81*dt,0]),Math.exp(-dt*.35));d.center=add(d.center,mul(d.velocity,dt));d.center[1]=Math.max(.2,d.center[1]);d.angle+=dt*2.4}}
+function updateDebris(dt){
+ for(const d of p.debris||[]){
+ if(d.rest)continue;
+ const floor=d.radius||.2;
+ d.velocity=mul(add(d.velocity,[0,-9.81*dt,0]),Math.exp(-dt*.35));
+ d.center=add(d.center,mul(d.velocity,dt));
+ if(d.center[1]<=floor){d.center[1]=floor;d.velocity[1]=Math.abs(d.velocity[1])*.24;d.velocity[0]*=Math.exp(-dt*5);d.velocity[2]*=Math.exp(-dt*5);if(d.spin)d.spin=mul(d.spin,Math.exp(-dt*4));if(Math.hypot(...d.velocity)<.5){d.rest=true;continue}}
+ d.angle+=dt*2.4;if(d.angles)d.angles=add(d.angles,mul(d.spin,dt));
+ }
+}
 
 function collisionStep(previous){
  if(p.crashing||rocket()&&p.ground)return;
