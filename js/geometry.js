@@ -129,7 +129,7 @@ function drawJet(){
   poly(shadow,'rgba(24,35,32,'+alpha+')');
  }
  const faces=fighter()?f16Faces.concat(p.gear?f16Gear:[],fighterDynamic()):p.gear?jetFaces.concat(gearFaces):jetFaces;
- const sorted=faces.filter(f=>!missingWing(f.v)).map(f=>{
+ const sorted=damagedFaces(faces).map(f=>{
   const world=f.v.map(modelWorld),view=world.map(trans);
   let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);
   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
