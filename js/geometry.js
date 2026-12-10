@@ -30,7 +30,7 @@ function camera(){
 }
 function trans(v){const d=[v[0]-cam.x,v[1]-cam.y,v[2]-cam.z];return [dot(d,cam.right),dot(d,cam.up),dot(d,cam.forward)]}
 function proj(v){return [cx+F*v[0]/v[2],cy-F*v[1]/v[2]]}
-function poly(v,color){let a=v.map(trans),out=[];for(let i=0;i<a.length;i++){let u=a[i],w=a[(i+1)%a.length],ui=u[2]>=2,wi=w[2]>=2;if(ui)out.push(u);if(ui!==wi){let t=(2-u[2])/(w[2]-u[2]);out.push([mix(u[0],w[0],t),mix(u[1],w[1],t),2])}}if(out.length<3)return;ctx.beginPath();out.map(proj).forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+function poly(v,color,view){let a=view||v.map(trans),out=[];for(let i=0;i<a.length;i++){let u=a[i],w=a[(i+1)%a.length],ui=u[2]>=2,wi=w[2]>=2;if(ui)out.push(u);if(ui!==wi){let t=(2-u[2])/(w[2]-u[2]);out.push([mix(u[0],w[0],t),mix(u[1],w[1],t),2])}}if(out.length<3)return;ctx.beginPath();out.map(proj).forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fillStyle=color;ctx.fill()}
 function rect(x,z,w,d,color,y=0){poly([[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d]],color)}
 function box(b){let{x,z,w,d,h,col}=b;poly([[x,0,z],[x+w,0,z],[x+w,h,z],[x,h,z]],'#8d989c');poly([[x+w,0,z],[x+w,0,z+d],[x+w,h,z+d],[x+w,h,z]],'#74848b');poly([[x,0,z],[x,0,z+d],[x,h,z+d],[x,h,z]],col);rect(x,z,w,d,col,h)}
 function text(t,x,y,size=16,color='#ddffec',align='center'){ctx.fillStyle=color;ctx.font=size+'px monospace';ctx.textAlign=align;ctx.fillText(t,x,y)}
@@ -133,9 +133,9 @@ function drawJet(){
   const world=f.v.map(modelWorld),view=world.map(trans);
   let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);
   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-  return {world,depth:view.reduce((s,v)=>s+v[2],0)/view.length,color:f.color.startsWith('#')?shade(f.color,n):f.color};
+  return {world,view,depth:view.reduce((s,v)=>s+v[2],0)/view.length,color:f.color.startsWith('#')?shade(f.color,n):f.color};
  }).sort((a,b)=>b.depth-a.depth);
- for(const f of sorted)poly(f.world,f.color);
+ for(const f of sorted)poly(f.world,f.color,f.view);
  for(const d of p.debris||[]){if(Math.hypot(d.center[0]-p.x,d.center[1]-p.y,d.center[2]-p.z)>1800)continue;const c=Math.cos(d.angle),s=Math.sin(d.angle);for(const f of d.faces)poly(f.v.map(v=>add(d.center,[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]])),f.color)}
 }
 
