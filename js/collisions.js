@@ -82,15 +82,25 @@ function interpolatePose(a,b,t){
 }
 function posePoint(v,q){return add(q.center,add(add(mul(q.right,v[0]),mul(q.up,v[1])),mul(q.forward,v[2])))}
 function wingSide(v){if(rocket())return 0;const x=v.reduce((s,q)=>s+q[0],0)/v.length,z=v.reduce((s,q)=>s+q[2],0)/v.length;return Math.abs(x)>(fighter()?1.45:3.5)&&z>(fighter()?-4.1:-9)?Math.sign(x):0}
-function missingWing(v){if(!p.lostWings?.length)return false;const side=wingSide(v);return side&&p.lostWings?.includes(side)}
-function shearWing(side,hit){
- if(!side||p.lostWings?.includes(side))return false;
- (p.lostWings??=[]).push(side);
- const full=(fighter()?f16Faces.concat(fighterDynamic(false)):jetFaces).filter(f=>wingSide(f.v)===side);
- const faces=full.filter(f=>{const x=f.v.map(v=>v[0]),z=f.v.map(v=>v[2]);return Math.max(...x)-Math.min(...x)>.65||Math.max(...z)-Math.min(...z)>2});
- const center=[p.x,p.y+profile().height,p.z];
- (p.debris??=[]).push({faces:faces.map(f=>({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))})),center,velocity:add(p.velocity||mul(p.forward,p.v),mul(p.right,side*5)),angle:0});
- p.ap=false;msg('WING SEPARATION — '+hit);return true;
+function fractureDistance(v,side,cut){return side*v[0]-cut-.16*Math.sin(v[2]*1.7)}
+function clipWingPolygon(v,side,cut,outer){
+ const out=[];for(let i=0;i<v.length;i++){const a=v[i],b=v[(i+1)%v.length],da=fractureDistance(a,side,cut),db=fractureDistance(b,side,cut),inside=outer?da>=0:da<=0,next=outer?db>=0:db<=0;if(inside)out.push(a);if(inside!==next)out.push(a.map((x,k)=>mix(x,b[k],da/(da-db))))}return out;
+}
+function wingRegion(v){return v.some(q=>Math.abs(q[0])>(fighter()?1.4:3.4))&&v.every(q=>q[2]>(fighter()?-4.1:-9))}
+function damagedFaces(faces){if(!p.wingCuts)return faces;return faces.flatMap(f=>{if(!wingRegion(f.v))return [f];const side=Math.sign(f.v.reduce((s,v)=>s+v[0],0)),cut=p.wingCuts[side];if(cut==null)return [f];const v=clipWingPolygon(f.v,side,cut,false);return v.length>=3?[{...f,v}]:[]})}
+function shearWing(side,hit,point){
+ if(!side)return false;
+ const span=fighter()?4.95:17.9,root=fighter()?.8:1.4;
+ const cut=clamp(Math.abs(point[0]),root,span-.2);
+ p.wingCuts??={};const old=p.wingCuts[side]??span;if(cut>=old-.15)return false;
+ p.wingCuts[side]=cut;
+ p.wingLoss=[-1,1].map(k=>clamp((span-(p.wingCuts[k]??span))/(span-root),0,1));
+ const full=fighter()?f16Faces.concat(fighterDynamic(false)):jetFaces;
+ const faces=full.filter(f=>wingRegion(f.v)&&Math.sign(f.v.reduce((s,v)=>s+v[0],0))===side).flatMap(f=>{let v=clipWingPolygon(f.v,side,old,false);v=clipWingPolygon(v,side,cut,true);return v.length>=3?[{...f,v}]:[]});
+ const center=modelWorld([side*(cut+old)/2,0,0]);
+ const chunks=[[],[],[]];faces.forEach((f,i)=>chunks[i%3].push({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))}));
+ for(let i=0;i<3;i++)if(chunks[i].length)(p.debris??=[]).push({faces:chunks[i],center:center.slice(),velocity:add(p.velocity||mul(p.forward,p.v),mul(p.right,side*(3+i*2))),angle:0});
+ p.ap=false;msg('WING FRACTURE — '+hit);return true;
 }
 function crash(hit){
  if(rocket()){p.v=0;p.vy=0;p.engine=0;p.th=0;finish('Collision — '+hit);return}
@@ -119,12 +129,12 @@ function collisionStep(previous){
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
  const nearGround=envelope.lo[1]<0,nearObject=visitBVH(collisionBVH,envelope,()=>true);
  if(!nearGround&&!nearObject)return;
- const body=airframeTriangles[aircraft].filter(activeTriangle);
+ const body=airframeTriangles[aircraft].flatMap(t=>{const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});
  const all=body.concat(p.gear?wheelTriangles[aircraft]:[]);
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation
  // is continuous, regardless of aircraft speed. Inflate only by the small angular error.
- const n=Math.max(1,Math.min(p.lostWings?.length?2:8,Math.ceil(change/(.35*rad)))),rotPad=2*radius*Math.sin(change/(4*n))+CONTACT;
+ const n=Math.max(1,Math.min(p.wingCuts?2:8,Math.ceil(change/(.35*rad)))),rotPad=2*radius*Math.sin(change/(4*n))+CONTACT;
  for(let i=0;i<n;i++){
   const a=interpolatePose(previous,next,i/n),b=interpolatePose(previous,next,(i+1)/n),mid=interpolatePose(previous,next,(i+.5)/n);
   mid.center=a.center;
@@ -137,9 +147,9 @@ function collisionStep(previous){
    const verts=t.v.map(v=>posePoint(v,mid)),moving=triangle(...verts,t.name);
    if(!moving)continue;
    const sweep=sweptBounds(moving,move,rotPad);
-   let hit=null;
-   visitBVH(collisionBVH,sweep,obstacle=>{if(sweptTriangle(moving,obstacle,move,rotPad)){hit=obstacle.name;return true}return false});
-   if(hit){if(!rocket()&&p.v>25&&shearWing(componentSide(t),hit))return;crash(hit);return}
+   let hit=null,contact=null;
+   visitBVH(collisionBVH,sweep,obstacle=>{if(sweptTriangle(moving,obstacle,move,rotPad)){hit=obstacle.name;const nearest=obstacle.v.reduce((sum,v)=>add(sum,mul(v,1/3)),[0,0,0]);const local=add(nearest,mul(mid.center,-1));const side=componentSide(t);const xs=t.v.map(v=>v[0]);contact=[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),0,0];return true}return false});
+   if(hit){if(!rocket()&&p.v>25&&shearWing(componentSide(t),hit,contact))return;crash(hit);return}
   }
  }
 }
