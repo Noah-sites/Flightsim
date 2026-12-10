@@ -20,10 +20,10 @@ function angularStep(rate,target,dt,axis,authority){
  const response=clamp(authority,.15,1.35)/inertia[axis];
  return rate+clamp((target-rate)*response*3,-180,180)*dt;
 }
-function update(dt){
+function update(dt,framePad){
  if(rocket()){updateRocket(dt);return}
  updateDebris(dt);if(p.crashing){updateWreck(dt);return}
- const gp=gamepad();
+ const gp=framePad||gamepad();
  if(paused||p.ended)return;
  const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);
  const rc=strongest(axis('rollRight','rollLeft')+axis('right','left'),mouseMode?mouseX:0,gp.roll);
@@ -166,11 +166,13 @@ function update(dt){
   p.velocity=mul(p.travel,p.v);
   p.g=mix(p.g,lift/9.81,1-Math.exp(-dt*5));
   const stress=Math.max(0,Math.abs(q*wingArea/mass*cl/9.81)/(fighter()?9:3.5)-1,overspeed*2-.12);
+  // Load demand above the flight envelope is treated as fatigue, not instantaneous breakage.
   const oldDamage=p.structuralDamage||0;
-  p.structuralDamage=clamp(oldDamage+stress*dt*.075,0,1);
+  p.structuralDamage=clamp(oldDamage+Math.min(stress,2)*dt*.035,0,1);
   if(oldDamage<.2&&p.structuralDamage>=.2)msg('STRUCTURAL DAMAGE — reduce speed and G-load.');
   if(p.structuralDamage>=1){crash('structural failure');return}
-  p.engineDamage=clamp((p.engineDamage||0)+Math.max(0,overspeed-.15)*dt*.045,0,1);
+  const intakeStress=clamp((Math.abs(p.aoa)-(fighter()?35:22))/30,0,1)*effectivePower;
+  p.engineDamage=clamp((p.engineDamage||0)+dt*(Math.max(0,overspeed-.08)*.12+intakeStress*.035),0,1);
   if(p.engineDamage>.65&&!p.engineOut){p.engineOut=true;msg('ENGINE FAILURE — reduce speed and prepare to glide.')}
 
  }if(fighter()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
@@ -178,4 +180,4 @@ if(p.ground){p.vy=0;p.gearCompression=(p.gearCompression||0)*Math.exp(-dt*5);if(
 else{p.vy=p.velocity[1];p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&airData(p.y,p.v).ias<profile().landingMax&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);const impact=-p.vy;
  if(impact>2.8&&!p.bounced){p.bounced=true;p.gearCompression=.35;p.y=.05;p.velocity[1]=impact*.22;p.vy=p.velocity[1];msg('Firm touchdown — hold a gentle flare.');return}
  p.gearCompression=clamp(impact*.08,0,.45);p.y=0;p.ground=true;p.touch=true;orient(p.hd,0);p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;crash(!p.gear?'gear-up impact':!runway?'terrain impact':'hard landing')}}}
-if(p.ground){p.x+=Math.sin(p.hd*rad)*p.v*dt;p.z+=Math.cos(p.hd*rad)*p.v*dt}else{p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt}if(p.ground&&Math.abs(p.x)>38&&p.v>15)finish('Runway excursion. Restart to try again.');if(p.ground&&p.z>2800&&p.v>8)finish('Runway overrun. Restart to try again.');if(p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
+if(p.ground){p.x+=Math.sin(p.hd*rad)*p.v*dt;p.z+=Math.cos(p.hd*rad)*p.v*dt}else{p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt}if(p.ground&&Math.abs(p.x)>38&&p.v>15)crash('runway excursion');if(p.ground&&p.z>2800&&p.v>8)crash('runway overrun');if(!p.crashing&&p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
