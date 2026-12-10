@@ -69,9 +69,10 @@ function update(dt){
    // Weathercock stability aligns the nose with airflow in normal flight.
    // Fade assistance in stalls so deliberate spins and damage remain possible.
    const slipAngle=Math.atan2(dot(p.travel||p.forward,p.right),dot(p.travel||p.forward,p.forward))/rad;
-   const coordination=(1-p.stallLevel)*(1-p.departure)*clamp(1-Math.abs(controls.yaw)*2,0,1)*(p.lostWings?.length?0:1);
+   const coordination=(1-p.stallLevel)*(1-p.departure)*(1-.55*Math.abs(controls.yaw))*(p.lostWings?.length?0:1);
    const yawTarget=controls.yaw*settings.yaw*profile().yaw*authority+(!fighter()&&p.engineOut?effectivePower*3:0)+clamp(slipAngle*(fighter()?.8:2.2),-18,18)*coordination;
-   p.yawRate=angularStep(p.yawRate||0,clamp(yawTarget,-yawLimit-12*coordination,yawLimit+12*coordination),dt,'yaw',authority);
+   const rudderGoal=clamp(yawTarget,-yawLimit-12*coordination,yawLimit+12*coordination);
+   p.yawRate=fighter()?angularStep(p.yawRate||0,rudderGoal,dt,'yaw',authority):mix(p.yawRate||0,rudderGoal,1-Math.exp(-dt*5));
    const imbalance=(p.lostWings||[]).reduce((sum,side)=>sum+side,0);
    rotateLocal(p.pitchRate*dt,(p.rollRate+imbalance*95)*dt,p.yawRate*dt);
   }
@@ -155,7 +156,8 @@ function update(dt){
   const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+(fighter()?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
   const overspeed=Math.max(0,p.v/air.maxTAS-1);
   const drag=q*wingArea/mass*(cd+Math.min(1,overspeed*overspeed*4));
-  const side=mul(p.right,-clamp(p.slip*rad*q*wingArea/mass*(fighter()?.65:1.15),-15,15));
+  const lateralSpeed=dot(p.velocity,p.right);
+  const side=mul(p.right,-clamp(fighter()?p.slip*rad*q*wingArea/mass*.65:lateralSpeed*clamp(q*wingArea/mass*.035,.15,1.8)*(1-.8*p.stallLevel),-15,15));
   const force=add(add(mul(p.forward,thrustAcc),mul(flow,-drag)),add(add(liftForce,side),[0,-9.81,0]));
   p.velocity=add(p.velocity,mul(force,dt));
   const speed=Math.hypot(...p.velocity);
