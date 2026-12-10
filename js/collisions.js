@@ -64,11 +64,12 @@ function interpolatePose(a,b,t){
 }
 function posePoint(v,q){return add(q.center,add(add(mul(q.right,v[0]),mul(q.up,v[1])),mul(q.forward,v[2])))}
 function wingSide(v){if(rocket())return 0;const x=v.reduce((s,q)=>s+q[0],0)/v.length,z=v.reduce((s,q)=>s+q[2],0)/v.length;return Math.abs(x)>(fighter()?1.45:3.5)&&z>(fighter()?-4.1:-9)?Math.sign(x):0}
-function missingWing(v){const side=wingSide(v);return side&&p.lostWings?.includes(side)}
+function missingWing(v){if(!p.lostWings?.length)return false;const side=wingSide(v);return side&&p.lostWings?.includes(side)}
 function shearWing(side,hit){
  if(!side||p.lostWings?.includes(side))return false;
  (p.lostWings??=[]).push(side);
- const faces=(fighter()?f16Faces.concat(fighterDynamic(false)):jetFaces).filter(f=>wingSide(f.v)===side);
+ const full=(fighter()?f16Faces.concat(fighterDynamic(false)):jetFaces).filter(f=>wingSide(f.v)===side);
+ const faces=full.filter(f=>{const x=f.v.map(v=>v[0]),z=f.v.map(v=>v[2]);return Math.max(...x)-Math.min(...x)>.65||Math.max(...z)-Math.min(...z)>2});
  const center=[p.x,p.y+profile().height,p.z];
  (p.debris??=[]).push({faces:faces.map(f=>({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))})),center,velocity:add(p.velocity||mul(p.forward,p.v),mul(p.right,side*5)),angle:0});
  p.ap=false;msg('WING SEPARATION — '+hit);return true;
@@ -102,7 +103,7 @@ function collisionStep(previous){
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation
  // is continuous, regardless of aircraft speed. Inflate only by the small angular error.
- const n=Math.max(1,Math.ceil(change/(.35*rad))),rotPad=2*radius*Math.sin(change/(4*n))+CONTACT;
+ const n=Math.max(1,Math.min(p.lostWings?.length?2:8,Math.ceil(change/(.35*rad)))),rotPad=2*radius*Math.sin(change/(4*n))+CONTACT;
  for(let i=0;i<n;i++){
   const a=interpolatePose(previous,next,i/n),b=interpolatePose(previous,next,(i+1)/n),mid=interpolatePose(previous,next,(i+.5)/n);
   mid.center=a.center;
