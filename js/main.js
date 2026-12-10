@@ -43,6 +43,7 @@ function getAction(code){return Object.keys(settings.bindings).find(a=>settings.
 document.addEventListener('keydown',e=>{
  const code=canonical(e.code);
  if(rebinding){e.preventDefault();if(code==='Escape'){rebinding=null;drawBindings();return}const old=settings.bindings[rebinding],other=Object.keys(settings.bindings).find(a=>a!==rebinding&&settings.bindings[a]===code);if(other)settings.bindings[other]=old;settings.bindings[rebinding]=code;rebinding=null;saveControls();drawBindings();return}
+ if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
  if(code==='Space'&&rocket()&&!e.repeat){e.preventDefault();igniteRocket();return}if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
