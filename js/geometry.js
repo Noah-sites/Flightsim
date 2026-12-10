@@ -4,7 +4,7 @@ let cam={},chase=null;
 function camera(){
  if(rocket()){rocketCamera();return}
  const f=p.forward,r=p.right,u=p.up;
- F=external?760-100*clamp(airData(p.y,p.v).mach/(fighter()?2:1),0,1):760;if(!external&&!p.broken){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
+ F=external?760-100*clamp(airData(p.y,p.v).mach/(fighter()?2:1),0,1):760;if(!external&&!p.broken){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,concorde()?23:fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
  // World-stabilized chase: follow horizontal heading, never aircraft roll or pitch.
  const horizontal=Math.hypot(f[0],f[2]);
  const now=performance.now(),dt=chase?Math.min(.1,Math.max(0,(now-chase.time)/1000)):0;
@@ -128,10 +128,10 @@ function fragmentRotate(v,a){let [x,y,z]=v;let c=Math.cos(a[0]),s=Math.sin(a[0])
 function drawJet(){
  if(!p.broken&&p.y<900){
   const z=p.z+3,x=p.x+4,alpha=.20*Math.max(0,1-p.y/900);
-  const shadow=Array.from({length:32},(_,i)=>{let a=i*2*Math.PI/32;return [x+Math.cos(a)*(fighter()?5:17),.12,z+Math.sin(a)*(fighter()?7.5:15)]});
+  const shadow=Array.from({length:32},(_,i)=>{let a=i*2*Math.PI/32;return [x+Math.cos(a)*(concorde()?13:fighter()?5:17),.12,z+Math.sin(a)*(concorde()?30:fighter()?7.5:15)]});
   poly(shadow,'rgba(24,35,32,'+alpha+')');
  }
- const faces=fighter()?f16Faces.concat(p.gear?f16Gear:[],fighterDynamic()):p.gear?jetFaces.concat(gearFaces):jetFaces;
+ const faces=concorde()?concordeFaces.concat(p.gear?concordeGear:[]):fighter()?f16Faces.concat(p.gear?f16Gear:[],fighterDynamic()):p.gear?jetFaces.concat(gearFaces):jetFaces;
  const sorted=(p.broken?[]:damagedFaces(faces)).map(f=>{
   const world=f.v.map(modelWorld),view=world.map(trans);
   let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);
@@ -249,3 +249,15 @@ landmark('Moai of Rapa Nui',1050,-4150,7,({box,emit})=>{
  box(0,0,0,19,3,16,'#776f60');
  for(let x of [-6,0,6]){box(x,3,0,4.2,5,4,'#82796d');box(x,8,0,3.5,6,3.3,'#9a9081');box(x,10.8,2,1.1,2.2,1.2,'#a09685');box(x,12.2,1.8,3.2,.7,.8,'#71695d');box(x,8.8,1.8,2.5,.35,.6,'#6c655b')}
 });
+
+const concordeFaces=[],concordeGear=[],concordeWingFaces=[];
+tube(concordeFaces,[[0,0,-30.8,.08,.08],[0,0,-26,.9,.95],[0,0,-20,1.45,1.5],[0,0,15,1.45,1.5],[0,.05,23,1.1,1.15],[0,-.15,27,.65,.65],[0,-.65,30.8,.035,.035]],24,(j,i)=>i>12?'#c1c9d0':'#f0f2f4');
+for(const side of [-1,1]){
+ const wing=[[side*1.1,0,20],[side*3,0,10],[side*6,0,0],[side*10,0,-9],[side*12.8,0,-17],[side*11.8,0,-20],[side*1.1,0,-20]];
+ slab(concordeWingFaces,wing,.35,'#e6e9ed','#aab5bf','#a0aab3');
+ for(const x of [side*4.1,side*6.1]){tube(concordeFaces,[[x,-.85,-20,.82,.8],[x,-.85,-8,.9,.85],[x,-.85,-4,.9,.8]],12,'#aab4bd');disc(concordeFaces,x,-.85,-20.1,.72,.7,'#333b42');disc(concordeFaces,x,-.85,-3.95,.73,.65,'#252e36')}
+ face(concordeFaces,[[side*.08,1,-14],[side*.08,7,-23],[side*.08,7,-27],[side*.08,1,-29]],'#e1e6eb');
+ face(concordeFaces,[[side*.95,.8,23],[side*.75,1.05,25],[side*.55,.55,26],[side*.85,.35,24]],'#263d50');
+}
+concordeFaces.push(...concordeWingFaces);
+for(const [x,z] of [[0,22],[-4,-10],[4,-10]]){slab(concordeGear,[[x-.13,-2.4,z-.13],[x+.13,-2.4,z-.13],[x+.13,-2.4,z+.13],[x-.13,-2.4,z+.13]],2.4,'#b9c3cb','#818b94','#909aa2');for(const dz of (x?[0,1]:[0]))tube(concordeGear,[[x,-3.65,z+dz-.25,.45,.55],[x,-3.65,z+dz+.25,.45,.55]],14,'#30363a')}
