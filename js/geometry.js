@@ -4,7 +4,7 @@ let cam={},chase=null;
 function camera(){
  if(rocket()){rocketCamera();return}
  const f=p.forward,r=p.right,u=p.up;
- F=external?760-100*clamp(airData(p.y,p.v).mach/(fighter()?2:1),0,1):760;if(!external){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
+ F=external?760-100*clamp(airData(p.y,p.v).mach/(fighter()?2:1),0,1):760;if(!external&&!p.broken){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
  // World-stabilized chase: follow horizontal heading, never aircraft roll or pitch.
  const horizontal=Math.hypot(f[0],f[2]);
  const now=performance.now(),dt=chase?Math.min(.1,Math.max(0,(now-chase.time)/1000)):0;
@@ -14,9 +14,9 @@ function camera(){
   const delta=Math.atan2(Math.sin(desired-heading),Math.cos(desired-heading));
   if(cameraMode!==2)heading+=delta*(1-Math.exp(-dt*(cameraMode===3?1.2:4)));
  }
- chase={heading,time:now};
+ chase={heading,time:now,wreckTarget:chase?.wreckTarget};
  const a=heading+orbitYaw*rad,e=orbitElev*rad;
- const target=[p.x,p.y+profile().height,p.z];
+ let target=[p.x,p.y+profile().height,p.z];if(p.broken&&p.debris?.length){const active=p.debris.filter(d=>d.fragment);if(active.length)target=active.reduce((a,d)=>add(a,mul(d.center,1/active.length)),[0,0,0]);const old=chase.wreckTarget||target;target=old.map((v,i)=>mix(v,target[i],1-Math.exp(-dt*3)));chase.wreckTarget=target;}
  const pos=[target[0]-Math.sin(a)*zoom*Math.cos(e),Math.max(1.8,target[1]+zoom*Math.sin(e)),target[2]-Math.cos(a)*zoom*Math.cos(e)];
  const ahead=cameraMode===2?0:zoom*.16;const aim=add(target,[Math.sin(heading)*ahead,zoom*.05,Math.cos(heading)*ahead]);const look=unit(add(aim,mul(pos,-1)));
  let cr=unit(cross([0,1,0],look)),cu=cross(look,cr);
