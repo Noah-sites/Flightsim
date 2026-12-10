@@ -102,7 +102,7 @@ function shearWing(side,hit,point){
  for(let i=0;i<3;i++)if(chunks[i].length)(p.debris??=[]).push({faces:chunks[i],center:center.slice(),velocity:add(p.velocity||mul(p.forward,p.v),mul(p.right,side*(3+i*2))),angle:0});
  p.ap=false;msg('WING FRACTURE — '+hit);return true;
 }
-function breakup(){
+function breakup(impactVelocity){
  if(p.broken)return;
  p.broken=true;p.engineOut=true;p.engineDamage=1;p.engine=0;
  const faces=damagedFaces(fighter()?f16Faces.concat(f16Gear,fighterDynamic(false)):jetFaces.concat(p.gear?gearFaces:[]));
@@ -114,7 +114,7 @@ function breakup(){
  const verts=fs.flatMap(f=>f.v),local=verts.reduce((a,v)=>add(a,mul(v,1/verts.length)),[0,0,0]),center=modelWorld(local);
  const spread=unit(add(local,[.1,.7,.2])),kick=add(mul(p.right,spread[0]*12),add(mul(p.up,Math.abs(spread[1])*8+3),mul(p.forward,spread[2]*9)));
  const pieces=fs.map(f=>({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))}));
- (p.debris??=[]).push({faces:pieces,center,velocity:add(mul(p.velocity||mul(p.forward,p.v),.65),kick),angle:0,angles:[0,0,0],spin:[1.5+Math.sin(center[0])*2,2+Math.cos(center[2])*2,1+Math.sin(center[1])*2],radius:Math.min(3,Math.max(.15,...pieces.flatMap(f=>f.v.map(v=>Math.hypot(...v))))),fragment:true});
+ (p.debris??=[]).push({faces:pieces,center,velocity:add(impactVelocity,kick),angle:0,angles:[0,0,0],spin:[1.5+Math.sin(center[0])*2,2+Math.cos(center[2])*2,1+Math.sin(center[1])*2],radius:Math.min(3,Math.max(.15,...pieces.flatMap(f=>f.v.map(v=>Math.hypot(...v))))),fragment:true});
  }
  msg('AIRFRAME BREAKUP — restart to fly again.');
 }
@@ -122,9 +122,10 @@ function crash(hit){
  if(rocket()){p.v=0;p.vy=0;p.engine=0;p.th=0;finish('Collision — '+hit);return}
  if(p.crashing)return;
  p.crashing=true;p.ap=false;p.ab=false;p.engineDamage=clamp((p.engineDamage||0)+Math.min(.85,p.v/180),0,1);if(p.engineDamage>.8)p.engineOut=true;
- p.velocity=mul(p.velocity||mul(p.forward,p.v),.45);p.crashSpin=25+Math.min(100,p.v*.4);
+ const impactVelocity=(p.velocity||mul(p.forward,p.v)).slice();
+ p.velocity=mul(impactVelocity,.45);p.crashSpin=25+Math.min(100,p.v*.4);
  msg('CRASH — '+hit);
- if(p.v>45||Math.abs(p.vy)>12||hit==='structural failure')breakup();
+ if(p.v>45||Math.abs(p.vy)>12||hit==='structural failure')breakup(impactVelocity);
 }
 function updateWreck(dt){
  if(p.broken){p.v=0;p.vy=0;p.engine=0;return;}
