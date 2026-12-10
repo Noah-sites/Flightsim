@@ -172,7 +172,13 @@ function collisionStep(previous){
   mid.center=a.center;
   const move=add(b.center,mul(a.center,-1));
   if(nearGround&&!p.ground&&!previous.ground){
-   for(const t of body)if(t.v.some(v=>posePoint(v,a)[1]<-CONTACT||posePoint(v,b)[1]<-CONTACT)){crash('airframe struck terrain');return}
+   for(const t of body){
+ const contact=t.v.find(v=>posePoint(v,a)[1]<-CONTACT||posePoint(v,b)[1]<-CONTACT);
+ if(!contact)continue;
+ const side=componentSide(t);
+ if(side){shearWing(side,'terrain',contact);continue}
+ crash('airframe struck terrain');return;
+ }
   }
   if(!nearObject)continue;
   for(const t of all){
@@ -181,7 +187,11 @@ function collisionStep(previous){
    const sweep=sweptBounds(moving,move,rotPad);
    let hit=null,contact=null;
    visitBVH(collisionBVH,sweep,obstacle=>{if(sweptTriangle(moving,obstacle,move,rotPad)){hit=obstacle.name;const nearest=obstacle.v.reduce((sum,v)=>add(sum,mul(v,1/3)),[0,0,0]);const local=add(nearest,mul(mid.center,-1));const side=componentSide(t);const xs=t.v.map(v=>v[0]);contact=[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),0,0];return true}return false});
-   if(hit){if(!rocket()&&p.v>25&&shearWing(componentSide(t),hit,contact))return;crash(hit);return}
+   if(hit){
+ const side=componentSide(t);
+ if(side&&!rocket()){shearWing(side,hit,contact);continue}
+ crash(hit);return;
+ }
   }
  }
 }
