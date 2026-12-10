@@ -105,12 +105,16 @@ function shearWing(side,hit,point){
 function crash(hit){
  if(rocket()){p.v=0;p.vy=0;p.engine=0;p.th=0;finish('Collision — '+hit);return}
  if(p.crashing)return;
- p.crashing=true;p.ap=false;p.th=0;p.engine=0;p.ab=false;p.engineOut=true;
+ p.crashing=true;p.ap=false;p.ab=false;p.engineDamage=clamp((p.engineDamage||0)+Math.min(.85,p.v/180),0,1);if(p.engineDamage>.8)p.engineOut=true;
  p.velocity=mul(p.velocity||mul(p.forward,p.v),.45);p.crashSpin=25+Math.min(100,p.v*.4);
- $('throttle').value=0;msg('CRASH — '+hit);
+ msg('CRASH — '+hit);
 }
 function updateWreck(dt){
- if(p.wreckRest)return;
+ p.engine=mix(p.engine,p.th,1-Math.exp(-dt*1.5));
+ const power=p.engine*(1-(p.engineDamage||0))*(p.engineOut?(fighter()?0:.5):1);
+ if(p.wreckRest&&power<.08)return;
+ p.wreckRest=false;
+ p.velocity=add(p.velocity,mul(p.forward,power*(fighter()?7.2:3.8)*dt));
  p.velocity=add(p.velocity,[0,-9.81*dt,0]);
  p.velocity=mul(p.velocity,Math.exp(-dt*(p.y<=0?3:.35)));
  p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;p.y+=p.velocity[1]*dt;
