@@ -136,7 +136,7 @@ function drawJet(){
   return {world,depth:view.reduce((s,v)=>s+v[2],0)/view.length,color:f.color.startsWith('#')?shade(f.color,n):f.color};
  }).sort((a,b)=>b.depth-a.depth);
  for(const f of sorted)poly(f.world,f.color);
- for(const d of p.debris||[]){const c=Math.cos(d.angle),s=Math.sin(d.angle);for(const f of d.faces)poly(f.v.map(v=>add(d.center,[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]])),f.color)}
+ for(const d of p.debris||[]){if(Math.hypot(d.center[0]-p.x,d.center[1]-p.y,d.center[2]-p.z)>1800)continue;const c=Math.cos(d.angle),s=Math.sin(d.angle);for(const f of d.faces)poly(f.v.map(v=>add(d.center,[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]])),f.color)}
 }
 
 const archFaces=[];
