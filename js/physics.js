@@ -69,11 +69,11 @@ function update(dt,framePad){
    // Weathercock stability aligns the nose with airflow in normal flight.
    // Fade assistance in stalls so deliberate spins and damage remain possible.
    const slipAngle=Math.atan2(dot(p.travel||p.forward,p.right),dot(p.travel||p.forward,p.forward))/rad;
-   const coordination=(1-p.stallLevel)*(1-p.departure)*(1-.55*Math.abs(controls.yaw))*(p.lostWings?.length?0:1);
+   const coordination=(1-p.stallLevel)*(1-p.departure)*(1-.55*Math.abs(controls.yaw))*(p.wingCuts?0:1);
    const yawTarget=controls.yaw*settings.yaw*profile().yaw*authority+(!fighter()&&p.engineOut?effectivePower*3:0)+clamp(slipAngle*(fighter()?.8:.22),-18,18)*coordination;
    const rudderGoal=clamp(yawTarget,-yawLimit-12*coordination,yawLimit+12*coordination);
    p.yawRate=fighter()?angularStep(p.yawRate||0,rudderGoal,dt,'yaw',authority):mix(p.yawRate||0,rudderGoal,1-Math.exp(-dt*5));
-   const imbalance=(p.lostWings||[]).reduce((sum,side)=>sum+side,0);
+   const imbalance=((p.wingLoss?.[1]||0)-(p.wingLoss?.[0]||0));
    rotateLocal(p.pitchRate*dt,(p.rollRate+imbalance*95)*dt,p.yawRate*dt);
   }
  }
@@ -149,7 +149,7 @@ function update(dt,framePad){
   const clSlope=fighter()?4.1:5.2;
   const cl=clamp(cl0+clSlope*alpha,fighter()?-1.4:-1.1,fighter()?1.65:1.65+p.flaps*.025)*(1-.82*p.stallLevel);
   const liftDir=add(p.up,mul(flow,-dot(p.up,flow)));
-  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.45*(p.structuralDamage||0))*(1-.48*(p.lostWings?.length||0));
+  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.45*(p.structuralDamage||0))*(1-.48*((p.wingLoss?.[0]||0)+(p.wingLoss?.[1]||0)));
   const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
   const thrustAcc=fighter()?(effectivePower*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
   const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
