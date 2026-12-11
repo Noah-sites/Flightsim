@@ -18,6 +18,7 @@ const cameraNames=['Cockpit','Chase','Free Orbit','Cinematic'];function selectCa
 $('camera').onclick=()=>selectCamera((cameraMode+1)%cameraNames.length);
 $('rollFollow').onclick=()=>{followRoll=!followRoll;const b=$('rollFollow');b.textContent='Follow roll: '+(followRoll?'On':'Off');b.setAttribute('aria-pressed',String(followRoll));b.classList.toggle('active',followRoll);b.blur()};
 $('launch').onclick=()=>{if(rocket())igniteRocket()};
+$('mapToggle').onclick=toggleOrbitMap;$('mapIn').onclick=()=>changeMapZoom(1.4);$('mapOut').onclick=()=>changeMapZoom(1/1.4);$('mapFit').onclick=()=>{mapZoom=1};
 $('stage').onclick=separateRocket;$('warp').onclick=cycleRocketWarp;$('autostage').onclick=toggleRocketAuto;
 $('afterburner').onclick=()=>{if(fighter()){unlockAudio();p.ab=!p.ab;sync()}};
 $('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':'free');$('aircraftSelect').blur()};
@@ -47,21 +48,23 @@ document.addEventListener('keydown',e=>{
  if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
+ if(rocket()&&code==='KeyM'){e.preventDefault();if(!e.repeat)toggleOrbitMap();return}
  if(rocket()&&(code==='KeyJ'||code==='KeyK')){e.preventDefault();if(!e.repeat)(code==='KeyJ'?separateRocket:cycleRocketWarp)();return}
  if(code==='Space'&&rocket()){e.preventDefault();if(!e.repeat)igniteRocket();return}if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
  if(continuous.has(a)){keys[a]=true;return}if(!e.repeat)action(a)
 });
 document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});
 c.addEventListener('contextmenu',e=>e.preventDefault());
-c.addEventListener('pointerdown',e=>{if((e.button===2||e.pointerType==='touch')&&external){orbitDrag={x:e.clientX,y:e.clientY};c.setPointerCapture?.(e.pointerId);e.preventDefault()}});
+c.addEventListener('pointerdown',e=>{if(rocket()&&orbitMapOpen)return;if((e.button===2||e.pointerType==='touch')&&external){orbitDrag={x:e.clientX,y:e.clientY};c.setPointerCapture?.(e.pointerId);e.preventDefault()}});
 c.addEventListener('pointermove',e=>{
+ if(rocket()&&orbitMapOpen)return;
  if(orbitDrag){orbitYaw=(orbitYaw-(e.clientX-orbitDrag.x)*.35+540)%360-180;orbitElev=clamp(orbitElev+(e.clientY-orbitDrag.y)*.25,-5,65);orbitDrag={x:e.clientX,y:e.clientY};return}
  if(mouseMode&&e.pointerType==='mouse'&&$('settings').hidden){const r=c.getBoundingClientRect();mouseX=clamp((e.clientX-r.left-r.width/2)/(r.width*.27)*settings.mouse,-1,1);mouseY=clamp((e.clientY-r.top-r.height*.47)/(r.height*.30)*settings.mouse*(settings.invert?-1:1),-1,1);$('mouseaim').style.left=((e.clientX-r.left)/r.width*100)+'%';$('mouseaim').style.top=((e.clientY-r.top)/r.height*100)+'%'}
 });
 function stopOrbit(){orbitDrag=null}
 c.addEventListener('pointerup',stopOrbit);c.addEventListener('pointercancel',stopOrbit);c.addEventListener('lostpointercapture',stopOrbit);
 c.addEventListener('pointerleave',()=>{if(!orbitDrag){mouseX=mouseY=0;$('mouseaim').style.left='50%';$('mouseaim').style.top='47%'}});
-c.addEventListener('wheel',e=>{if(external){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),profile().near,profile().far)}},{passive:false});
+c.addEventListener('wheel',e=>{if(rocket()&&orbitMapOpen){e.preventDefault();changeMapZoom(Math.exp(-e.deltaY*.0012));return}if(external){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),profile().near,profile().far)}},{passive:false});
 c.addEventListener('dblclick',()=>{if(external)recenter()});
 window.addEventListener('blur',()=>{neutral();document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))});
 drawSettings();reset();draw();requestAnimationFrame(loop);
