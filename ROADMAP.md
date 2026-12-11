@@ -1,0 +1,36 @@
+# FlightSim development roadmap
+
+## Current priority: aircraft
+
+Owner decision (2026-12-11): work on planes first. Defer spaceflight feature expansion until the owner chooses to return to it. The following spaceflight ideas were positively received and are retained for later, not authorized for immediate implementation.
+
+## Deferred spaceflight backlog
+
+### Orbital navigation
+- [ ] Functional navball: rotating attitude sphere, prograde/retrograde, radial in/out, normal/antinormal markers; use the actual spacecraft reference frame and preserve current HUD/map controls.
+- [ ] Maneuver nodes: place planned burns on orbital map; adjust prograde, radial and normal components; preview resulting trajectory and show delta-v, burn timing and duration.
+- [ ] RCS translation controls: independent forward/back, lateral and vertical translation; support precise rendezvous and docking.
+
+### Exploration and recovery
+- [ ] Atmospheric re-entry: plasma effects, heating, heat shields, temperature damage, parachute deployment, capsule recovery.
+- [ ] Moon: moving lunar body, independent gravitational influence, lunar transfer trajectory prediction, craters and terrain, lunar lander and landing.
+- [ ] Space station: persistent orbiting target, rendezvous guidance, relative velocity, docking ports and docking gameplay.
+
+### Long-term sandbox
+- [ ] Rocket construction system: interchangeable stages, payloads, boosters and spacecraft; meaningful fuel and mass tradeoffs; preserve Aurora V as a playable preset.
+
+Suggested future dependency order: navball -> maneuver nodes -> RCS -> re-entry/recovery -> Moon and lunar landing -> space station/rendezvous -> rocket builder. This is a proposed sequence, not a fixed version schedule.
+
+## Aircraft ideas to consider next
+
+Not yet approved for implementation:
+- Aircraft carrier: moving deck, catapult launch, arresting gear, compatible naval aircraft.
+- Dynamic weather: wind, crosswinds, gusts, turbulence, rain, fog and thunderstorms.
+- Day/night cycle: sun and lighting, airport/runway illumination and navigation lights.
+- Helicopters: independent rotor physics, collective, hovering and autorotation.
+- Mechanical failures: engine failure, fuel leaks, hydraulic issues and emergency landing scenarios.
+- Related gameplay: flight replay, missions, aircraft customization, procedural cities, AI traffic, condensation effects and flight statistics/records.
+
+## Development guardrails
+
+Preserve existing aircraft and spaceflight controls and features. Keep modules separated, avoid unnecessary dependencies and verify each change against the current main branch. Do not implement deferred features simply because they are recorded here.
