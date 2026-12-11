@@ -53,6 +53,7 @@ function proxyMesh(isJet){
  part(isJet?[[0,.55,-3.1],[0,3.3,-5.35],[0,3.3,-6.25],[0,.5,-6.8]]:[[0,.5,-10.8],[0,6.5,-16.2],[0,6.5,-18],[0,.4,-18.2]],'tail');
  return out;
 }
+const rocketStageTriangles=rocketMeshes.map(mesh=>trianglesFrom(mesh,'rocket'));
 const airframeTriangles={concorde:trianglesFrom(concordeFaces.filter(f=>!concordeWingFaces.includes(f)),'body').concat(trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)<0),'leftWing'),trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)>0),'rightWing')),'737':proxyMesh(false),f16:proxyMesh(true),rocket:trianglesFrom(rocketFaces,'rocket')};
 function componentSide(t){return t.name==='leftWing'?-1:t.name==='rightWing'?1:0}
 function activeTriangle(t){return !p.lostWings?.includes(componentSide(t))}
@@ -168,14 +169,14 @@ function updateDebris(dt){
 }
 
 function collisionStep(previous){
- if(p.crashing||rocket()&&p.ground)return;
- const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?25:concorde()?34:fighter()?9:21;
+ if(p.crashing||rocket()&&(p.ground||rocketAltitude()>1500||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))return;
+ const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?rocketHalf()+12:concorde()?34:fighter()?9:21;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
  const terrainTris=terrainTrianglesIn(envelope);
  const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
  const nearGround=envelope.lo[1]<0,nearObject=visitWorld(envelope,()=>true);
  if(!nearGround&&!nearObject)return;
- const body=airframeTriangles[aircraft].flatMap(t=>{const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});
+ const body=(rocket()?rocketStageTriangles[p.stage]:airframeTriangles[aircraft]).flatMap(t=>{const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});
  const all=body.concat(p.gear?wheelTriangles[aircraft]:[]);
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation

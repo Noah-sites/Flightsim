@@ -7,7 +7,7 @@ const profiles={
  '737':{label:'737',spec:'Mach 0.82 max · 340 KIAS operating limit · twin turbofan',vmo:340,mmo:.82,height:3.48,eye:3.48,zoom:90,elev:12,near:42,far:155,approach:67,free:115,landingPower:.48,rotation:68,landingMax:86,stallClean:62,stallDirty:51,pitch:24,roll:75,yaw:18},
  concorde:{label:'Concorde',spec:'Mach 2.04 cruise · 400 KIAS limit · four Olympus turbojets',vmo:400,mmo:2.04,height:4.2,eye:5.1,zoom:125,elev:12,near:65,far:210,approach:83,free:155,landingPower:.55,rotation:100,landingMax:110,stallClean:78,stallDirty:78,pitch:18,roll:48,yaw:12},
  f16:{label:'F-16C',spec:'Mach 2 at altitude · 50,000+ ft ceiling · 9 G design limit · single engine',vmo:800,mmo:2,height:1.85,eye:2.9,zoom:32,elev:10,near:18,far:90,approach:78,free:180,landingPower:.40,rotation:75,landingMax:100,stallClean:72,stallDirty:60,pitch:46,roll:160,yaw:22},
- rocket:{label:'AURORA',spec:'Fictional reusable space rocket · vertical launch · 100 km space challenge',vmo:10000,mmo:12,height:0,eye:0,zoom:100,elev:8,near:55,far:240,approach:0,free:0,landingPower:0,rotation:0,landingMax:0,stallClean:0,stallDirty:0,pitch:12,roll:25,yaw:12}
+ rocket:{label:'AURORA V',spec:'153 m fictional five-stage space vehicle · orbital flight · stage separation',vmo:10000,mmo:12,height:0,eye:0,zoom:310,elev:8,near:35,far:850,approach:0,free:0,landingPower:0,rotation:0,landingMax:0,stallClean:0,stallDirty:0,pitch:12,roll:25,yaw:12}
 };
 let aircraft='737';const profile=()=>profiles[aircraft],fighter=()=>aircraft==='f16',concorde=()=>aircraft==='concorde',rocket=()=>aircraft==='rocket';
 let boomAudio=null;function unlockAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(A){boomAudio??=new A();if(boomAudio.state==='suspended')boomAudio.resume().catch(()=>{})}}catch{}}

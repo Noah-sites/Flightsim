@@ -59,7 +59,8 @@ function drawFighterPanel(air){
  text('F-16C',cx,H*.88,18,'#a3f8b4');text('FLIGHT HUD',cx,H*.92,12,'#81dfae');
 }
 let lastHudSync=-Infinity;
-function draw(){const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&p.y>30000)drawSpace();else drawClouds();
+function draw(){const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
+if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
 for(const a of fields){if(Math.abs(a.z-p.z)<11000&&Math.abs(a.x-p.x)<8500)rect(a.x,a.z,a.w,a.d,a.color)}
 rect(-650,-100,1300,3500,'#8a9f73');rect(-39,-35,78,2870,'#5b6366');rect(-32,0,64,2800,'#454d55',.03);rect(-30,0,2,2800,'#f0efdc',.06);rect(28,0,2,2800,'#f0efdc',.06);rect(95,50,18,2700,'#687277');rect(113,760,240,780,'#8a9295');rect(105,1000,180,20,'#ddbb54',.08);
@@ -70,6 +71,7 @@ sceneBatch=[];
 buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000&&!landmarks.some(l=>Math.hypot(b.x+b.w/2-l.x,b.z+b.d/2-l.z)<l.radius+90)).sort((a,b)=>Math.hypot(b.x-p.x,b.z-p.z)-Math.hypot(a.x-p.x,a.z-p.z)).forEach(box);for(const t of trees){if(Math.hypot(t.x-p.x,t.z-p.z)>2200)continue;poly(treeFace(t),'#456a48')}
 drawArch();
 drawWorldLandmarks();drawLaunchComplex();
+}else sceneBatch=[];
 if(rocket()){if(external)drawRocket();flushScene();drawRocketHUD();if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':'FLIGHT ENDED',cx,H*.34,33,'#fff')}syncRocket();return}
 if(external||p.broken)drawJet();flushScene();drawImpactFX();
 if(!external&&!p.broken&&fighter()){drawFighterPanel(air)}

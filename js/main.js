@@ -2,7 +2,7 @@
 // Flightsim — main
 let physicsAccumulator=0;
 const PHYSICS_STEP=1/120;
-function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=rocket()?null:gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}draw();requestAnimationFrame(loop)}
+function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}draw();requestAnimationFrame(loop)}
 document.querySelectorAll('[data-hold]').forEach(b=>{let k=b.dataset.hold;function on(e){e.preventDefault();keys[k]=true;b.classList.add('held');try{b.setPointerCapture(e.pointerId)}catch{}}function off(){keys[k]=false;b.classList.remove('held')}b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)});
 $('throttle').oninput=e=>{p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
 $('gear').onclick=()=>{if(!p.ground)p.gear=!p.gear;sync()};
@@ -18,6 +18,7 @@ const cameraNames=['Cockpit','Chase','Free Orbit','Cinematic'];function selectCa
 $('camera').onclick=()=>selectCamera((cameraMode+1)%cameraNames.length);
 $('rollFollow').onclick=()=>{followRoll=!followRoll;const b=$('rollFollow');b.textContent='Follow roll: '+(followRoll?'On':'Off');b.setAttribute('aria-pressed',String(followRoll));b.classList.toggle('active',followRoll);b.blur()};
 $('launch').onclick=()=>{if(rocket())igniteRocket()};
+$('stage').onclick=separateRocket;$('warp').onclick=cycleRocketWarp;$('autostage').onclick=toggleRocketAuto;
 $('afterburner').onclick=()=>{if(fighter()){unlockAudio();p.ab=!p.ab;sync()}};
 $('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':'free');$('aircraftSelect').blur()};
 $('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpit';
@@ -46,7 +47,8 @@ document.addEventListener('keydown',e=>{
  if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
- if(code==='Space'&&rocket()&&!e.repeat){e.preventDefault();igniteRocket();return}if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
+ if(rocket()&&(code==='KeyJ'||code==='KeyK')){e.preventDefault();if(!e.repeat)(code==='KeyJ'?separateRocket:cycleRocketWarp)();return}
+ if(code==='Space'&&rocket()){e.preventDefault();if(!e.repeat)igniteRocket();return}if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
  if(continuous.has(a)){keys[a]=true;return}if(!e.repeat)action(a)
 });
 document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});

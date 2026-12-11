@@ -21,7 +21,7 @@ function angularStep(rate,target,dt,axis,authority){
  return rate+clamp((target-rate)*response*3,-180,180)*dt;
 }
 function update(dt,framePad){
- if(rocket()){updateRocket(dt);return}
+ if(rocket()){updateRocket(dt,framePad);return}
  updateDebris(dt);if(p.crashing){updateWreck(dt);return}
  const gp=framePad||gamepad();
  if(paused||p.ended)return;
