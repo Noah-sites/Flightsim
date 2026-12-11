@@ -37,7 +37,7 @@ function drawOrbitMap(){
  ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
  function ring(radius,col,dash=[]){ctx.beginPath();ctx.arc(...origin,radius*scale,0,Math.PI*2);ctx.strokeStyle=col;ctx.lineWidth=1;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])}
  for(let i=2;i<=5;i++)ring(RE*i,'#24374a',[3,8]);
- const g=ctx.createRadialGradient(origin[0]-RE*scale*.22,origin[1]-RE*scale*.28,0,...origin,RE*scale);g.addColorStop(0,'#307aa9');g.addColorStop(.8,'#163d65');g.addColorStop(1,'#0c2c4e');ctx.beginPath();ctx.arc(...origin,RE*scale,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();ring(RE,'#7bb9df');ring(RE+100000,'#477e9d',[4,5]);
+ const g=ctx.createRadialGradient(origin[0]-RE*scale*.22,origin[1]-RE*scale*.28,0,...origin,RE*scale);g.addColorStop(0,'#307aa9');g.addColorStop(.8,'#163d65');g.addColorStop(1,'#0c2c4e');ctx.beginPath();ctx.arc(...origin,RE*scale,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();const tangent=vt>.01?unit(add(p.velocity,mul(u,-vr))):unit(cross(u,Math.abs(u[2])<.9?[0,0,1]:[1,0,0]));drawMapEarthTexture(origin,RE*scale,u,tangent);ring(RE,'#7bb9df');ring(RE+100000,'#477e9d',[4,5]);
  // Trajectory is clipped at impact; a dashed line denotes unpowered prediction.
  ctx.beginPath();d.pts.map(proj).forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.strokeStyle='#65e5bc';ctx.lineWidth=2.5;ctx.setLineDash([8,4]);ctx.stroke();ctx.setLineDash([]);
  for(const m of d.marks){const [x,y]=proj(m.xy),color=m.type==='AP'?'#96d9ff':'#ffc27c';ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,4,0,2*Math.PI);ctx.fill();text(m.type+' '+orbitKm(m.alt),x+9,y-10,14,color,'left')}

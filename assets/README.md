@@ -1,0 +1,1 @@
+Earth and cloud texture source: https://github.com/mrdoob/three.js/tree/r160/examples/textures/planets (earth_atmos_4096.jpg and earth_clouds_1024.png). SLS visual design reference: https://www.nasa.gov/reference/space-launch-system/ . The Aurora V remains a fictional five-stage vehicle.
