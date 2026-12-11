@@ -69,4 +69,39 @@ function drawRocket(){for(const d of p.debris)paintRocketFaces(d.mesh||segments[
 function earthDisk(radius,color){const c=add(earth,mul([cam.x,cam.y,cam.z],-1)),k=dot(c,c)-radius*radius,cr=dot(c,cam.right),cu=dot(c,cam.up),cf=dot(c,cam.forward),lo=-cx/F,hi=(W-cx)/F;ctx.fillStyle=color;ctx.beginPath();if(k<=0){ctx.rect(0,0,W,H);ctx.fill();return}for(let y=0;y<H;y+=2){const t=(cy-y-1)/F,b=cf+cu*t,A=cr*cr-k,B=2*cr*b,C=b*b-k*(1+t*t),d=B*B-4*A*C,pts=[lo,hi];if(Math.abs(A)<1e-8){if(Math.abs(B)>1e-8)pts.push(-C/B)}else if(d>=0){pts.push((-B-Math.sqrt(d))/(2*A),(-B+Math.sqrt(d))/(2*A))}const sorted=pts.filter(x=>x>=lo&&x<=hi).sort((a,b)=>a-b);for(let i=1;i<sorted.length;i++){const l=sorted[i-1],r=sorted[i],s=(l+r)/2;if(b+cr*s>0&&A*s*s+B*s+C>=0)ctx.rect(cx+F*l,y,F*(r-l),2.1)}}ctx.fill()}
 const rocketStars=Array.from({length:350},(_,i)=>{const y=1-2*(i+.5)/350,a=i*2.39996323,r=Math.sqrt(1-y*y);return [r*Math.cos(a),y,r*Math.sin(a)]});
 function drawSpace(){const f=clamp((rocketAltitude()-30000)/65000,0,1),sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#030715');sky.addColorStop(1,'rgb('+Math.round(22*(1-f))+','+Math.round(64*(1-f))+','+Math.round(113*(1-f))+')');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);ctx.fillStyle='rgba(240,246,255,'+f*.85+')';for(const s of rocketStars){const z=dot(s,cam.forward);if(z<.15)continue;const x=cx+F*dot(s,cam.right)/z,y=cy-F*dot(s,cam.up)/z;if(x>=0&&x<W&&y>=0&&y<H)ctx.fillRect(x,y,1.5,1.5)}earthDisk(RE+11000,'#70bce5');const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#286aa0');g.addColorStop(.55,'#194a81');g.addColorStop(1,'#102b54');earthDisk(RE,g)}
-function drawRocketHUD(){const h=Math.max(0,rocketAltitude()),o=orbitData();text('AURORA V / '+(p.ground?'PAD':o.orbit?'ORBIT':p.space?'SPACEFLIGHT':'ASCENT'),cx,36,19,'#c8edff');text('STAGE '+(p.stage+1)+' / 5 · '+stages[p.stage].name,cx,61,14);text('PITCH '+Math.round(p.pitch)+'° · ROLL '+Math.round(p.roll)+'° · HDG '+Math.round(p.hd)+'°',cx,84,13);text((h/1000).toFixed(2)+' KM',W-115,cy,22);text((p.v/1000).toFixed(2)+' KM/S',112,cy,22);if(p.v>1){const v=unit(p.velocity),z=dot(v,cam.forward);if(z>.1){const x=cx+F*dot(v,cam.right)/z,y=cy-F*dot(v,cam.up)/z;if(x>20&&x<W-20&&y>100&&y<H*.75){ctx.strokeStyle='#b9ffbe';ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.stroke();line(x-15,y,x-8,y,'#b9ffbe');line(x+8,y,x+15,y,'#b9ffbe')}}}if(p.countdown>0)text('T−'+Math.ceil(p.countdown),cx,128,38,'#ffcc78');for(let i=0;i<5;i++){const x=cx-155+i*63;ctx.fillStyle='#26394c';ctx.fillRect(x,H*.80,56,11);ctx.fillStyle=i<p.stage?'#53616e':i===p.stage?'#8fe4ff':'#718ca2';ctx.fillRect(x,H*.80,56*(i===p.stage?p.fuel:1),11);text('S'+(i+1),x+28,H*.80-5,11)}text('FUEL '+Math.ceil(p.fuel*100)+'% · '+p.actualWarp+'× · '+p.g.toFixed(1)+' G',cx,H*.86,15);text('AP '+orbitKm(o.apo)+'   PE '+orbitKm(o.peri)+'   MAX '+orbitKm(p.apogee),cx,H*.92,13,'#c8e1ee')}
+// Velocity directions are inertial, independent of the rocket's attitude.
+const navColors={pro:'#aaff98',retro:'#ffb178'};
+function navSymbol(x,y,retro,color,r=8){
+ ctx.save();ctx.strokeStyle=color;ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.stroke();
+ if(retro){line(x-r*.48,y-r*.48,x+r*.48,y+r*.48,color,1.7);line(x-r*.48,y+r*.48,x+r*.48,y-r*.48,color,1.7);
+ for(const a of [Math.PI/4,3*Math.PI/4,5*Math.PI/4,7*Math.PI/4])line(x+r*Math.cos(a),y+r*Math.sin(a),x+(r+5)*Math.cos(a),y+(r+5)*Math.sin(a),color,1.6)}
+ else{for(const a of [0,2*Math.PI/3,4*Math.PI/3])line(x+r*Math.cos(a),y+r*Math.sin(a),x+(r+7)*Math.cos(a),y+(r+7)*Math.sin(a),color,1.8);ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,1.6,0,2*Math.PI);ctx.fill()}
+ ctx.restore();
+}
+function drawVelocityMarkers(){
+ if(p.v<1)return;
+ const pro=unit(p.velocity);
+ // Project the two antipodal velocity directions into the camera. A marker
+ // behind the camera is never drawn as though it were in front.
+ for(const retro of [false,true]){
+  const dir=retro?mul(pro,-1):pro,color=retro?navColors.retro:navColors.pro,label=retro?'RETROGRADE':'PROGRADE';
+  const vx=dot(dir,cam.right),vy=dot(dir,cam.up),vz=dot(dir,cam.forward);
+  const x=cx+F*vx/Math.max(.00001,vz),y=cy-F*vy/Math.max(.00001,vz);
+  if(vz>.05&&x>=26&&x<=W-26&&y>=112&&y<=H*.74){
+   navSymbol(x,y,retro,color);text(label,x,y+26,11,color);
+  }else{
+   // Edge cue points toward the off-screen direction; BEHIND distinguishes
+   // the far hemisphere. Exact antipodal alignment gets a vertical fallback.
+   const dx=Math.hypot(vx,vy)>.0001?vx:0,dy=Math.hypot(vx,vy)>.0001?-vy:(retro?1:-1);
+   const k=Math.min((W*.36)/Math.max(1e-8,Math.abs(dx)),(dy<0?cy-112:H*.73-cy)/Math.max(1e-8,Math.abs(dy)));
+   const px=cx+dx*k,py=cy+dy*k;
+   navSymbol(px,py,retro,color,6);text(label+(vz<=0?' · BEHIND':''),px,py+(dy<0?18:-15),11,color);
+  }
+ }
+ // Show both angles from the spacecraft nose even in external camera view.
+ const angle=Math.acos(clamp(dot(pro,p.forward),-1,1))/rad;
+ ctx.save();ctx.fillStyle='#091726c9';ctx.fillRect(14,H*.60,166,58);
+ navSymbol(30,H*.60+16,false,navColors.pro,5);text('PRO '+Math.round(angle)+'°',45,H*.60+20,12,navColors.pro,'left');
+ navSymbol(30,H*.60+40,true,navColors.retro,5);text('RET '+Math.round(180-angle)+'°',45,H*.60+44,12,navColors.retro,'left');ctx.restore();
+}
+function drawRocketHUD(){const h=Math.max(0,rocketAltitude()),o=orbitData();text('AURORA V / '+(p.ground?'PAD':o.orbit?'ORBIT':p.space?'SPACEFLIGHT':'ASCENT'),cx,36,19,'#c8edff');text('STAGE '+(p.stage+1)+' / 5 · '+stages[p.stage].name,cx,61,14);text('PITCH '+Math.round(p.pitch)+'° · ROLL '+Math.round(p.roll)+'° · HDG '+Math.round(p.hd)+'°',cx,84,13);text((h/1000).toFixed(2)+' KM',W-115,cy,22);text((p.v/1000).toFixed(2)+' KM/S',112,cy,22);drawVelocityMarkers();if(p.countdown>0)text('T−'+Math.ceil(p.countdown),cx,128,38,'#ffcc78');for(let i=0;i<5;i++){const x=cx-155+i*63;ctx.fillStyle='#26394c';ctx.fillRect(x,H*.80,56,11);ctx.fillStyle=i<p.stage?'#53616e':i===p.stage?'#8fe4ff':'#718ca2';ctx.fillRect(x,H*.80,56*(i===p.stage?p.fuel:1),11);text('S'+(i+1),x+28,H*.80-5,11)}text('FUEL '+Math.ceil(p.fuel*100)+'% · '+p.actualWarp+'× · '+p.g.toFixed(1)+' G',cx,H*.86,15);text('AP '+orbitKm(o.apo)+'   PE '+orbitKm(o.peri)+'   MAX '+orbitKm(p.apogee),cx,H*.92,13,'#c8e1ee')}

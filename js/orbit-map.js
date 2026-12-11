@@ -43,7 +43,9 @@ function drawOrbitMap(){
  for(const m of d.marks){const [x,y]=proj(m.xy),color=m.type==='AP'?'#96d9ff':'#ffc27c';ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,4,0,2*Math.PI);ctx.fill();text(m.type+' '+orbitKm(m.alt),x+9,y-10,14,color,'left')}
  if(d.impact&&!p.ground){const [x,y]=proj(d.pts[d.pts.length-1]);line(x-5,y-5,x+5,y+5,'#ff8a76',2);line(x-5,y+5,x+5,y-5,'#ff8a76',2);text('IMPACT',x+9,y+18,12,'#ff8a76','left')}
  const [sx,sy]=ship;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.moveTo(sx,sy-8);ctx.lineTo(sx-6,sy+6);ctx.lineTo(sx+6,sy+6);ctx.closePath();ctx.fill();text('AURORA V',sx+12,sy-8,13,'#ffffff','left');
- if(p.v>1){const mag=Math.hypot(vt,vr);line(sx,sy,sx+vt/mag*35,sy-vr/mag*35,'#b9ffbe',2)}
+ if(p.v>1){const mag=Math.hypot(vt,vr),dx=vt/mag*35,dy=-vr/mag*35;
+ for(const retro of [false,true]){const sign=retro?-1:1,color=retro?navColors.retro:navColors.pro,x=sx+sign*dx,y=sy+sign*dy;line(sx,sy,x,y,color,1.6);navSymbol(x,y,retro,color,6);text(retro?'RET':'PRO',x+(retro?-11:11),y-10,11,color,retro?'right':'left')}
+ }
  if(origin[0]>50&&origin[0]<W-50&&origin[1]>70&&origin[1]<H-60)text('EARTH',origin[0],origin[1],16,'#b4d7ed');
  ctx.restore();
  ctx.fillStyle='#091726e8';ctx.fillRect(14,58,230,190);text('ORBITAL MAP',27,79,17,'#e4f2ff','left');text(p.ground?'ON LAUNCH PAD':o.escape?'ESCAPE TRAJECTORY':o.orbit?'STABLE ORBIT':'SUBORBITAL',27,101,12,'#7ee7be','left');
