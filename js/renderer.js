@@ -60,6 +60,7 @@ function drawFighterPanel(air){
 }
 let lastHudSync=-Infinity;
 function draw(){const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&p.y>30000)drawSpace();else drawClouds();
+drawTerrain();
 for(const a of fields){if(Math.abs(a.z-p.z)<11000&&Math.abs(a.x-p.x)<8500)rect(a.x,a.z,a.w,a.d,a.color)}
 rect(-650,-100,1300,3500,'#8a9f73');rect(-39,-35,78,2870,'#5b6366');rect(-32,0,64,2800,'#454d55',.03);rect(-30,0,2,2800,'#f0efdc',.06);rect(28,0,2,2800,'#f0efdc',.06);rect(95,50,18,2700,'#687277');rect(113,760,240,780,'#8a9295');rect(105,1000,180,20,'#ddbb54',.08);
 for(let z=70;z<2700;z+=65)rect(-.7,z,1.4,31,'#e7e8e2',.08);for(let i=0;i<8;i++){let x=-25+i*7;rect(x,12,3.5,28,'#f6f5e9',.08);rect(x,2755,3.5,28,'#f6f5e9',.08)}

@@ -18,6 +18,7 @@ function camera(){
  const a=heading+orbitYaw*rad,e=orbitElev*rad;
  let target=[p.x,p.y+profile().height,p.z];if(p.broken&&p.debris?.length){const active=p.debris.filter(d=>d.fragment);if(active.length)target=active.reduce((a,d)=>add(a,mul(d.center,1/active.length)),[0,0,0]);const old=chase.wreckTarget||target;target=old.map((v,i)=>mix(v,target[i],1-Math.exp(-dt*3)));chase.wreckTarget=target;}
  const pos=[target[0]-Math.sin(a)*zoom*Math.cos(e),Math.max(1.8,target[1]+zoom*Math.sin(e)),target[2]-Math.cos(a)*zoom*Math.cos(e)];
+ pos[1]=Math.max(pos[1],terrainHeight(pos[0],pos[2])+1.8);
  const ahead=cameraMode===2?0:zoom*.16;const aim=add(target,[Math.sin(heading)*ahead,zoom*.05,Math.cos(heading)*ahead]);const look=unit(add(aim,mul(pos,-1)));
  let cr=unit(cross([0,1,0],look)),cu=cross(look,cr);
  if(followRoll){
@@ -249,6 +250,77 @@ landmark('Moai of Rapa Nui',1050,-4150,7,({box,emit})=>{
  box(0,0,0,19,3,16,'#776f60');
  for(let x of [-6,0,6]){box(x,3,0,4.2,5,4,'#82796d');box(x,8,0,3.5,6,3.3,'#9a9081');box(x,10.8,2,1.1,2.2,1.2,'#a09685');box(x,12.2,1.8,3.2,.7,.8,'#71695d');box(x,8.8,1.8,2.5,.35,.6,'#6c655b')}
 });
+
+
+ // Additional sightseeing meshes. Each uses the existing shared landmark collision geometry.
+ const addSite=(key,name,scale,build)=>{const [x,z]=terrainPads[key];landmark(name,x,z,scale,build)};
+ addSite('goldenGate','Golden Gate Bridge',.65,({box,beam})=>{
+  const c='#b95340',deck='#737b80',span=1280;
+  box(0,68,0,span+180,8,32,deck);
+  for(const x of [-span*.28,span*.28]){
+   for(const z of [-18,18])box(x,0,z,12,225,12,c);
+   for(const y of [85,145,207])box(x,y,0,12,8,48,c);
+  }
+  for(const z of [-18,18])for(let i=0;i<32;i++){
+   const x=-span/2+span*i/32,nx=x+span/32;
+   const cableY=t=>{const u=Math.abs(t)/(span*.28);return u<=1?105+112*u*u:217-(u-1)*126};
+   const y=cableY(x),ny=cableY(nx);
+   beam([x,y,z],[nx,ny,z],2.5,c);beam([x,76,z],[x,y,z],.85,c);
+  }
+ });
+ addSite('stonehenge','Stonehenge',5,({box})=>{
+  for(let i=0;i<15;i++){if([2,7,11].includes(i))continue;let a=i*Math.PI*2/15,x=15*Math.cos(a),z=15*Math.sin(a);box(x,0,z,2.4,4.8,2.4,'#9c9a87');if(i%2===0)box(x,4.8,z,5,1,2.8,'#b4b0a0')}
+  for(let i=0;i<5;i++){let a=i*Math.PI*2/5,x=7*Math.cos(a),z=7*Math.sin(a);box(x-1.5,0,z,2.2,7,2.1,'#8b8b7e');box(x+1.5,0,z,2.2,7,2.1,'#99978a');box(x,7,z,5.3,1.2,2.5,'#aaa89a')}
+ });
+ addSite('chichen','Chichen Itza',4,({box})=>{
+  for(let i=0;i<9;i++)box(0,i*2.6,0,55-i*5,2.6,55-i*5,'#b7ac8e');
+  box(0,23.4,0,11,6,11,'#c3b89c');box(0,25,-5.55,2.8,3.6,.2,'#595c54');
+  for(let i=0;i<24;i++)for(const s of [-1,1]){box(0,i, s*(28-i*.86),9,1,2.1,'#d0c6a9');box(s*(28-i*.86),i,0,2.1,1,9,'#c3b89c')}
+ });
+ addSite('empire','Empire State Building',1.6,({box,tower})=>{
+  box(0,0,0,73,50,45,'#a9a79c');box(0,50,0,56,80,40,'#bcb9ab');box(0,130,0,38,175,30,'#b7b7b1');
+  for(let y=135;y<300;y+=17)box(0,y,0,39,1.2,31,'#818e92');
+  box(0,305,0,25,30,21,'#a5a7a3');box(0,335,0,14,29,14,'#c3c7c6');tower(0,0,[[364,4],[390,2],[443,0]],steel,8);
+ });
+ addSite('sagrada','Sagrada Familia',3.1,({box,tower})=>{
+  box(0,0,0,48,32,76,'#b9a78c');
+  for(const x of [-18,18])for(const z of [-29,29])for(const k of [-1,1]){let px=x+k*6;tower(px,z,[[0,5],[35,5],[75,3],[103,1.6],[111,0]],'#c1ad8c',10);tower(px,z,[[108,2],[113,2],[117,0]],'#a8957a',8)}
+  tower(0,0,[[30,11],[65,9],[105,7],[149,3],[163,0]],stone,12);tower(0,0,[[160,2],[172,0]],white,8);
+ });
+ addSite('washington','Washington Monument',3.2,({box,tower})=>{
+  box(0,0,0,37,2,37,'#dedbd0');box(0,2,0,17,152,17,'#e1dfd6');
+  tower(0,0,[[154,12],[169,0]],'#c7c7bf',4);
+ });
+ addSite('brandenburg','Brandenburg Gate',5,({box,tower})=>{
+  box(0,0,0,66,2,13,stone);for(let i=0;i<6;i++)for(const z of [-5,5])tower(-25+i*10,z,[[2,1.8],[14,1.65],[15,2.1]],'#d8c7a5',12);
+  box(0,15,0,60,5,14,stone);box(0,20,0,28,2.5,10,'#cbb593');for(let i=0;i<4;i++)box(-4.5+i*3,22.5,0,1.4,3,3,'#739487');
+ });
+ addSite('angkor','Angkor Wat',2.7,({box,tower})=>{
+  box(0,0,0,120,4,105,'#a89f82');box(0,4,0,85,8,77,'#b7aa8b');
+  for(const x of [-30,30])for(const z of [-28,28])tower(x,z,[[12,11],[20,10],[30,8],[40,5],[52,2],[58,0]],stone,8);
+  tower(0,0,[[12,18],[25,15],[36,12],[50,8],[64,4],[72,0]],'#b9a68b',8);
+  for(let i=0;i<10;i++)box(-40+i*8,12,-38,2.4,12,3,'#a4977d');
+ });
+ addSite('towerBridge','Tower Bridge',2.5,({box,tower,beam})=>{
+  box(0,18,0,180,4,15,'#6e7780');
+  for(const x of [-32,32]){box(x,0,0,18,62,24,'#b6b4aa');for(const z of [-9,9])for(const s of [-1,1])tower(x+s*6,z,[[58,3],[67,3],[76,0]],'#75899b',4)}
+  box(0,51,0,64,5,13,'#9aaebc');for(const s of [-1,1])for(const z of [-8,8]){beam([s*32,52,z],[s*89,22,z],1.5,'#83a7bf');for(let i=1;i<6;i++)beam([s*(32+i*9),22,z],[s*(32+i*9),52-i*4.75,z],.4,'#83a7bf')}
+ });
+ addSite('rushmore','Mount Rushmore',4,({box,emit})=>{
+  // Stylized rock relief with four sculpted profiles, rather than textured art.
+  const rock='#9d9b93';emit([[-60,0,-25],[60,0,-25],[48,25,-15],[32,43,-7],[-28,48,-10],[-52,30,-17]],rock);
+  box(0,0,8,115,32,46,'#8c8b85');
+  for(let i=0;i<4;i++){const x=-40+i*26;box(x,22,-15,20,23,14,'#b6b2a8');box(x,32,-23,13,4,3,'#8f8e87');box(x,28,-25,4,7,4,'#bdb9af');box(x,22,-23,11,3,3,'#98968d');box(x,44,-14,22,6,16,'#a6a39a')}
+ });
+ addSite('louvre','Louvre Pyramid',6,({emit,beam,box})=>{
+  box(0,0,0,42,1,42,'#d5cdbf');const v=[[-17.5,1,-17.5],[17.5,1,-17.5],[17.5,1,17.5],[-17.5,1,17.5]],top=[0,22,0];
+  for(let i=0;i<4;i++){let a=v[i],b=v[(i+1)%4];emit([a,b,top],i%2?'#88a9b3':'#a4c2c8');for(let j=0;j<6;j++){let t=j/6;beam(a.map((q,k)=>q+(b[k]-q)*t),top,.12,'#d8e3e4')}}
+ });
+ addSite('shanghai','Shanghai Tower',1.35,({emit})=>{
+  const rings=Array.from({length:25},(_,j)=>Array.from({length:14},(_,i)=>{const a=i*Math.PI/7+j*.052,r=32*(1-.48*j/24)*(1+.14*Math.cos(a*3));return [r*Math.cos(a),j*632/24,r*Math.sin(a)]}));
+  for(let j=0;j<24;j++)for(let i=0;i<14;i++){let k=(i+1)%14;emit([rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i]],i%3?'#a9c1cb':'#7f9eaf')}
+  emit(rings[24],'#c8d5d9');
+ });
 
 const concordeFaces=[],concordeGear=[],concordeWingFaces=[];
 tube(concordeFaces,[[0,0,-30.8,.08,.08],[0,0,-26,.9,.95],[0,0,-20,1.45,1.5],[0,0,15,1.45,1.5],[0,.05,23,1.1,1.15],[0,-.15,27,.65,.65],[0,-.65,30.8,.035,.035]],24,(j,i)=>i>12?'#c1c9d0':'#f0f2f4');

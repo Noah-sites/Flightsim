@@ -154,14 +154,15 @@ function updateDebris(dt){
  for(const d of p.debris||[]){
  if(d.rest)continue;
  const verts=d.contactVerts??=d.faces.flatMap(f=>f.v).filter((v,i)=>i%3===0);
- const floor=Math.max(.02,...verts.map(v=>-(d.angles?fragmentRotate(v,d.angles)[1]:v[0]*Math.sin(d.angle)+v[1]*Math.cos(d.angle))));
+ const floor=terrainHeight(d.center[0],d.center[2])+Math.max(.02,...verts.map(v=>-(d.angles?fragmentRotate(v,d.angles)[1]:v[0]*Math.sin(d.angle)+v[1]*Math.cos(d.angle))));
  const previous=d.center.slice();
  d.velocity=mul(add(d.velocity,[0,-9.81*dt,0]),Math.exp(-dt*.35));
  const move=mul(d.velocity,dt),radius=Math.min(2,d.radius||.35);
  const envelope=sweptBounds({lo:previous.map(x=>x-radius),hi:previous.map(x=>x+radius)},move);
  let obstacle=null;visitBVH(collisionBVH,envelope,t=>{const dist=dot(add(previous,mul(t.v[0],-1)),t.n),vn=dot(move,t.n);if(Math.abs(vn)<1e-8)return false;const time=-dist/vn;if(time<0||time>1)return false;const q=add(previous,mul(move,time));if(!t.e.every((e,i)=>dot(cross(e,add(q,mul(t.v[i],-1))),t.n)>=-radius*Math.hypot(...e)))return false;obstacle={t,time};return true});
  if(obstacle){const n=obstacle.t.n;d.center=add(previous,mul(move,Math.max(0,obstacle.time-.02)));impactFX(d.center,d.velocity);d.velocity=mul(add(d.velocity,mul(n,-1.35*dot(d.velocity,n))),.65)}else d.center=add(previous,move);
- if(d.center[1]<=floor){if(d.velocity[1]<-4)impactFX(d.center,d.velocity);d.center[1]=floor;d.velocity[1]=Math.abs(d.velocity[1])*.24;d.velocity[0]*=Math.exp(-dt*5);d.velocity[2]*=Math.exp(-dt*5);if(d.spin)d.spin=mul(d.spin,Math.exp(-dt*4));if(Math.hypot(...d.velocity)<.5){d.rest=true;continue}}
+ const localFloor=floor-terrainHeight(previous[0],previous[2])+terrainHeight(d.center[0],d.center[2]);
+ if(d.center[1]<=localFloor){if(d.velocity[1]<-4)impactFX(d.center,d.velocity);d.center[1]=localFloor;d.velocity[1]=Math.abs(d.velocity[1])*.24;d.velocity[0]*=Math.exp(-dt*5);d.velocity[2]*=Math.exp(-dt*5);if(d.spin)d.spin=mul(d.spin,Math.exp(-dt*4));if(Math.hypot(...d.velocity)<.5){d.rest=true;continue}}
  d.angle+=dt*2.4;if(d.angles)d.angles=add(d.angles,mul(d.spin,dt));
  }
 }
@@ -170,7 +171,9 @@ function collisionStep(previous){
  if(p.crashing||rocket()&&p.ground)return;
  const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?25:concorde()?34:fighter()?9:21;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
- const nearGround=envelope.lo[1]<0,nearObject=visitBVH(collisionBVH,envelope,()=>true);
+ const terrainTris=terrainTrianglesIn(envelope);
+ const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
+ const nearGround=envelope.lo[1]<0,nearObject=visitWorld(envelope,()=>true);
  if(!nearGround&&!nearObject)return;
  const body=airframeTriangles[aircraft].flatMap(t=>{const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});
  const all=body.concat(p.gear?wheelTriangles[aircraft]:[]);
@@ -197,7 +200,7 @@ function collisionStep(previous){
    if(!moving)continue;
    const sweep=sweptBounds(moving,move,rotPad);
    let hit=null,contact=null;
-   visitBVH(collisionBVH,sweep,obstacle=>{if(sweptTriangle(moving,obstacle,move,rotPad)){hit=obstacle.name;const nearest=obstacle.v.reduce((sum,v)=>add(sum,mul(v,1/3)),[0,0,0]);const local=add(nearest,mul(mid.center,-1));const side=componentSide(t);const xs=t.v.map(v=>v[0]);contact=[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),0,0];return true}return false});
+   visitWorld(sweep,obstacle=>{if(sweptTriangle(moving,obstacle,move,rotPad)){hit=obstacle.name;const nearest=obstacle.v.reduce((sum,v)=>add(sum,mul(v,1/3)),[0,0,0]);const local=add(nearest,mul(mid.center,-1));const side=componentSide(t);const xs=t.v.map(v=>v[0]);contact=[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),0,0];return true}return false});
    if(hit){
  const side=componentSide(t);
  if(side&&!rocket()){shearWing(side,hit,contact);continue}
