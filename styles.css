@@ -6,3 +6,5 @@
 
 /* Preserve the D-pad's empty middle cell on touch/mobile devices. */
 @media (max-width:767px),(hover:none),(any-pointer:coarse){#level{visibility:hidden;pointer-events:none}}
+
+.screen.orbit-map canvas{cursor:grab;touch-action:none}.screen.orbit-map canvas:active{cursor:grabbing}#mapTools button.active{background:#265674;border-color:#65b3da}

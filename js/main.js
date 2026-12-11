@@ -18,7 +18,7 @@ const cameraNames=['Cockpit','Chase','Free Orbit','Cinematic'];function selectCa
 $('camera').onclick=()=>selectCamera((cameraMode+1)%cameraNames.length);
 $('rollFollow').onclick=()=>{followRoll=!followRoll;const b=$('rollFollow');b.textContent='Follow roll: '+(followRoll?'On':'Off');b.setAttribute('aria-pressed',String(followRoll));b.classList.toggle('active',followRoll);b.blur()};
 $('launch').onclick=()=>{if(rocket())igniteRocket()};
-$('mapToggle').onclick=toggleOrbitMap;$('mapIn').onclick=()=>changeMapZoom(1.4);$('mapOut').onclick=()=>changeMapZoom(1/1.4);$('mapFit').onclick=()=>{mapZoom=1};
+$('mapToggle').onclick=toggleOrbitMap;$('mapIn').onclick=()=>changeMapZoom(1.4);$('mapOut').onclick=()=>changeMapZoom(1/1.4);$('mapFit').onclick=fitOrbitMap;$('mapFollow').onclick=toggleMapFollow;
 $('stage').onclick=separateRocket;$('warp').onclick=cycleRocketWarp;$('autostage').onclick=toggleRocketAuto;
 $('afterburner').onclick=()=>{if(fighter()){unlockAudio();p.ab=!p.ab;sync()}};
 $('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':'free');$('aircraftSelect').blur()};
@@ -55,16 +55,16 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});
 c.addEventListener('contextmenu',e=>e.preventDefault());
-c.addEventListener('pointerdown',e=>{if(rocket()&&orbitMapOpen)return;if((e.button===2||e.pointerType==='touch')&&external){orbitDrag={x:e.clientX,y:e.clientY};c.setPointerCapture?.(e.pointerId);e.preventDefault()}});
+c.addEventListener('pointerdown',e=>{if(rocket()&&orbitMapOpen){mapPointerDown(e);return}if((e.button===2||e.pointerType==='touch')&&external){orbitDrag={x:e.clientX,y:e.clientY};c.setPointerCapture?.(e.pointerId);e.preventDefault()}});
 c.addEventListener('pointermove',e=>{
- if(rocket()&&orbitMapOpen)return;
+ if(rocket()&&orbitMapOpen){mapPointerMove(e);return}
  if(orbitDrag){orbitYaw=(orbitYaw-(e.clientX-orbitDrag.x)*.35+540)%360-180;orbitElev=clamp(orbitElev+(e.clientY-orbitDrag.y)*.25,-5,65);orbitDrag={x:e.clientX,y:e.clientY};return}
  if(mouseMode&&e.pointerType==='mouse'&&$('settings').hidden){const r=c.getBoundingClientRect();mouseX=clamp((e.clientX-r.left-r.width/2)/(r.width*.27)*settings.mouse,-1,1);mouseY=clamp((e.clientY-r.top-r.height*.47)/(r.height*.30)*settings.mouse*(settings.invert?-1:1),-1,1);$('mouseaim').style.left=((e.clientX-r.left)/r.width*100)+'%';$('mouseaim').style.top=((e.clientY-r.top)/r.height*100)+'%'}
 });
-function stopOrbit(){orbitDrag=null}
+function stopOrbit(e){mapPointers.delete(e.pointerId);orbitDrag=null}
 c.addEventListener('pointerup',stopOrbit);c.addEventListener('pointercancel',stopOrbit);c.addEventListener('lostpointercapture',stopOrbit);
 c.addEventListener('pointerleave',()=>{if(!orbitDrag){mouseX=mouseY=0;$('mouseaim').style.left='50%';$('mouseaim').style.top='47%'}});
 c.addEventListener('wheel',e=>{if(rocket()&&orbitMapOpen){e.preventDefault();changeMapZoom(Math.exp(-e.deltaY*.0012));return}if(external){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),profile().near,profile().far)}},{passive:false});
-c.addEventListener('dblclick',()=>{if(external)recenter()});
-window.addEventListener('blur',()=>{neutral();document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))});
+c.addEventListener('dblclick',()=>{if(rocket()&&orbitMapOpen){fitOrbitMap();return}if(external)recenter()});
+window.addEventListener('blur',()=>{clearMapPointers();neutral();document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))});
 drawSettings();reset();draw();requestAnimationFrame(loop);
