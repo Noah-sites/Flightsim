@@ -2,12 +2,13 @@
 // Airport campus and individually landscaped sightseeing districts.
 // All hard structures are added before the collision BVH is constructed.
 const sceneryGround=[],scenerySites=[];
+const waterColors=new Set(['#477e95','#54869a','#5190a1']);
 const siteStyles={
  'Eiffel Tower':'park','Great Pyramid of Giza':'desert','Statue of Liberty':'island','Big Ben':'urban','Leaning Tower of Pisa':'plaza','Christ the Redeemer':'hill','Taj Mahal':'garden','Sydney Opera House':'harbor','Burj Khalifa':'urban','Tokyo Tower':'urban','Colosseum':'ruins','CN Tower':'urban','Space Needle':'urban','Petronas Towers':'urban','Moai of Rapa Nui':'grass','Golden Gate Bridge':'bridge','Stonehenge':'grass','Chichen Itza':'jungle','Empire State Building':'urban','Sagrada Familia':'urban','Washington Monument':'mall','Brandenburg Gate':'plaza','Angkor Wat':'jungle','Tower Bridge':'bridge','Mount Rushmore':'rock','Louvre Pyramid':'plaza','Shanghai Tower':'urban'
 };
 const airportExclusion=(x,z)=>Math.abs(x)<500&&z>-450&&z<3400;
 const launchExclusion=(x,z)=>Math.hypot(x-PAD.x,z-PAD.z)<210;
-function groundPatch(v,color,layer=0){const x=v.reduce((a,q)=>a+q[0],0)/v.length,z=v.reduce((a,q)=>a+q[1],0)/v.length;sceneryGround.push({x,z,r:Math.max(...v.map(q=>Math.hypot(q[0]-x,q[1]-z))),color,v:v.map(([x,z])=>[x,terrainHeight(x,z)+.11+layer*.09,z]),layer})}
+function groundPatch(v,color,layer=0){const x=v.reduce((a,q)=>a+q[0],0)/v.length,z=v.reduce((a,q)=>a+q[1],0)/v.length;sceneryGround.push({x,z,r:Math.max(...v.map(q=>Math.hypot(q[0]-x,q[1]-z))),color,water:waterColors.has(color),v:v.map(([x,z])=>[x,(waterColors.has(color)?0:terrainHeight(x,z))+.11+layer*.09,z]),layer})}
 function groundRect(x,z,w,d,color,layer=0){groundPatch([[x,z],[x+w,z],[x+w,z+d],[x,z+d]],color,layer)}
 function groundRing(x,z,rx,rz,color,layer=0,n=32){groundPatch(Array.from({length:n},(_,i)=>{const a=2*Math.PI*i/n;return [x+rx*Math.cos(a),z+rz*Math.sin(a)]}),color,layer)}
 function groundRoad(x,z,x2,z2,w,color='#646d70',layer=1){const l=Math.hypot(x2-x,z2-z)||1,dx=-(z2-z)/l*w/2,dz=(x2-x)/l*w/2;groundPatch([[x+dx,z+dz],[x2+dx,z2+dz],[x2-dx,z2-dz],[x-dx,z-dz]],color,layer)}
@@ -84,6 +85,9 @@ for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:100}]){
  }
  if(style==='urban')for(let i=0;i<5;i++){const a=i*2*Math.PI/5+.35,rr=r+65,bx=x+Math.cos(a)*rr,bz=z+Math.sin(a)*rr;if(scenerySites.some(s=>s.x!==x&&Math.hypot(bx-s.x,bz-s.z)<s.r))continue;sceneBuilding(bx-18,bz-20,36,40,18+rand()*42,'#a2adb1','windows','#85949b')}
 }
+// A dedicated long, flat lake for water approaches and later floatplanes.
+groundRing(5400,-4400,1420,780,'#8e9c78',1,64);groundRing(5400,-4400,1320,690,'#477e95',2,64);
+scenerySites.push({x:5400,z:-4400,r:1500});
 // Small groves rather than uniformly scattered trees, away from built sites.
 for(let i=0;i<65;i++){
  const x=-9500+rand()*19000,z=-8000+rand()*21500;

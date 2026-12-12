@@ -186,9 +186,9 @@ function collisionStep(previous){
   const a=interpolatePose(previous,next,i/n),b=interpolatePose(previous,next,(i+1)/n),mid=interpolatePose(previous,next,(i+.5)/n);
   mid.center=a.center;
   const move=add(b.center,mul(a.center,-1));
-  if(nearGround&&!p.ground&&!previous.ground){
+  if(nearGround&&!p.ground&&!previous.ground&&!p.water){
    for(const t of body){
- const contact=t.v.find(v=>posePoint(v,a)[1]<-CONTACT||posePoint(v,b)[1]<-CONTACT);
+ const contact=t.v.find(v=>[posePoint(v,a),posePoint(v,b)].some(q=>q[1]<-CONTACT&&waterAt(q[0],q[2])===null));
  if(!contact)continue;
  const side=componentSide(t);
  if(side){shearWing(side,'terrain',contact);continue}

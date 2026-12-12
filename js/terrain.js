@@ -20,7 +20,7 @@ function terrainHash(x,z){let n=Math.imul(x|0,374761393)+Math.imul(z|0,668265263
 function terrainNoise(x,z,s){x/=s;z/=s;const i=Math.floor(x),j=Math.floor(z),a=terrainSmooth(x-i),b=terrainSmooth(z-j);const u=terrainHash(i,j)*(1-a)+terrainHash(i+1,j)*a,v=terrainHash(i,j+1)*(1-a)+terrainHash(i+1,j+1)*a;return u*(1-b)+v*b}
 // Inner sightseeing sites and airport have broad level foundations; hills
 // grow gradually between districts. Padding accounts for the 500 m mesh.
-const innerPads=[[-1450,1250,300],[-2650,2550,420],[-2350,-900,220],[-1050,-1450,130],[-3350,-2200,140],[-1550,3750,160],[2600,3150,300],[-3500,650,300],[3950,4500,160],[1900,-2450,180],[3500,-750,310],[-4100,4300,150],[-4350,-850,180],[4950,2000,180],[1050,-4150,140],[950,1250,450],[700,-900,200]];
+const innerPads=[[-1450,1250,300],[-2650,2550,420],[-2350,-900,220],[-1050,-1450,130],[-3350,-2200,140],[-1550,3750,160],[2600,3150,300],[-3500,650,300],[3950,4500,160],[1900,-2450,180],[3500,-750,310],[-4100,4300,150],[-4350,-850,180],[4950,2000,180],[1050,-4150,140],[950,1250,450],[700,-900,200],[5400,-4400,1500]];
 function districtRelief(x,z){
  const airportDistance=Math.hypot(Math.max(0,Math.abs(x)-520),Math.max(0,-650-z,z-3500));
  let m=terrainSmooth((airportDistance-730)/1250);
@@ -58,7 +58,7 @@ function terrainHeight(x,z){
 function terrainColor(v){
  const y=v.reduce((s,q)=>s+q[1],0)/3,x=v.reduce((s,q)=>s+q[0],0)/3,z=v.reduce((s,q)=>s+q[2],0)/3;
  const slope=(Math.max(...v.map(q=>q[1]))-Math.min(...v.map(q=>q[1])))/TERRAIN_CELL;
- if(y<40&&terrainWater(x,z))return '#528c9e';
+ if(v.every(q=>q[1]<.5)&&terrainWater(x,z))return '#528c9e';
  if(y>1550)return slope>.6?'#b9c1c0':'#dce5e6';
  if(y>1050||slope>.95)return terrainHash(Math.floor(x/500),Math.floor(z/500))>.5?'#8f8c7d':'#777d75';
  if(y>600||slope>.5)return '#74866a';
