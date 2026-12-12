@@ -65,7 +65,13 @@ function updateCarrierDeck(dt,gp){
 }
 function checkCarrierTouchdown(dt){
  // Match wheel contact tolerance to the collision sweep, then settle to deck level.
- const contactY=carrier.deck+(p.gear?.18:0);
+ // A pitched aircraft's wheels can extend below the nominal reference plane.
+ // Detect actual wheel contact before the generic solid sweep can flag it.
+ let lowest=0;
+ if(p.gear&&fighter())for(const t of wheelTriangles[aircraft])for(const v of t.v){
+  lowest=Math.min(lowest,profile().height+p.right[1]*v[0]+p.up[1]*v[1]+p.forward[1]*v[2]);
+ }
+ const contactY=carrier.deck+(p.gear?Math.max(.18,-lowest+.09):0);
  if(p.ground||p.water||p.crashing||p.velocity[1]>=0||p.y<carrier.deck-.1||p.y+p.velocity[1]*dt>contactY)return false;
  const t=clamp((contactY-p.y)/(p.velocity[1]*dt),0,1),q=shipPose(carrier),v=[p.x+p.velocity[0]*dt*t,carrier.deck,p.z+p.velocity[2]*dt*t],local=shipLocal(q,v);
  if(!deckArea(local[0],local[2],3))return false;
