@@ -206,9 +206,9 @@ function terrainMask(x,z){
 }
 function terrainWater(x,z){
  // Keep lake surfaces out of the airport and landmark districts.
- return terrainMask(x,z)>.85&&terrainNoise(x+47000,z-12000,7600)<.30&&terrainNoise(x,z,3500)<.65;
+ return !airportReserved(x,z)&&terrainMask(x,z)>.85&&terrainNoise(x+47000,z-12000,7600)<.30&&terrainNoise(x,z,3500)<.65;
 }
-function terrainVertexHeight(x,z){
+function naturalTerrainVertexHeight(x,z){
  let hill=0;for(const [px,pz,r,elevation] of elevatedSites){const d=Math.hypot(x-px,z-pz);if(d<r+760)return elevation;hill=Math.max(hill,elevation*(1-terrainSmooth((d-r-760)/1800)))}
  const coast=bayDistance(x,z);if(coast<650)return 0;
  const mask=terrainMask(x,z),local=districtRelief(x,z);if(mask===0&&local===0)return hill;
@@ -218,6 +218,7 @@ function terrainVertexHeight(x,z){
  const basin=terrainSmooth((terrainNoise(x+47000,z-12000,7600)-.25)/.19);
  return Math.max(hill,Math.max(relief*mask*basin,local*(25+85*terrainNoise(x+8500,z-7000,3900)+28*terrainNoise(x,z,1200))*(1-mask))*terrainSmooth((coast-650)/1700));
 }
+function terrainVertexHeight(x,z){return airportTerrain(x,z,naturalTerrainVertexHeight(x,z))}
 const terrainVertices=new Map(),terrainCells=new Map();
 function cachedTerrainVertex(i,j){
  const key=i+','+j;if(terrainVertices.has(key))return terrainVertices.get(key);

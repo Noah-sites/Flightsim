@@ -220,7 +220,7 @@ function collisionStep(previous){
  const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?rocketHalf()+12:floatplane()?9:concorde()?34:fighter()?9:21;
  if(navalCollisionStep(previous,next,radius))return;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
- const terrainTris=terrainTrianglesIn(envelope);
+ const terrainTris=airportCollisionTerrain(previous,next)?[]:terrainTrianglesIn(envelope);
  const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||visitMetroWorld(bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
  const nearGround=envelope.lo[1]<0,nearObject=visitWorld(envelope,()=>true);
  if(!nearGround&&!nearObject)return;

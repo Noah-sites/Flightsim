@@ -1,7 +1,7 @@
 'use strict';
 const METRO_BLOCK=125,METRO_CHUNK=1000,metroChunks=new Map();
 function metroHash(i,j,s=0){return terrainHash(i+Math.imul(s,92821),j+Math.imul(s,18313))}
-function metroLand(x,z){return !metroBay(x,z)&&bayDistance(x,z)>35&&Math.hypot(x-700,z+900)>275&&!(Math.abs(x)<560&&z>-500&&z<3450)}
+function metroLand(x,z){return !airportReserved(x,z)&&!metroBay(x,z)&&bayDistance(x,z)>35&&Math.hypot(x-700,z+900)>275&&!(Math.abs(x)<560&&z>-500&&z<3450)}
 function metroLotAllowed(x,z,w,d,h){
  const samples=[[x,z],[x+w,z],[x,z+d],[x+w,z+d],[x+w/2,z+d/2]];
  return !buildings.some(q=>x<q.x+q.w+8&&x+w>q.x-8&&z<q.z+q.d+8&&z+d>q.z-8)&&samples.every(([a,b])=>metroLand(a,b)&&metroAirportClear(a,b,h)&&!scenerySites.some(s=>Math.hypot(a-s.x,b-s.z)<s.r+12)&&waterAt(a,b)===null);

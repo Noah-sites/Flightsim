@@ -9,7 +9,7 @@
 <body>
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.8.4</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.9.0</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div>
@@ -27,7 +27,7 @@
 <option value="f16">F-16C Fighting Falcon</option>
 <option value="beaver">DHC-2 Beaver · Floatplane</option>
 <option value="rocket">Aurora V · Five-stage rocket</option>
-</select> <span id="specText">
+</select> <label for="airportSelect">Airport </label><select id="airportSelect" onchange="selectedAirport=this.value;if(!rocket()&&!floatplane())reset(mode==='landing'?'landing':mode==='takeoff'?'takeoff':'free');this.blur()"><option value="home">Metro International</option><option value="east">Eastfield International</option><option value="coast">West Coast Regional</option><option value="ridge">Highridge Airstrip</option></select> <span id="specText">
 </span>
 </div>
 <div class="screen">
@@ -156,11 +156,12 @@
 </main>
 <script src="js/core.js?v=0.5.1">
 </script>
-<script src="js/flight-state.js?v=0.8.4">
+<script src="js/flight-state.js?v=0.9.0">
 </script>
-<script src="js/physics.js?v=0.8.4">
+<script src="js/physics.js?v=0.9.0">
 </script>
-<script src="js/terrain.js?v=0.7.4">
+<script src="js/airports.js?v=0.9.0"></script>
+<script src="js/terrain.js?v=0.9.0">
 </script>
 <script src="js/geometry.js?v=0.7.2">
 </script>
@@ -173,16 +174,16 @@
 </script>
 <script src="js/orbit-map.js?v=0.5.1">
 </script>
-<script src="js/scenery.js?v=0.7.4">
+<script src="js/scenery.js?v=0.9.0">
 </script>
 <script src="js/water.js?v=0.7.3">
 </script>
-<script src="js/metro.js?v=0.7.4"></script>
-<script src="js/collisions.js?v=0.8.1">
+<script src="js/metro.js?v=0.9.0"></script>
+<script src="js/collisions.js?v=0.9.0">
 </script>
 <script src="js/naval.js?v=0.8.4"></script>
 <script src="js/cockpit.js?v=0.8.0"></script>
-<script src="js/renderer.js?v=0.8.4">
+<script src="js/renderer.js?v=0.9.0">
 </script>
 <script src="js/main.js?v=0.8.1">
 </script>

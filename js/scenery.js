@@ -6,7 +6,7 @@ const waterColors=new Set(['#477e95','#54869a','#5190a1']);
 const siteStyles={
  'Eiffel Tower':'park','Great Pyramid of Giza':'desert','Statue of Liberty':'island','Big Ben':'urban','Leaning Tower of Pisa':'plaza','Christ the Redeemer':'hill','Taj Mahal':'garden','Sydney Opera House':'harbor','Burj Khalifa':'urban','Tokyo Tower':'urban','Colosseum':'ruins','CN Tower':'urban','Space Needle':'urban','Petronas Towers':'urban','Moai of Rapa Nui':'grass','Golden Gate Bridge':'bridge','Stonehenge':'grass','Chichen Itza':'jungle','Empire State Building':'urban','Sagrada Familia':'urban','Washington Monument':'mall','Brandenburg Gate':'plaza','Angkor Wat':'jungle','Tower Bridge':'bridge','Mount Rushmore':'rock','Louvre Pyramid':'plaza','Shanghai Tower':'urban'
 };
-const airportExclusion=(x,z)=>Math.abs(x)<500&&z>-450&&z<3400;
+const airportExclusion=(x,z)=>airportReserved(x,z)||Math.abs(x)<500&&z>-450&&z<3400;
 const launchExclusion=(x,z)=>Math.hypot(x-PAD.x,z-PAD.z)<210;
 function groundPatch(v,color,layer=0){const x=v.reduce((a,q)=>a+q[0],0)/v.length,z=v.reduce((a,q)=>a+q[1],0)/v.length;sceneryGround.push({x,z,r:Math.max(...v.map(q=>Math.hypot(q[0]-x,q[1]-z))),color,water:waterColors.has(color),v:v.map(([x,z])=>[x,(waterColors.has(color)?0:terrainHeight(x,z))+.11+layer*.09,z]),layer})}
 function groundRect(x,z,w,d,color,layer=0){groundPatch([[x,z],[x+w,z],[x+w,z+d],[x,z+d]],color,layer)}
@@ -123,6 +123,7 @@ for(let i=0;i<65;i++){
  for(let j=0;j<5;j++){const tx=x+(rand()-.5)*190,tz=z+(rand()-.5)*190;if(!scenerySites.some(s=>Math.hypot(tx-s.x,tz-s.z)<s.r))sceneTree(tx,tz,9+rand()*13,'conifer')}
 }
 sceneryGround.sort((a,b)=>a.layer-b.layer);
+for(const a of airports.slice(1)){sceneBuilding(a.x+115,a.z+170,65,80,12,'#a0a9ac','hangar');sceneBuilding(a.x+150,a.z+285,45,35,16,'#889ba7')}
 function drawSceneryGround(){
  for(const g of sceneryGround){if(Math.hypot(g.x-cam.x,g.z-cam.z)>renderRange('scenery')+g.r)continue;const q=trans([g.x,g.centerY??=(terrainHeight(g.x,g.z)),g.z]);if(q[2]+g.r<2)continue;poly(g.v,g.color)}
 }
