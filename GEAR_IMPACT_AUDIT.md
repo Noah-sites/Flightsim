@@ -1,0 +1,5 @@
+# v0.9.2.1 Landing gear impacts
+
+Gear impacts are now distinct from airframe impacts. On runways, a descent above 2.8 m/s or excessive side/speed load triggers a bounce. Gear failure at equivalent load 9.5 m/s or cumulative wear threshold detaches gear assemblies as physics debris. Carrier normal-landing threshold remains 6 m/s. These are gameplay tuning thresholds, not actual aircraft certification limits. Belly slides decelerate with ground friction and sparks; severe airframe impacts and other obstacles still use crash physics. No individual strut failure model; all gear is lost together. No change to floatplane water physics.
+
+Scripted checks passed: 12 aircraft/runway cases (four wheeled aircraft at 2, 6 and 12 m/s); 15 site/sink combinations (four airports and carrier at 2, 7, 12 m/s); all six vehicles in both mocked rendering modes; normal F-16 and Hornet arrested landings. At 12 m/s, three detached gear debris groups, no immediate airframe breakup, and belly slide observed at all five sites. Live browser visual testing remains outstanding.
