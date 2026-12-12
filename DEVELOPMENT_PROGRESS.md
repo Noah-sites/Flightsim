@@ -1,0 +1,23 @@
+# FlightSim expansion
+
+Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewing git log and any later expansion-checkpoints branch. Stable releases are on main. Run python tests/browser.py from the root with Playwright and CHROME set to a Chromium executable.
+
+- [ ] 0.9.3 Flight director
+- [ ] 0.9.4 Flight reports
+- [ ] 0.9.5 Sound
+- [ ] 0.9.6 Performance
+- [ ] 0.10.0 Suspension
+- [ ] 0.10.1 Engines
+- [ ] 0.10.2 Structures
+- [ ] 0.10.3 Replay
+- [ ] 0.11.0 Weather
+- [ ] 0.12.0 Lighting
+- [ ] Integration audit
+
+## Baseline
+21 classic scripts share a fixed 120 Hz simulation, body axes, Canvas and optional WebGL, runway/deck/water contacts and independent rocket path. Risks: fixed-pitch AP bypasses angular response, aggregate gear/engine state, duplicated engine factors, unbounded per-step geometry work. No existing executable tests. World generation and models stay in place.
+
+Headless Chromium 158, 990×600 Canvas balanced, MTR 737 landing, median of 7 synchronous draws after 3 warmups. Auto / 5 / 10 / 15 / 22 / 30 km in ms: 107.4 / 18 / 58.2 / 102 / 108.9 / 114.8. Median 120 steps including reset and collisions: free 3.6 ms, approach 2.6 ms. Load 1061 ms. Timing varies with host, excludes GPU completion. Tracked files 1,266,447 bytes including textures.
+
+## Checkpoints
+
