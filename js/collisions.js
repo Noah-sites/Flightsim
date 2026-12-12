@@ -157,6 +157,7 @@ function shearWing(side,hit,point){
  const cut=clamp(Math.abs(point[0]),root,span-.2);
  p.wingCuts??={};const old=p.wingCuts[side]??span;if(cut>=old-.15)return false;
  p.wingCuts[side]=cut;
+ structureState();p.wingIntegrity[String(side)]=0;p.wingDeformation[String(side)]=0;damageControl('aileron',1,side);
  if(!fighter()&&!floatplane())p.engines.forEach((e,i)=>{if(side*e.x>cut)damageEngine(i,1)});
  p.wingLoss=[-1,1].map(k=>clamp((span-(p.wingCuts[k]??span))/(span-root),0,1));
  const full=aircraftFaces({gear:false,effects:false});

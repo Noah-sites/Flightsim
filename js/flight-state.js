@@ -28,7 +28,9 @@ function reset(m=mode){
 resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls.roll=controls.yaw=0;p={
  x:0,z:m==='landing'?-3400:m==='free'?100:90,y:m==='landing'?180:m==='free'?1800:0,v:m==='landing'?profile().approach:m==='free'?profile().free:0,hd:0,pitch:m==='landing'?-2.8:0,roll:0,vy:m==='landing'?-3.3:0,th:m==='landing'?profile().landingPower:m==='free'?.9:0,gear:m!=='free',flaps:m==='free'?0:20,brake:false,spoilers:false,reverse:false,trim:0,engine:m==='landing'?profile().landingPower:m==='free'?.9:0,pitchRate:0,rollRate:0,yawRate:0,
  structuralDamage:0,engineDamage:0,engineOut:false,gearCompression:0,bounced:false,ap:false,ground:m==='takeoff',ended:false,touch:false,takeoffComplete:false,ab:false,g:1,boom:0,supersonic:false,stallLevel:0,stallSide:1,
- stallPhase:0,departure:0,aoa:0,slip:0};
+ stallPhase:0,departure:0,aoa:0,slip:0,
+ wingIntegrity:{'-1':1,'1':1},wingDeformation:{'-1':0,'1':0},
+ controlHealth:{aileronLeft:1,aileronRight:1,elevator:1,rudder:1},fatigue:0};
  if(floatplane()){
  p.gear=false;p.x=m==='landing'?3500:m==='water'?4400:4000;p.z=-4400;p.y=m==='landing'?85:m==='water'?.29:550;p.hd=90;p.pitch=m==='landing'?-2:0;p.v=m==='water'?0:m==='landing'?30:43;p.th=m==='water'?0:m==='landing'?.4:.7;p.engine=p.th;p.ground=false;p.flaps=m==='landing'?20:0;if(m==='water')p.water={level:.29,age:0,flood:0,severity:0,hard:false,side:0,seaplane:true};}
  spawnAirport(m);orient(p.hd,p.pitch);p.travel=p.forward.slice();p.velocity=mul(p.travel,p.v);

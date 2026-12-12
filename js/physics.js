@@ -103,8 +103,9 @@ function update(dt,framePad){
   const currentAlpha=Math.atan2(-dot(p.travel||p.forward,p.up),dot(p.travel||p.forward,p.forward))/rad;
   const glideWeight=!p.ground&&!(p.approachPitch!=null&&p.flaps>0&&(p.gear||floatplane())&&p.engine>.06&&!p.engineOut)?clamp((.35-effectivePower)/.3,0,1)*clamp(1-Math.abs(controls.pitch)*3,0,1)*(1-p.stallLevel)*(1-p.departure):0;
   const stabilityPitch=clamp((glideAlpha+p.trim*.6-currentAlpha)*1.4,-12,12)*glideWeight;
-  const pitchTarget=stabilityPitch+controls.pitch*(1-.36*((p.lostTail?.left?1:0)+(p.lostTail?.right?1:0)))*profile().pitch*settings.pitch*authority*(controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1)+p.trim*.32*(1-p.stallLevel);
-  const rollTarget=controls.roll*(1-.62*Math.max(...(p.wingLoss||[0])))*profile().roll*settings.roll*authority;
+  const elevator=controlHealth('elevator'),ailerons=(controlHealth('aileron',-1)+controlHealth('aileron',1))*.5;
+  const pitchTarget=stabilityPitch+controls.pitch*elevator*(1-.36*((p.lostTail?.left?1:0)+(p.lostTail?.right?1:0)))*profile().pitch*settings.pitch*authority*(controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1)+p.trim*.32*(1-p.stallLevel);
+  const rollTarget=controls.roll*ailerons*(1-.62*Math.max(...(p.wingLoss||[0])))*profile().roll*settings.roll*authority;
   const gRate=fighter()?8*9.81/Math.max(55,p.v)/rad:Infinity;const limited=clamp(pitchTarget,-gRate*.5,gRate);p.pitchRate=angularStep(p.pitchRate,limited,dt,'pitch',authority);
   p.rollRate=angularStep(p.rollRate,rollTarget,dt,'roll',authority);
   if(p.ground){
@@ -118,7 +119,7 @@ function update(dt,framePad){
    // Fade assistance in stalls so deliberate spins and damage remain possible.
    const slipAngle=Math.atan2(dot(p.travel||p.forward,p.right),dot(p.travel||p.forward,p.forward))/rad;
    const coordination=(1-p.stallLevel)*(1-p.departure)*(1-.55*Math.abs(controls.yaw))*(p.wingCuts?0:1);
-   const yawTarget=controls.yaw*(p.lostTail?.fin?.24:1)*settings.yaw*profile().yaw*authority+engineYaw()+clamp(slipAngle*(fighter()?.035:.025),-.6,.6)*coordination*(1-Math.min(1,Math.abs(controls.yaw)*4));
+   const yawTarget=controls.yaw*controlHealth('rudder')*(p.lostTail?.fin?.24:1)*settings.yaw*profile().yaw*authority+engineYaw()+clamp(slipAngle*(fighter()?.035:.025),-.6,.6)*coordination*(1-Math.min(1,Math.abs(controls.yaw)*4));
    const rudderGoal=clamp(yawTarget,-yawLimit-12*coordination,yawLimit+12*coordination);
    p.yawRate=fighter()?angularStep(p.yawRate||0,rudderGoal,dt,'yaw',authority):mix(p.yawRate||0,rudderGoal,1-Math.exp(-dt*5));
    const imbalance=((p.wingLoss?.[1]||0)-(p.wingLoss?.[0]||0));
@@ -216,6 +217,7 @@ function update(dt,framePad){
   // Load demand above the flight envelope is treated as fatigue, not instantaneous breakage.
   const oldDamage=p.structuralDamage||0;
   p.structuralDamage=clamp(oldDamage+Math.min(stress,2)*dt*.035,0,1);
+  updateStructuralStress(dt,lift/9.81,overspeed);
   if(oldDamage<.2&&p.structuralDamage>=.2)msg('STRUCTURAL DAMAGE — reduce speed and G-load.');
   if(p.structuralDamage>=1){crash('structural failure');return}
   const intakeStress=clamp((Math.abs(p.aoa)-(fighter()?35:22))/30,0,1)*effectivePower;
