@@ -28,6 +28,16 @@ for(aircraft of planes){
  damageEngine(0,1);runSteps(180);check(p.engineOut&&p.engines.slice(1).every(e=>e.health===1),'isolated failure');
  if(p.engines.length>1)check(p.yawRate<0,'asymmetry');
 }
+// Gear-up touchdown must use visible skin height, preserve attitude and rebound.
+for(aircraft of ['737','concorde','f16','hornet']){
+ reset('landing');p.initialGlide=null;p.gear=false;p.z=300;orient(0,3);p.y=bellyContactHeight()+.005;p.velocity=[0,-5,concorde()?85:70];p.v=Math.hypot(...p.velocity);p.travel=unit(p.velocity);
+ check(runwayContact(1/120)&&p.bellySkid&&p.velocity[1]>1&&Math.abs(p.pitch-3)<.001,'belly rebound and attitude');afterStep(1/120);
+ runSteps(3600);check(p.ended&&p.bellySkid?.stopped&&p.log.bounces>=1&&p.structuralDamage>.15,'belly scrape and stop');
+ reset('landing');p.initialGlide=null;p.gear=false;p.z=300;orient(0,3);p.y=bellyContactHeight()+.005;p.velocity=[0,-13,70];p.v=Math.hypot(...p.velocity);p.travel=unit(p.velocity);
+ check(runwayContact(1/120)&&p.crashing,'severe belly impact');
+}
+// Fracture classification remains on original face arrays even with dents.
+for(aircraft of planes){reset('free');const span=shadowDimensions[aircraft][0];check(shearWing(1,'test',[span*.55,0,0]),'wing fracture');const full=aircraftFaces({effects:false}),clean=damagedFaces(full);check(p.debris.length===1&&p.debris[0].faces.length>0,'coherent separated wing');p.dent={point:[0,0,0],depth:.2};const dented=damagedFaces(full);check(clean.length===dented.length&&dented.every(f=>f.v.every(v=>v.every(Number.isFinite))),'fracture with dent');check(currentAirframeTriangles().filter(t=>componentSide(t)===1).every(t=>t.v.every(v=>sideDistance(v)<=1e-7)),'clipped collision wing');function sideDistance(v){return v[0]-p.wingCuts[1]-(fighter()?.22:.55)*1.45}}
 aircraft='737';reset('free');damageEngine(1,1);runSteps(120);check(p.yawRate>0,'right yaw');
 reset('free');shearWing(1,'test',[16,0,-4]);breakSurface('fin',[0,3,-15]);runSteps(120);
 check(!p.broken&&p.debris.length===2&&p.lostTail.fin&&Math.abs(p.roll)<12,'localized fracture');

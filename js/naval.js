@@ -66,6 +66,9 @@ function updateCarrierDeck(dt,gp){
  if(d.arrest&&d.speed<.5&&!d.stopped){d.stopped=true;d.speed=0;msg('SUCCESS — arrested landing. Aircraft stopped on carrier.');$('flightmode').textContent='CV-01 · RECOVERED'}
 }
 function checkCarrierTouchdown(dt){
+ // Reject distant aircraft before computing detailed gear or belly geometry.
+ if(p.ground||p.water||p.crashing||p.velocity[1]>=0||p.y>carrier.deck+40||p.y<carrier.deck-5)return false;
+ const q=shipPose(carrier);if(Math.hypot(p.x-q.x,p.z-q.z)>carrier.half+100)return false;
  // Match wheel contact tolerance to the collision sweep, then settle to deck level.
  // A pitched aircraft's wheels can extend below the nominal reference plane.
  // Detect actual wheel contact before the generic solid sweep can flag it.
@@ -75,7 +78,7 @@ function checkCarrierTouchdown(dt){
  }
  const contactY=carrier.deck+(p.gear?Math.max(.18,-lowest+.09):fighter()?bellyContactHeight():0);
  if(p.ground||p.water||p.crashing||p.velocity[1]>=0||p.y<carrier.deck-(p.gear?.1:5)||p.y+p.velocity[1]*dt>contactY)return false;
- const t=clamp((contactY-p.y)/(p.velocity[1]*dt),0,1),q=shipPose(carrier),v=[p.x+p.velocity[0]*dt*t,carrier.deck,p.z+p.velocity[2]*dt*t],local=shipLocal(q,v);
+ const t=clamp((contactY-p.y)/(p.velocity[1]*dt),0,1),v=[p.x+p.velocity[0]*dt*t,carrier.deck,p.z+p.velocity[2]*dt*t],local=shipLocal(q,v);
  if(!deckArea(local[0],local[2],3))return false;
  const rel=add(p.velocity,mul(q.velocity,-1)),speed=Math.hypot(rel[0],rel[2]),heading=((p.hd-q.hd+540)%360)-180;
  recordContact("CV-01",rel,Math.abs(heading),local[0],local[2],-50);

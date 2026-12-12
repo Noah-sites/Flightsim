@@ -51,11 +51,11 @@ function hardGearResponse(floor,relative=p.velocity,sideSpeed=0){
 }
 // Emergency landing contact solver. p.y is the wheel reference, not the skin;
 // a gear-up aircraft can legitimately have a negative reference height.
-let bellySupportKey='',bellySupportVertices=[];
+let bellySupportKey='',bellySupportFlight=null,bellySupportVertices=[];
 function bellySupport(){
- const key=[aircraft,p.wingCuts?.[-1],p.wingCuts?.[1],p.wingsFolded,JSON.stringify(p.lostTail||{})].join(':');
- if(key!==bellySupportKey){
-  bellySupportKey=key;
+ const key=[aircraft,p.wingCuts?.[-1],p.wingCuts?.[1],p.wingsFolded,JSON.stringify(p.lostTail||{}),JSON.stringify(p.dent||{})].join(':');
+ if(p!==bellySupportFlight||key!==bellySupportKey){
+  bellySupportFlight=p;bellySupportKey=key;
   const unique=new Map();
   for(const f of damagedFaces(aircraftFaces({gear:false,effects:false})))for(const v of f.v)unique.set(v.join(','),v);
   bellySupportVertices=[...unique.values()];
@@ -74,7 +74,7 @@ function bellyImpact(floor,s,point,initial=false){
  const arm=add(modelWorld(point),mul([p.x,p.y+profile().height,p.z],-1));
  const contactVy=p.velocity[1]+cross(angularVelocity(),arm)[1],sink=Math.max(0,-contactVy);
  const speed=Math.hypot(p.velocity[0]-(s.deckVX||0),p.velocity[2]-(s.deckVZ||0));
- if(sink>11.5||Math.abs(p.roll)>35||p.pitch< -19||p.pitch>27)return bellyCrash('severe airframe impact');
+ if(Math.hypot(sink,Math.abs(p.roll)*.22,Math.max(0,speed-profile().landingMax)*.13)>11.5||Math.abs(p.roll)>35||p.pitch< -19||p.pitch>27)return bellyCrash('severe airframe impact');
  const hard=sink>1.35;
  if(hard){
   const incoming=p.velocity.slice(),rebound=clamp(sink*(sink>7?.28:.48),.45,3.8);

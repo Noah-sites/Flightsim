@@ -83,7 +83,12 @@ function proxyMesh(isJet){
 const rocketStageTriangles=rocketMeshes.map(mesh=>trianglesFrom(mesh,'rocket'));
 const airframeTriangles={beaver:trianglesFrom(beaverFaces.filter(f=>!beaverWingFaces.includes(f)),'body').concat(trianglesFrom(beaverWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)<0),'leftWing'),trianglesFrom(beaverWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)>0),'rightWing')),concorde:trianglesFrom(concordeFaces.filter(f=>!concordeWingFaces.includes(f)),'body').concat(trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)<0),'leftWing'),trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)>0),'rightWing')),'737':proxyMesh(false),f16:proxyMesh(true),hornet:trianglesFrom(hornetBody,'body').concat(trianglesFrom(hornetWingFaces.concat(hornetTips).filter(f=>f.v.reduce((s,v)=>s+v[0],0)<0),'leftWing'),trianglesFrom(hornetWingFaces.concat(hornetTips).filter(f=>f.v.reduce((s,v)=>s+v[0],0)>0),'rightWing')),rocket:trianglesFrom(rocketFaces,'rocket')};
 const foldedHornetTriangles=trianglesFrom(hornetBody,'body').concat(trianglesFrom(hornetWingFaces.concat(hornetFoldedTips),'body'));
-function currentAirframeTriangles(){const mesh=hornet()&&p.wingsFolded?foldedHornetTriangles:airframeTriangles[aircraft];return p.lostTail?mesh.filter(t=>!p.lostTail[tailSurface(t.v)]):mesh}
+// Shared damaged collision mesh for runway clearance, terrain, buildings and ships.
+let damagedCollisionKey='',damagedCollisionMesh=[];
+function currentAirframeTriangles(){const mesh=hornet()&&p.wingsFolded?foldedHornetTriangles:airframeTriangles[aircraft];if(!p.lostTail&&!p.wingCuts)return mesh;
+ const key=[aircraft,p.wingsFolded,p.wingCuts?.[-1],p.wingCuts?.[1],JSON.stringify(p.lostTail||{})].join(':');if(key===damagedCollisionKey)return damagedCollisionMesh;
+ damagedCollisionKey=key;damagedCollisionMesh=mesh.flatMap(t=>{if(p.lostTail?.[tailSurface(t.v)])return [];const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});return damagedCollisionMesh
+}
 function componentSide(t){return t.name==='leftWing'?-1:t.name==='rightWing'?1:0}
 function activeTriangle(t){return !p.lostWings?.includes(componentSide(t))}
 
@@ -179,7 +184,7 @@ function breakup(impactVelocity){
 function crash(hit){
  if(rocket()){p.v=0;p.vy=0;p.engine=0;p.th=0;finish('Collision — '+hit);return}
  if(p.crashing)return;
- p.crashing=true;p.ap=false;p.ab=false;damageAll(Math.min(.85,p.v/180));
+ p.crashing=true;p.bellySkid=null;p.ap=false;p.ab=false;damageAll(Math.min(.85,p.v/180));
  const impactVelocity=(p.velocity||mul(p.forward,p.v)).slice();
  p.velocity=mul(impactVelocity,.45);p.crashSpin=clamp((p.rollRate||0)+p.v*.65,-110,110);
  impactFX([p.x,p.y+profile().height,p.z],impactVelocity);msg('CRASH — '+hit);
@@ -243,8 +248,7 @@ function collisionStep(previous){
  const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||visitMetroWorld(bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
  const nearGround=envelope.lo[1]<0,nearObject=visitWorld(envelope,()=>true);
  if(!nearGround&&!nearObject)return;
- const intact=rocket()?rocketStageTriangles[p.stage]:currentAirframeTriangles();
- const body=!p.wingCuts?intact:intact.flatMap(t=>{const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});
+ const body=rocket()?rocketStageTriangles[p.stage]:currentAirframeTriangles();
  const all=p.gear?body.concat(gearMesh(true)):body;
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation
