@@ -1,4 +1,10 @@
 
+## 0.12.4 — Surface-aware ground physics
+
+- Added independent tire health and blowouts, rough-surface suspension input, surface-dependent lateral grip and braking, skid wear and blowout-induced yaw.
+- Runway excursions now continue onto grass or dirt with reduced traction instead of immediately ending the flight; extreme ground loops can still cause a crash.
+- Added abnormal-landing wing/nacelle scrape rebounds and localized damage without pinning the airframe to the runway.
+
 ## 0.12.3 — Progressive structural damage
 
 - Added per-wing integrity, visible load deformation, fatigue accumulation and aerodynamic overload separation.

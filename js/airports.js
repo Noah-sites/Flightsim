@@ -166,6 +166,13 @@ function runwayContact(dt){
  const contact=a.elev+(wheel?Math.max(wheelY,bodyY):bodyY);
  if(p.y+p.velocity[1]*dt>contact||p.y<a.elev-5)return false;
  const hd=Math.abs(((p.hd-a.hd+540)%360)-180),sink=-p.velocity[1],ias=airData(p.y,p.v).ias;
+ if(wheel&&bodyY>wheelY+.02&&Math.abs(p.roll)>=8&&Math.abs(p.roll)<32&&sink<8){
+  const side=Math.sign(p.roll)||1,span=shadowDimensions[aircraft][0],point=[side*span*.82,-profile().height*.65,0],incoming=p.velocity.slice();
+  damageWing(side,clamp((Math.abs(p.roll)-7)*.018+sink*.025,.08,.42),'runway scrape');
+  if(!fighter()&&!floatplane())engineContact([side*(fighter()?1:Math.min(span*.42,6)),-1,0]);
+  p.rollRate-=side*clamp(3+sink*.65,3,9);p.velocity[1]=Math.max(.45,sink*.24);p.ground=false;p.touch=false;p.gearGroundResponse=true;p.bounced=true;
+  scrapeSparks(modelWorld(point),incoming);impactFX(modelWorld(point),incoming);msg('WING / NACELLE SCRAPE — aircraft rebounding; level the wings.');return true;
+ }
  if(wheel&&bodyY>wheelY+.02&&p.pitch>4&&p.pitch<21&&Math.abs(p.roll)<10&&sink<7){
   const arm=concorde()?26:fighter()?7:16;
   const scrape=bodyY-wheelY;

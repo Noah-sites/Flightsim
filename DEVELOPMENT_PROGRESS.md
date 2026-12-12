@@ -82,3 +82,6 @@ Contact impulses change linear and angular velocity using surface normal, local 
 
 ## v0.12.3 — progressive structural damage
 Per-side wing integrity now accumulates impact and aerodynamic fatigue, deforms the attached mesh, reduces lift/control authority and separates only after progressive failure or a severe strike. Ailerons, elevator and rudder have independent health. Detached sections use geometry-derived radii, inherited rigid-body velocity and bounded spin; collision meshes continue to clip at the original clean fracture line. Existing impulse response remains the source of post-contact linear and angular momentum.
+
+## v0.12.4 — ground physics
+Each strut now owns two independently damageable tires. Tire loss, surface moisture, grass/dirt friction, braking and lateral slip feed directional control and ground-loop behavior. Suspension receives bounded terrain roughness input, runway excursions continue onto deformable surfaces, and banked abnormal touchdowns can scrape a wing or nacelle, damage the local structure and rebound without locking to the runway. Belly landing remains impulse/gravity driven.
