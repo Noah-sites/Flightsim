@@ -159,7 +159,7 @@ const LANDMARK_SITES={
  "Gateway Arch": [
   950,
   1250,
-  130
+  450
  ]
 };
 const terrainPads={goldenGate:LANDMARK_SITES["Golden Gate Bridge"],stonehenge:LANDMARK_SITES["Stonehenge"],chichen:LANDMARK_SITES["Chichen Itza"],empire:LANDMARK_SITES["Empire State Building"],sagrada:LANDMARK_SITES["Sagrada Familia"],washington:LANDMARK_SITES["Washington Monument"],brandenburg:LANDMARK_SITES["Brandenburg Gate"],angkor:LANDMARK_SITES["Angkor Wat"],towerBridge:LANDMARK_SITES["Tower Bridge"],rushmore:LANDMARK_SITES["Mount Rushmore"],louvre:LANDMARK_SITES["Louvre Pyramid"],shanghai:LANDMARK_SITES["Shanghai Tower"]};

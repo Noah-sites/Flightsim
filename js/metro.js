@@ -16,12 +16,20 @@ function metroBlock(i,j){
 const metroBlocks=[];
 for(let i=-75;i<76;i++)for(let j=-65;j<93;j++){const b=metroBlock(i,j);if(b)metroBlocks.push(b)}
 
-function metroRoad(x,z,x2,z2,w,color='#626b70'){
+function segmentBox(x,z,x2,z2,b,pad=0){
+ let lo=0,hi=1;
+ for(const [p,d,min,max] of [[x,x2-x,b.x-pad,b.x+b.w+pad],[z,z2-z,b.z-pad,b.z+b.d+pad]]){
+  if(Math.abs(d)<1e-9){if(p<min||p>max)return false;continue}
+  const a=(min-p)/d,c=(max-p)/d;lo=Math.max(lo,Math.min(a,c));hi=Math.min(hi,Math.max(a,c));if(lo>hi)return false;
+ }
+ return true;
+}
+function metroRoad(x,z,x2,z2,w,color='#626b70',access=false){
  const len=Math.hypot(x2-x,z2-z)||1,dx=-(z2-z)/len*w/2,dz=(x2-x)/len*w/2;
  const v=[[x+dx,z+dz],[x2+dx,z2+dz],[x2-dx,z2-dz],[x-dx,z-dz]];
  const samples=[...v,[(x+x2)/2,(z+z2)/2]];
- if(!samples.every(([a,b])=>metroLand(a,b)&&waterAt(a,b)===null&&!scenerySites.some(s=>s.name&&s.style!=='bridge'&&s.style!=='harbor'&&Math.hypot(a-s.x,b-s.z)<s.r*.82)))return null;
- return {v:v.map(([a,b])=>[a,terrainHeight(a,b)+.17,b]),color,width:w};
+ if(!samples.every(([a,b])=>(access||metroLand(a,b))&&waterAt(a,b)===null&&!scenerySites.some(s=>s.name&&s.style!=='bridge'&&s.style!=='harbor'&&Math.hypot(a-s.x,b-s.z)<s.r*.82))||buildings.some(b=>segmentBox(x,z,x2,z2,b,w/2)))return null;
+ return {v:v.map(([a,b])=>[a,terrainHeight(a,b)+.17,b]),color,width:w,line:[x,z,x2,z2]};
 }
 const metroRoadKeys=new Set();
 function addMetroRoad(c,x,z,x2,z2,w,color){
@@ -34,9 +42,55 @@ for(const b of metroBlocks){
  addMetroRoad(chunk,x,z+s,x+s,z+s,(j+1)%4===0?17:9);
 }
 const metroArterials=[];
-for(const route of [[[-1300,-900],[1300,-900],[1300,3800],[-1300,3800],[-1300,-900]],[[-680,-900],[-680,3800]],[[680,-900],[680,3800]],[[2150,1650],[3000,2350],[3900,3250],[4750,3700]],[[6322,4200],[6700,4200],[6700,4500]],[[6078,4200],[5750,4200]],[[-10900,1800],[-9668,1800]],[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
- for(let i=1;i<route.length;i++){const [x,z]=route[i-1],[a,b]=route[i],len=Math.hypot(a-x,b-z),n=Math.ceil(len/125);for(let j=0;j<n;j++){const u=j/n,v=(j+1)/n,r=metroRoad(mix(x,a,u),mix(z,b,u),mix(x,a,v),mix(z,b,v),24,'#525e66');if(r)metroArterials.push(r)}}
+function metroRoute(route,w=24,access=false){
+ for(let i=1;i<route.length;i++){
+  const [x,z]=route[i-1],[a,b]=route[i],n=Math.ceil(Math.hypot(a-x,b-z)/100);
+  for(let j=0;j<n;j++){const u=j/n,v=(j+1)/n,r=metroRoad(mix(x,a,u),mix(z,b,u),mix(x,a,v),mix(z,b,v),w,'#525e66',access);if(r)metroArterials.push(r)}
+ }
 }
+// Airport ring and access streets curve around the enlarged arch park.
+for(const route of [
+ [[-1500,-1125],[1625,-1125],[1625,3875],[-1500,3875],[-1500,-1125]],
+ [[-680,-1125],[-680,3875]],[[680,-1125],[680,625],[1625,625]],[[1625,1875],[680,1875],[680,3875]],
+ [[2150,1650],[3000,2350],[3900,3250],[4750,3700]],
+ [[6322,4200],[6750,4200],[6750,4500]],[[6078,4200],[5750,4200]],
+ [[-10900,1800],[-9788.5,1800]],[[-6811.5,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],
+ [[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]]
+])metroRoute(route);
+metroRoute([[-447.5,1800],[-1500,1800]],12,true);
+metroRoute([[447.5,1800],[1625,1800]],12,true);
+// Spatial intersection graph, including T-junctions and crossing arterials.
+function metroRoadGraph(roads){
+ const parent=roads.map((_,i)=>i),bins=new Map(),size=250;
+ function root(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
+ function join(i,j){const a=root(i),b=root(j);if(a!==b)parent[b]=a}
+ function dist(x,z,a,b,c,d){const dx=c-a,dz=d-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a-dx*t,z-b-dz*t)}
+ function touches(a,b){
+  const [x,z,u,v]=a.line,[p,q,r,s]=b.line,dx=u-x,dz=v-z,ex=r-p,ez=s-q,det=dx*ez-dz*ex;
+  if(Math.abs(det)>1e-9){const t=((p-x)*ez-(q-z)*ex)/det,k=((p-x)*dz-(q-z)*dx)/det;if(t>=0&&t<=1&&k>=0&&k<=1)return true}
+  const tol=Math.min(a.width,b.width)/2+.1;
+  return Math.min(dist(x,z,p,q,r,s),dist(u,v,p,q,r,s),dist(p,q,x,z,u,v),dist(r,s,x,z,u,v))<=tol;
+ }
+ for(let i=0;i<roads.length;i++){
+  const a=roads[i],[x,z,u,v]=a.line,pad=a.width/2+1,seen=new Set();
+  for(let j=Math.floor((Math.min(x,u)-pad)/size);j<=Math.floor((Math.max(x,u)+pad)/size);j++)for(let k=Math.floor((Math.min(z,v)-pad)/size);k<=Math.floor((Math.max(z,v)+pad)/size);k++){
+   const key=j+','+k,list=bins.get(key)||[];
+   for(const other of list)if(!seen.has(other)){seen.add(other);if(touches(a,roads[other]))join(i,other)}
+   list.push(i);bins.set(key,list);
+  }
+ }
+ const groups=new Map();for(let i=0;i<roads.length;i++){const k=root(i);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(roads[i])}
+ return [...groups.values()].sort((a,b)=>b.length-a.length);
+}
+const metroBridgeLinks=[{line:[-9788.5,1800,-6811.5,1800],width:27.4,bridge:true},{line:[6078,4200,6322,4200],width:19,bridge:true}];
+const allMetroRoads=[...metroChunks.values()].flatMap(c=>c.roads).concat(metroArterials);
+const metroInitialComponents=metroRoadGraph(allMetroRoads.concat(metroBridgeLinks));
+// Drop isolated orphan streets rather than leave disconnected road islands.
+// Keep genuine bridge routes only if connected to the main network.
+const metroConnected=new Set(metroInitialComponents[0]);
+for(const c of metroChunks.values())c.roads=c.roads.filter(r=>metroConnected.has(r));
+for(let i=metroArterials.length-1;i>=0;i--)if(!metroConnected.has(metroArterials[i]))metroArterials.splice(i,1);
+const metroRoadAudit={initialComponents:metroInitialComponents.length,removed:allMetroRoads.filter(r=>!metroConnected.has(r)).length,bridges:metroBridgeLinks.filter(r=>metroConnected.has(r)).length};
 function metroChunkVisible(c,range=8500){
  if(Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>range)return false;
  const q=trans([c.x+500,100,c.z+500]);return q[2]>-900&&Math.abs(q[0])<Math.max(0,q[2])*W/(2*F)+1100&&Math.abs(q[1])<Math.max(0,q[2])*H/(2*F)+1100;

@@ -77,7 +77,7 @@ function drawAirportGround(){
 }
 // A curated landscape for each original landmark, with themed ground,
  // walkways, water, trees and small surrounding buildings.
-for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:100}]){
+for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:425}]){
  const style=siteStyles[l.name]||'park',urban=style==='urban',r=urban?Math.max(70,l.radius+35):Math.max(100,l.radius+75),x=l.x,z=l.z;
  scenerySites.push({x,z,r:r+(urban?25:70),name:l.name,style});
  if(style==='bridge'){

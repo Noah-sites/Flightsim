@@ -36,7 +36,7 @@ const archFaces=[];
  };
  for(let i=0;i<n;i++){const a=ring(i),b=ring(i+1);for(let j=0;j<3;j++){let k=(j+1)%3;archFaces.push({v:[a[j],a[k],b[k],b[j]],color:['#e0e6ea','#9aaab5','#c0cbd3'][j]})}}
 })();
-scaleSiteMesh(archFaces,950,1250,{h:192,x:192});
+// Intentional oversized original sightseeing arch; retain its original geometry.
 function drawArch(){
  if(Math.hypot(p.x-950,p.z-1250)>18000)return;
  const visible=archFaces.map(f=>({f,depth:f.v.reduce((s,v)=>s+trans(v)[2],0)/f.v.length})).sort((a,b)=>b.depth-a.depth);
