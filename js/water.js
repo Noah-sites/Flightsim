@@ -48,6 +48,7 @@ function checkWaterImpact(dt){
  if(!hit)return false;
  const impact=p.velocity.slice(),speed=Math.hypot(impact[0],impact[2]),down=Math.max(0,-impact[1]),severity=floatplane()?Math.max(down/4.8,speed/43,Math.abs(p.roll)/14,Math.max(0,-p.pitch)/8)+(hit.kind==='float'?0:.4):waterImpactSeverity(speed,down,p.pitch,p.roll,p.gear,hit.kind);
  p.x+=impact[0]*dt*hit.t;p.z+=impact[2]*dt*hit.t;p.y+=impact[1]*dt*hit.t;
+ recordContact(floatplane()?"Lake":"Ditching",impact,0);
  splashWater(hit.q,impact,Math.min(2,severity));p.ap=false;p.ground=false;p.touch=false;
  p.water={level:hit.level,age:0,flood:0,severity,hard:severity>1.2,side:hit.kind==='left'?-1:hit.kind==='right'?1:0};
  if(floatplane()&&severity<=1.05&&hit.kind==='float'){p.water.seaplane=true;p.velocity[1]=0;p.y=hit.level;p.pitchRate=p.rollRate=0;msg('WATER LANDING — use rudder to steer or add power to take off.');$('flightmode').textContent='BEAVER · AFLOAT';return true}

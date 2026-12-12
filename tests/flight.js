@@ -10,4 +10,12 @@ aircraft='737';reset('free');setNavigationTarget({name:'Test',x:2000,z:5000});
 $('course').value='route';toggleDirector(true);runSteps(2400);check(p.hd>10&&p.hd<50,'turn '+p.hd);
 setNavigationTarget(null);reset('landing');$('course').value='final';toggleDirector(true);runSteps(3600);
 check(p.ap&&Math.abs(p.director.deviation)<9,'glide '+p.director.deviation);
-reset('landing');showPage('ap');draw();
+reset('landing');function contact(sink,roll=0){
+ reset('landing');p.initialGlide=null;p.z=300;p.y=.01;orient(0,0);rotateLocal(0,roll,0);
+ p.velocity=[0,-sink,72];p.v=Math.hypot(...p.velocity);p.travel=unit(p.velocity);
+ check(runwayContact(1/120),'runway');afterStep(1/120);
+}
+contact(5);check(p.log.bounces===1&&grade(p.log)<70,'bounce');
+contact(1);check(p.touch&&grade(p.log)>95,'soft landing');
+runSteps(510);check(!!JSON.parse(localStorage.getItem(logKey)).recent[0].landing,'journal');
+showPage('log');sync();draw();

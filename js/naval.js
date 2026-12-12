@@ -24,7 +24,7 @@ function advanceNaval(dt){for(const s of ships)s.previous=shipPose(s);navalTime+
 function deckArea(x,z,margin=0){return Math.abs(x)<carrier.width/2-margin&&Math.abs(z)<carrier.half-margin}
 function navalReset(m){
  if(!fighter())return false;
- reset('free');const q=shipPose(carrier);m==='carrierLaunch'?spawnDeck(q):spawnCarrierApproach(q);p.navalMode=m;mode=m;syncNaval();return true;
+ reset('free');const q=shipPose(carrier);m==='carrierLaunch'?spawnDeck(q):spawnCarrierApproach(q);p.navalMode=m;mode=m;startReport();syncNaval();return true;
 }
 function spawnDeck(q){
  const v=shipWorld(q,[-8,carrier.deck,-112]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,0);p.v=0;p.vy=0;p.velocity=q.velocity.slice();p.travel=p.forward.slice();p.ground=true;p.gear=true;p.flaps=20;p.th=0;p.engine=0;p.deck={x:-8,z:-112,heading:0,speed:0,catapult:false,arrest:false,parked:true};p.hook=false;p.touch=false;$('throttle').value=0;msg('CARRIER DECK — advance throttle, then press CATAPULT.');$('flightmode').textContent='CV-01 · DECK';
@@ -78,6 +78,7 @@ function checkCarrierTouchdown(dt){
  const t=clamp((contactY-p.y)/(p.velocity[1]*dt),0,1),q=shipPose(carrier),v=[p.x+p.velocity[0]*dt*t,carrier.deck,p.z+p.velocity[2]*dt*t],local=shipLocal(q,v);
  if(!deckArea(local[0],local[2],3))return false;
  const rel=add(p.velocity,mul(q.velocity,-1)),speed=Math.hypot(rel[0],rel[2]),heading=((p.hd-q.hd+540)%360)-180;
+ recordContact("CV-01",rel,Math.abs(heading),local[0],local[2],-50);
  p.x=v[0];p.y=contactY;p.z=v[2];
  if(!fighter()){crash('carrier deck impact');return true}
  if(!p.gear)return beginBellySlide(carrier.deck,carrier);

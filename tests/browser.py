@@ -29,6 +29,7 @@ with sync_playwright() as pw:
  for arg in sys.argv[1:]:
   if arg.endswith('.js'):print(ev('()=>{'+open(arg).read()+'}'))
   if arg.endswith('.png'):tab.screenshot(path=arg)
- print('heap MB',round(ev('performance.memory.usedJSHeapSize/1e6'),2))
+ print("draw ms",ev("frameDiagnostics.ms.toFixed(1)"))
+ print('heap MB' ,round(ev('performance.memory.usedJSHeapSize/1e6'),2))
  assert not errors,errors
  b.close()

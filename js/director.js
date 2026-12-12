@@ -100,7 +100,7 @@ let deskFlight;
 function syncDesk(){
  $('deskButton').hidden=rocket();
  if(rocket()){$('consoleDeck').hidden=true;return}
- if(deskFlight!==p){deskFlight=p;captureFlight()}
- if(p.ap)$('throttle').value=p.th*100;
+ if(deskFlight!==p){deskFlight=p;startReport();captureFlight()}
+ renderReport();if(p.ap)$('throttle').value=p.th*100;
  $('guidance').textContent=p.ap?directorLabel():navTarget?'Waypoint · '+navTarget.name:'Manual flight · '+activeAirport().code;
 }

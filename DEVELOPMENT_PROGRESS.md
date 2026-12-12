@@ -3,7 +3,7 @@
 Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewing git log and any later expansion-checkpoints branch. Stable releases are on main. Run python tests/browser.py from the root with Playwright and CHROME set to a Chromium executable.
 
 - [x] 0.9.3 Flight director
-- [ ] 0.9.4 Flight reports
+- [x] 0.9.4 Flight reports
 - [ ] 0.9.5 Sound
 - [ ] 0.9.6 Performance
 - [ ] 0.10.0 Suspension
@@ -23,3 +23,5 @@ Headless Chromium 158, 990×600 Canvas balanced, MTR 737 landing, median of 7 sy
 
 
 **0.9.3** Flight desk inside fullscreen. Z captures current values, direct routing uses existing map selection, runway guidance hands off at 12 m. Tested 25 s hold and override on all five aircraft, 737 direct turn and 30 s glide capture in Chromium. No terrain avoidance or automatic flare.
+
+**0.9.4** Measures pre-impact speed, attitude, alignment and aim error for runways and deck, and separately handles water. Simulation-time log, peak damage and per-plane bests, 12 local reports. Tested soft stop, bounce penalty and journal persistence in Chromium. Grades are game heuristics.

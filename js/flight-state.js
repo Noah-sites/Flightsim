@@ -22,6 +22,7 @@ function rotateLocal(pitch,roll,yaw){
  p.forward=unit(f);p.right=unit(cross(u,p.forward));p.up=cross(p.forward,p.right);attitude();
 }
 function reset(m=mode){
+ if(p?.log)saveReport();
  if(m==='carrierLaunch'||m==='carrierApproach'){if(fighter()){navalReset(m);return}m='free'}
  if(rocket()){resetRocket();return}if(floatplane()&&m==='takeoff')m='water';
 resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls.roll=controls.yaw=0;p={

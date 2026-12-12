@@ -42,6 +42,7 @@ function detachLandingGear(velocity){
 function hardGearResponse(floor,relative=p.velocity,sideSpeed=0){
  if(!p.gear||p.gearLost||rocket()||floatplane())return false;
  const sink=Math.max(0,-relative[1]),load=Math.hypot(sink,sideSpeed*.20);
+ if(!p.log?.landing)recordContact("Terrain",relative,0);
  p.gearWear=clamp((p.gearWear||0)+Math.max(0,load-3)*.065,0,1);
  const snap=load>=9.5||p.gearWear>=1;
  const clearance=Math.max(wheelContactHeight(),bodyContactHeight());
@@ -83,6 +84,7 @@ function runwayContact(dt){
  const wheel=p.gear&&!p.gearLost,contact=a.elev+(wheel?wheelContactHeight():bodyContactHeight());
  if(p.y+p.velocity[1]*dt>contact||p.y<a.elev-1)return false;
  const hd=Math.abs(((p.hd-a.hd+540)%360)-180),sink=-p.velocity[1],ias=airData(p.y,p.v).ias;
+ recordContact(a.code,p.velocity,hd,...airportLocal(a,x,z),Math.min(300,a.length*.16));
  p.x=x;p.z=z;p.y=contact;
  if(!wheel)return beginBellySlide(a.elev);
  if(sink>2.8||ias>=profile().landingMax||Math.abs(p.roll)>12||hd>15){
