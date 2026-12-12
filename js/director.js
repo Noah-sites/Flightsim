@@ -10,7 +10,7 @@ function showPage(id){
  for(const [key,{tab,page}] of deskPages){
   page.hidden=key!==id;tab.classList.toggle('active',key===id);
  }
- $('consoleDeck').hidden=false;
+ $('consoleDeck').hidden=false;$('consoleDeck').scrollTop=0;
 }
 $('deskButton').onclick=()=>{if($('consoleDeck').hidden)showPage('ap');else $('consoleDeck').hidden=true};
 $('closeDesk').onclick=()=>{$('consoleDeck').hidden=true};

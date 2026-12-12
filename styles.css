@@ -115,3 +115,15 @@ body.flight-expanded{overflow:hidden}
 #timeAgo{color:#87eaca;font-variant-numeric:tabular-nums}
 #returnLive{background:#16595d}
 #fsim.reviewing #flightViewTools,#fsim.reviewing #miniPanel,#fsim.reviewing .mode{display:none}
+
+#fsim.expanded>#renderControls{display:none!important}
+#consoleDeck header{position:sticky;top:-12px;background:#0d1b29;z-index:1;padding:5px 0}
+#consoleDeck{overscroll-behavior:contain}
+@media(max-width:520px){
+ #flightViewTools{max-width:100%;flex-wrap:nowrap}
+ #flightViewTools button{padding:5px 4px;font-size:9px}
+ .mode{display:none}
+ #fsim.expanded #miniPanel{top:32px}
+ #consoleDeck{padding:8px}
+ #consoleDeck header{top:-8px}
+}

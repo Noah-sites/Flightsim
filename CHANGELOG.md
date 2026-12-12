@@ -38,3 +38,7 @@ Five presets and custom direction, speed, turbulence, coverage, rain and fog. In
 ## 0.12.0 — Light the city and runways from dawn through night
 
 Adjustable time, sun-driven shadow, twilight gradients, projected moon and stars, atmospheric lighting and world-space lights for runways, aircraft, roads, windows, bridges and landmarks. Tested four phases, time progression, night approach in Canvas and WebGL. Stylized lighting without real-time reflections or cast city shadows.
+
+### v0.12.0 integration fixes
+
+Resolve moderate runway tail scrapes before generic crash response, taper rear collision hulls, save end-of-rollout reports, keep renderer controls out of fullscreen, and keep pause accessible on narrow screens. See DEVELOPMENT_PROGRESS.md for benchmark results and coverage.

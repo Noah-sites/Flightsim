@@ -71,9 +71,24 @@ function runwayContact(dt){
  if(rocket()||floatplane()||p.velocity[1]>=0)return false;
  const x=p.x+p.velocity[0]*dt,z=p.z+p.velocity[2]*dt,a=airportAt(x,z);
  if(!a||p.y+p.velocity[1]*dt>a.elev+40)return false;
- const wheel=p.gear&&!p.gearLost,contact=a.elev+(wheel?wheelContactHeight():bodyContactHeight());
+ const wheel=p.gear&&!p.gearLost;
+ // The tail can graze the runway just before the main wheels. Resolve
+ // that contact here instead of sending normal forward speed to breakup.
+ const wheelY=wheel?wheelContactHeight():0;
+ const bodyY=!wheel||p.pitch>4||Math.abs(p.roll)>4?bodyContactHeight():0;
+ const contact=a.elev+Math.max(wheelY,bodyY);
  if(p.y+p.velocity[1]*dt>contact||p.y<a.elev-1)return false;
  const hd=Math.abs(((p.hd-a.hd+540)%360)-180),sink=-p.velocity[1],ias=airData(p.y,p.v).ias;
+ if(wheel&&bodyY>wheelY+.02&&p.pitch>4&&p.pitch<21&&Math.abs(p.roll)<10&&sink<7){
+  const arm=concorde()?26:fighter()?7:16;
+  const scrape=bodyY-wheelY;
+  p.structuralDamage=clamp(p.structuralDamage+scrape*.025,0,1);
+  p.pitchRate=Math.min(p.pitchRate,-2);
+  rotateLocal(-clamp((scrape+.05)/arm/rad,.25,3),0,0);
+  p.y=Math.max(p.y,a.elev+bodyContactHeight());p.tailContact=true;
+  if(!p.scraped){impactFX(modelWorld([0,0,-arm]),p.velocity);p.scraped=true;msg('Tail scrape — ease the nose down.')}
+  return true;
+ }
  recordContact(a.code,p.velocity,hd,...airportLocal(a,x,z),Math.min(300,a.length*.16));
  p.x=x;p.z=z;p.y=contact;
  if(!wheel||p.legs?.some(l=>l.lost))return beginBellySlide(a.elev);
@@ -87,7 +102,7 @@ function airportCollisionTerrain(previous,next){
  if(rocket()||floatplane())return false;
  const a=airportAt(next.center[0],next.center[2],2);if(!a)return false;
  const height=next.center[1]-profile().height-a.elev;
- return !!p.bellySkid||p.gearGroundResponse||(p.ground&&p.groundAirport===a.id)||(previous.ground&&!p.ground&&height>=0&&p.velocity[1]>0)||height>=-.05&&height<1.2&&p.gear&&Math.abs(p.roll)<15&&p.velocity[1]<0&&p.velocity[1]>-5.8;
+ return !!p.bellySkid||p.tailContact||p.gearGroundResponse||(p.ground&&p.groundAirport===a.id)||(previous.ground&&!p.ground&&height>=0&&p.velocity[1]>0)||height>=-.05&&height<1.2&&p.gear&&Math.abs(p.roll)<15&&p.velocity[1]<0&&p.velocity[1]>-5.8;
 }
 function drawAdditionalAirports(){
  for(const a of airports.slice(1)){

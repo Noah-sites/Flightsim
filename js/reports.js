@@ -28,7 +28,9 @@ function afterStep(dt){
  r.lost=!!p.legs?.some(l=>l.lost);r.crash=!!p.crashing;
  r.damage=Math.max(r.damage,p.structuralDamage,p.engineDamage,p.gearWear||0,...(p.wingLoss||[]));
  if(p.gearGroundResponse)r.bounces++;recordFrame();
- if(!r.saved&&(p.ended||p.broken||p.wreckRest||r.landing&&r.time-r.last>4&&(p.ground||p.water||p.bellySkid)))saveReport();
+ if(p.ended||!r.finalized&&(p.broken||p.wreckRest||p.deck?.stopped||p.water&&r.landing&&r.time-r.last>4)){
+  r.finalized=true;saveReport();
+ }else if(!r.saved&&r.landing&&r.time-r.last>4&&(p.ground||p.bellySkid))saveReport();
 }
 function reportText(r){
  const l=r.landing,score=grade(r),n=Math.round;
@@ -49,7 +51,7 @@ function saveReport(){
  const item=journal.recent.find(q=>q.saved===r.saved);if(item)Object.assign(item,r);
  const b=journal.best[r.plane]??={score:0,distance:0};
  b.distance=Math.max(b.distance,r.distance);
- if(score!=null&&!r.crash&&!r.lost&&(p.touch||p.water?.seaplane))b.score=Math.max(b.score,score);
+ if((p.ended||p.v<2||p.deck?.stopped||p.water?.seaplane)&&score!=null&&!r.crash&&!r.lost&&(p.touch||p.water?.seaplane))b.score=Math.max(b.score,score);
  try{localStorage.setItem(logKey,JSON.stringify(journal))}catch{}
  $('pastFlight').replaceChildren(...journal.recent.map((q,i)=>new Option(q.plane+' · '+(q.landing?.site||'Flight')+' · '+Math.floor(q.time)+' s',i)));
  $('pastFlight').onchange();

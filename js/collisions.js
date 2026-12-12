@@ -62,7 +62,15 @@ function proxyMesh(isJet){
  const out=[];
  function part(v,id){for(let i=1;i<v.length-1;i++){const t=triangle(v[0],v[i],v[i+1],id);if(t)out.push(t)}}
  function hull(x,y,z0,z1,w,h){const v=[[x-w,y-h,z0],[x+w,y-h,z0],[x+w,y+h,z0],[x-w,y+h,z0],[x-w,y-h,z1],[x+w,y-h,z1],[x+w,y+h,z1],[x-w,y+h,z1]];for(const ids of [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,3,7,4],[1,2,6,5]])part(ids.map(i=>v[i]),'body')}
- hull(0,0,isJet?-7:-18,isJet?7:18,isJet?.8:1.8,isJet?.8:1.8);
+ // Taper the aft fuselage rather than extending a square belly to the tail.
+ hull(0,0,isJet?-6.4:-10,isJet?7:18,isJet?.8:1.8,isJet?.8:1.8);
+ const rings=isJet?[[-7.4,.64],[-6.4,.8]]:[[-18.8,.14],[-17.4,.67],[-14.5,1.45],[-10,1.8]];
+ for(let i=1;i<rings.length;i++){
+  const ring=([z,r])=>[[-r,-r,z],[r,-r,z],[r,r,z],[-r,r,z]];
+  const a=ring(rings[i-1]),b=ring(rings[i]);
+  for(let j=0;j<4;j++)part([a[j],a[(j+1)%4],b[(j+1)%4],b[j]],'body');
+  if(i===1)part(a,'body');
+ }
  for(const side of [-1,1]){
  const id=side<0?'leftWing':'rightWing';
  part(isJet?[[side*.7,0,1.6],[side*4.95,.05,-2.3],[side*4.95,.05,-3.1],[side*1.1,0,-3.9]]:[[side*1.3,-.45,4.8],[side*17.8,.75,-4.25],[side*17.9,.75,-6.05],[side*6.4,-.15,-6.8],[side*1.3,-.45,-5.3]],id);
@@ -245,7 +253,7 @@ function collisionStep(previous){
   const a=interpolatePose(previous,next,i/n),b=interpolatePose(previous,next,(i+1)/n),mid=interpolatePose(previous,next,(i+.5)/n);
   mid.center=a.center;
   const move=add(b.center,mul(a.center,-1));
-  if(nearGround&&!p.ground&&!previous.ground&&!p.water&&!p.bellySkid){
+  if(nearGround&&!p.ground&&!previous.ground&&!p.water&&!p.bellySkid&&!p.tailContact&&!p.gearGroundResponse){
    for(const t of body){
  const contact=t.v.find(v=>[posePoint(v,a),posePoint(v,b)].some(q=>q[1]<-CONTACT&&waterAt(q[0],q[2])===null));
  if(!contact)continue;

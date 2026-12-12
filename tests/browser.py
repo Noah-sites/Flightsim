@@ -4,9 +4,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 server=http.server.ThreadingHTTPServer(("127.0.0.1",0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 from playwright.sync_api import sync_playwright
-import sys,json,os
+import sys,os,shutil
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--enable-precise-memory-info'])
+ b=pw.chromium.launch(executable_path=os.getenv('CHROME') or ('/tmp/chromium' if os.path.exists('/tmp/chromium') else shutil.which('chromium')),args=['--no-sandbox','--enable-unsafe-swiftshader','--enable-precise-memory-info'])
  tab=b.new_page(viewport={'width':1180,'height':940},has_touch=True)
  errors=[]
  tab.on('pageerror',lambda e:errors.append(str(e)))
@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  assert not errors,errors
  ev("""window.runSteps=(n,collide=true)=>{for(let i=0;i<n&&!p.ended;i++){
  const before=pose();update(1/120,{pitch:0,roll:0,yaw:0,throttle:0,brake:false});if(collide&&!p.ended)collisionStep(before);
- if(typeof afterStep==='function')afterStep(1/120);
+ afterStep(1/120);
  if(!Number.isFinite(p.x+p.y+p.z+p.v+p.pitch+p.roll))throw Error(aircraft+' invalid state')
  }};void 0""")
  if 'bench' in sys.argv:
@@ -28,7 +28,8 @@ with sync_playwright() as pw:
  tab.mouse.click(200,300)
  ev('unlockAudio()')
  tab.wait_for_function("boomAudio?.state==='running'",polling=50,timeout=3000)
- if os.path.exists('tests/flight.js'): print(ev('()=>{'+open('tests/flight.js').read()+'}'),flush=True)
+ ev('()=>{'+open('tests/flight.js').read()+'}')
+ print('Flight regression suite passed',flush=True)
  for arg in sys.argv[1:]:
   if arg.endswith('.js'):print(ev('()=>{'+open(arg).read()+'}'))
   if arg.endswith('.png'):tab.screenshot(path=arg)

@@ -12,7 +12,7 @@ Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewi
 - [x] 0.10.3 Replay
 - [x] 0.11.0 Weather
 - [x] 0.12.0 Lighting
-- [ ] Integration audit
+- [x] Integration audit
 
 ## Baseline
 21 classic scripts share a fixed 120 Hz simulation, body axes, Canvas and optional WebGL, runway/deck/water contacts and independent rocket path. Risks: fixed-pitch AP bypasses angular response, aggregate gear/engine state, duplicated engine factors, unbounded per-step geometry work. No existing executable tests. World generation and models stay in place.
@@ -43,3 +43,31 @@ Replay core recovery commit d357a81 on expansion-checkpoints. Main supersedes it
 **0.11.0** Five presets and custom direction, speed, turbulence, coverage, rain and fog. Inertial motion with air-relative lift, drag, slip and IAS, wind compensation for direct and final, altitude attenuation, rain audio, lightning and thunder. Verified drift and preset transitions in Chromium, WebGL shader and Canvas haze. Weather applies to aircraft only.
 
 **0.12.0** Adjustable time, sun-driven shadow, twilight gradients, projected moon and stars, atmospheric lighting and world-space lights for runways, aircraft, roads, windows, bridges and landmarks. Tested four phases, time progression, night approach in Canvas and WebGL. Stylized lighting without real-time reflections or cast city shadows.
+
+## Integration audit • v0.12.0
+
+All ten releases on main. No queued waves. The final integration commit adds a tapered aft collision hull for the 737 and F-16, handles moderate tail scrapes separately from full-speed collisions, updates finalized reports, and corrects fullscreen controls and narrow displays. Use the commit log and this file if resuming.
+
+Run from the repository root with Python Playwright and CHROME pointing at a Chromium executable:
+
+    python tests/browser.py bench tests/integration.js
+
+Tests use a temporary local HTTP server, a fresh profile and manually advanced fixed steps. The full suite requires WebGL 2. The real-time layout tests were separate from this deterministic runner.
+
+| Canvas draw, ms | v0.9.2.3 | v0.12.0 |
+|---|---:|---:|
+| Auto | 107.4 | 72.7 |
+| 5 km | 18.0 | 21.7 |
+| 10 km | 58.2 | 72.0 |
+| 15 km | 102.0 | 85.9 |
+| 22 km | 108.9 | 111.7 |
+| 30 km | 114.8 | 94.7 |
+
+One headless benchmark per revision, same setup as above. Host variance is considerable. 120 steps including reset, median of 11: free 3.6 → 2.1 ms, approach 2.6 → 3.2 ms. Load event 1061 → 1244 ms. Draw timing is synchronous CPU cost, not a device FPS prediction. Runtime JS 245,011 → 287,435 bytes. After forced garbage collection, retained JS heap measured 46.29 MB at startup, 50.19 / 50.31 / 50.34 / 50.39 MB after four filled replay cycles, 51.69 MB after a recorded breakup, 48.77 MB after reset. This is a short retention check, not a prolonged leak test.
+
+- Five takeoffs including the water departure. Four runway approaches with scripted pitch taps following AP release. First touchdown sink speeds 2.2 / 2.7 / 1.7 / 2.0 m/s (737, Concorde, F-16, Hornet), no bounces. Separate local contact checks at four airports, failed-engine belly stop and carrier launch. No automatic flare.
+- AP command test after 83 simulated seconds: 6,400.7 ft, 32.0°, 230 kt against 6,400 ft, 32°, 230 kt. Individual damage, bounce, reports, audio graph, wing and tail separation, crash, replay wrap and exact flight state restoration checked.
+- All five weather presets at dawn, afternoon, sunset and night. Canvas and WebGL 2 smoke tests, all four replay cameras, navigation, minimap, rocket ignition, staging, orbit map and an injected high-altitude render. No full orbital insertion test.
+- Chromium real-time desktop and touch layouts at 1440×960, 1024×768 and 390×844. Exercised minimap selection, time controls, fullscreen, replay and input. Physical iPad Safari, native gamepads and audible sound balance remain unverified.
+
+Priorities: profile iPad Safari on hardware, reduce short-range draw and initial load costs, then tune crosswind and high-sink-rate handling with pilot feedback.

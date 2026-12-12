@@ -71,7 +71,10 @@ document.addEventListener('keydown',e=>{
   return;
  }
  if(rebinding){e.preventDefault();if(code==='Escape'){rebinding=null;drawBindings();return}const old=settings.bindings[rebinding],other=Object.keys(settings.bindings).find(a=>a!==rebinding&&settings.bindings[a]===code);if(other)settings.bindings[other]=old;settings.bindings[rebinding]=code;rebinding=null;saveControls();drawBindings();return}
- if(e.target.closest?.('#consoleDeck')&&e.target.matches('input,select')){if(code==='Enter'||code==='Escape')e.target.blur();return}
+ if(e.target.closest?.('#consoleDeck')&&e.target.matches('input,select,button')){
+  if(code==='Enter'||code==='Escape'){if(!e.target.matches('button'))e.target.blur();return}
+  if(e.target.matches('input,select'))return;
+ }
  if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;

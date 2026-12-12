@@ -72,7 +72,7 @@ function angularStep(rate,target,dt,axis,authority){
  return rate+clamp((target-rate)*response*3,-180,180)*dt;
 }
 function update(dt,framePad){
- if(!paused&&!p.ended)advanceNaval(dt);p.gearGroundResponse=false;
+ if(!paused&&!p.ended)advanceNaval(dt);p.gearGroundResponse=false;p.tailContact=false;
  if(rocket()){updateRocket(dt,framePad);return}
  updateWeather(dt);suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
  const gp=framePad||gamepad();
