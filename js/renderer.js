@@ -53,11 +53,6 @@ function drawBackground(){
  for(let i=0;i<4;i++){const a=corners[i],b=corners[(i+1)%4],av=value(a),bv=value(b);if(av<=0)out.push(a);if((av<=0)!==(bv<=0)){let t=av/(av-bv);out.push([mix(a[0],b[0],t),mix(a[1],b[1],t)])}}
  if(out.length){ctx.beginPath();out.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fillStyle='#78915f';ctx.fill()}
 }
-function drawFighterPanel(air){
- ctx.fillStyle='#19282f';ctx.beginPath();ctx.moveTo(0,H*.82);ctx.lineTo(W*.17,H*.82);ctx.lineTo(W*.32,H*.71);ctx.lineTo(W*.68,H*.71);ctx.lineTo(W*.83,H*.82);ctx.lineTo(W,H*.82);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
- for(const s of [-1,1]){const x=cx+s*128;ctx.fillStyle='#071b18';ctx.fillRect(x-67,H*.83,134,72);ctx.strokeStyle='#4f6266';ctx.strokeRect(x-67,H*.83,134,72);text(s<0?'FLIGHT DATA':'ENGINE',x,H*.865,13,'#81dfae');text(s<0?'M '+air.mach.toFixed(2):Math.round(p.engine*100)+'%',x,H*.912,22,'#a3f8b4');text(s<0?p.g.toFixed(1)+' G':p.ab&&p.engine>.85?'AFTERBURNER':'MIL / IDLE',x,H*.942,12,'#81dfae')}
- text('F-16C',cx,H*.88,18,'#a3f8b4');text('FLIGHT HUD',cx,H*.92,12,'#81dfae');
-}
 let lastHudSync=-Infinity;
 function syncRocketFrame(){if(performance.now()-lastHudSync>=100){lastHudSync=performance.now();syncRocket()}}
 function drawFrame(){gpuUsed=false;if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
@@ -74,8 +69,7 @@ drawWorldLandmarks();drawLaunchComplex();
 }else sceneBatch=[];
 if(rocket()){if(external)drawRocket();flushScene();drawRocketHUD();if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':'FLIGHT ENDED',cx,H*.34,33,'#fff')}syncRocketFrame();return}
 if(external||p.broken)drawJet();flushScene();drawImpactFX();drawWaterFX();
-if(!external&&!p.broken&&fighter()){drawFighterPanel(air)}
-else if(!external&&!p.broken){ctx.fillStyle='#18242e';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(39,0);ctx.lineTo(114,H*.82);ctx.lineTo(W-114,H*.82);ctx.lineTo(W-39,0);ctx.lineTo(W,0);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();line(114,H*.82,W-114,H*.82,'#334553',5);for(let i=0;i<3;i++){let x=W/2+(i-1)*133,y=H*.91;ctx.fillStyle='#080f17';ctx.fillRect(x-59,y-36,118,70);text(['IAS','ATTITUDE','ALT'][i],x,y-17,12,'#829aab');text([Math.round(air.ias*KT),Math.round(p.pitch)+'°',Math.round(p.y*3.28084)][i],x,y+12,24,'#a8e9e8')}}
+if(!external&&!p.broken)drawCockpitPanel(air);
 if(!external&&!p.broken){ctx.save();ctx.translate(cx,cy);ctx.rotate(-p.roll*rad);for(let deg=-20;deg<=20;deg+=5){let y=(p.pitch-deg)*10;if(Math.abs(y)>190)continue;let l=deg===0?65:deg%10===0?43:23;line(-l,y,-13,y,'#b9fbd9aa');line(13,y,l,y,'#b9fbd9aa');if(deg!==0&&deg%10===0){text(deg,-l-18,y+4,11);text(deg,l+18,y+4,11)}}ctx.restore();line(cx-38,cy,cx-13,cy);line(cx+13,cy,cx+38,cy);line(cx-13,cy,cx-13,cy+7);line(cx+13,cy,cx+13,cy+7);ctx.strokeStyle='#d1ffe3';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.stroke();}
 ctx.fillStyle='#183b3a99';ctx.fillRect(65,cy-20,76,39);ctx.fillRect(W-141,cy-20,76,39);text(Math.round(air.ias*KT),103,cy+7,24);text(Math.round(p.y*3.28084),W-103,cy+7,24);text('KIAS',103,cy-29,11);text('FEET',W-103,cy-29,11);text(String(Math.round(p.hd)||360).padStart(3,'0')+'°',cx,40,23);line(cx-85,49,cx+85,49);for(let i=-4;i<=4;i++)line(cx+i*20,49,cx+i*20,55);
 if(fighter()){text('M '+air.mach.toFixed(2)+'  '+p.g.toFixed(1)+' G',cx,H*.12,18,'#bcffd1');if(p.ab&&p.engine>.85)text('AFTERBURNER',cx,H*.65,15,'#ffbe80');if(p.boom>0)text('MACH 1 · SONIC BOOM',cx,H*.18,18,'#e4f9ff')}
