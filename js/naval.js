@@ -31,7 +31,7 @@ function spawnDeck(q){
 }
 function spawnCarrierApproach(q){
  // Aim at the predicted moving deck rather than the ship's initial heading.
- q=shipPose(carrier,navalTime+20);const v=shipWorld(q,[-8,carrier.deck+1540*Math.tan(3*rad),-1650]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,-3);p.v=78;p.velocity=mul(p.forward,p.v);p.travel=p.forward.slice();p.vy=p.velocity[1];p.ground=false;p.gear=true;p.flaps=20;p.th=.4;p.engine=.4;p.hook=true;p.deck=null;p.touch=false;p.v=82;trimLandingApproach(3);$('throttle').value=p.th*100;msg('CARRIER APPROACH — hook down, keep deck centerline aligned.');$('flightmode').textContent='CV-01 · FINAL';
+ q=shipPose(carrier,navalTime+20);const v=shipWorld(q,[-8,carrier.deck+1540*Math.tan(3*rad),-1650]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,-3);p.v=78;p.velocity=mul(p.forward,p.v);p.travel=p.forward.slice();p.vy=p.velocity[1];p.ground=false;p.gear=true;p.flaps=20;p.th=.4;p.engine=.4;p.hook=true;p.deck=null;p.touch=false;p.v=82;startLandingGlide();$('throttle').value=p.th*100;msg('CARRIER APPROACH — hook down, keep deck centerline aligned.');$('flightmode').textContent='CV-01 · FINAL';
 }
 function toggleHook(){if(!fighter())return;p.hook=!p.hook;syncNaval();msg(p.hook?'TAILHOOK DOWN':'TAILHOOK UP')}
 function launchCatapult(){

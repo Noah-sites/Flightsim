@@ -29,6 +29,43 @@ function trimLandingApproach(pathAngle=3){
  const hd=p.hd*rad;
  orient(p.hd,(gamma+alpha)/rad);p.travel=[Math.sin(hd)*Math.cos(gamma),Math.sin(gamma),Math.cos(hd)*Math.cos(gamma)];p.velocity=mul(p.travel,p.v);p.vy=p.velocity[1];p.th=p.engine=clamp(thrustFor(alpha)/thrustMax,0,1);p.aoa=alpha/rad;p.approachPitch=p.pitch;p.g=q*clFor(alpha)/9.81;
 }
+// Gentle landing-start assist: a shallow glide transitions to the normal
+// approach over ten seconds. No position teleport or collision override.
+function startLandingGlide(){
+ const speed=p.v,duration=10,initialAngle=.65;
+ // Compensate for the shallower first few seconds so the approach still
+ // intersects approximately the same touchdown area.
+ p.y-=speed*duration*(Math.sin(3*rad)-Math.sin(initialAngle*rad))*.5;
+ trimLandingApproach(initialAngle);
+ const pitch0=p.pitch,throttle0=p.th;
+ const saved={velocity:p.velocity.slice(),travel:p.travel.slice(),vy:p.vy,aoa:p.aoa,g:p.g};
+ trimLandingApproach(3);
+ const pitch3=p.pitch,throttle3=p.th;
+ orient(p.hd,pitch0);Object.assign(p,saved);p.th=p.engine=throttle0;
+ p.approachPitch=pitch3;
+ p.initialGlide={time:0,duration,speed,pitch0,pitch3,throttle0,throttle3,command:throttle0,gear:p.gear,flaps:p.flaps,angle:initialAngle};
+}
+function updateInitialGlide(dt,pc,rc,yc,power,gp){
+ const g=p.initialGlide;if(!g)return;
+ if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.055||Math.abs(power)>.055||Math.abs(p.th-g.command)>.012||p.gear!==g.gear||p.flaps!==g.flaps||p.brake||gp.brake||keys.wheelBrake||p.spoilers||p.ap||p.ground||p.water||p.engineOut||p.structuralDamage>.01||p.wingCuts||axis('trimUp','trimDown')){
+  p.initialGlide=null;return;
+ }
+ g.time=Math.min(g.duration,g.time+dt);
+ const t=g.time/g.duration,s=t*t*(3-2*t);
+ g.angle=mix(.65,3,s);
+ const pitch=mix(g.pitch0,g.pitch3,s);
+ rotateLocal(clamp((pitch-p.pitch)*3,-4,4)*dt,0,0);
+ p.th=g.command=mix(g.throttle0,g.throttle3,s);
+ $('throttle').value=p.th*100;
+}
+function initialGlideForce(dt){
+ const g=p.initialGlide;if(!g)return;
+ const desired=-g.speed*Math.sin(g.angle*rad);
+ // A bounded acceleration assist counteracts transient sink, without
+ // overriding lateral motion, player inputs, or collision handling.
+ p.velocity[1]+=clamp((desired-p.velocity[1])*2.5,-2.2,2.2)*dt;
+ if(g.time>=g.duration){p.initialGlide=null;}
+}
 function angularStep(rate,target,dt,axis,authority){
  const inertia=fighter()?{pitch:1.1,roll:.65,yaw:1.2}:{pitch:2.4,roll:2.1,yaw:3};
  const response=clamp(authority,.15,1.35)/inertia[axis];
@@ -47,6 +84,7 @@ function update(dt,framePad){
  for(const [k,target] of Object.entries({pitch:clamp(pc,-1,1),roll:clamp(rc,-1,1),yaw:clamp(yc,-1,1)}))controls[k]=mix(controls[k],target,tau(controls[k],target));
  if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.08)p.ap=false;
  const power=strongest(axis('throttleUp','throttleDown'),gp.throttle);
+ updateInitialGlide(dt,pc,rc,yc,power,gp);
  if(power){p.th=clamp(p.th+power*dt*.28,0,1);if(p.th>0)p.reverse=false;$('throttle').value=p.th*100}
  p.trim=clamp(p.trim+axis('trimUp','trimDown')*dt*1.3,-5,5);
  const brake=p.brake||keys.wheelBrake||gp.brake;
@@ -175,7 +213,7 @@ function update(dt,framePad){
   const lateralSpeed=dot(p.velocity,p.right);
   const side=mul(p.right,-clamp(lateralSpeed*clamp(q*wingArea/mass*.09,.5,4)*(1-.8*p.stallLevel),-15,15));
   const force=add(add(mul(p.forward,thrustAcc),mul(flow,-drag)),add(add(liftForce,side),[0,-9.81,0]));
-  p.velocity=add(p.velocity,mul(force,dt));
+  p.velocity=add(p.velocity,mul(force,dt));initialGlideForce(dt);
   const speed=Math.hypot(...p.velocity);
   p.v=speed;
   p.travel=speed>.001?mul(p.velocity,1/speed):p.forward.slice();
