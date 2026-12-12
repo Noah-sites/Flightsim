@@ -30,7 +30,8 @@ function spawnDeck(q){
  const v=shipWorld(q,[-8,carrier.deck,-112]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,0);p.v=0;p.vy=0;p.velocity=q.velocity.slice();p.travel=p.forward.slice();p.ground=true;p.gear=true;p.flaps=20;p.th=0;p.engine=0;p.deck={x:-8,z:-112,heading:0,speed:0,catapult:false,arrest:false,parked:true};p.hook=false;p.touch=false;$('throttle').value=0;msg('CARRIER DECK — advance throttle, then press CATAPULT.');$('flightmode').textContent='CV-01 · DECK';
 }
 function spawnCarrierApproach(q){
- const v=shipWorld(q,[-8,112,-1650]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,-3);p.v=78;p.velocity=mul(p.forward,p.v);p.travel=p.forward.slice();p.vy=p.velocity[1];p.ground=false;p.gear=true;p.flaps=20;p.th=.4;p.engine=.4;p.hook=true;p.deck=null;p.touch=false;$('throttle').value=40;msg('CARRIER APPROACH — hook down, keep deck centerline aligned.');$('flightmode').textContent='CV-01 · FINAL';
+ // Aim at the predicted moving deck rather than the ship's initial heading.
+ q=shipPose(carrier,navalTime+23);const v=shipWorld(q,[-8,112,-1650]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,-3);p.v=78;p.velocity=mul(p.forward,p.v);p.travel=p.forward.slice();p.vy=p.velocity[1];p.ground=false;p.gear=true;p.flaps=20;p.th=.4;p.engine=.4;p.hook=true;p.deck=null;p.touch=false;$('throttle').value=40;msg('CARRIER APPROACH — hook down, keep deck centerline aligned.');$('flightmode').textContent='CV-01 · FINAL';
 }
 function toggleHook(){if(!fighter())return;p.hook=!p.hook;syncNaval();msg(p.hook?'TAILHOOK DOWN':'TAILHOOK UP')}
 function launchCatapult(){
@@ -63,8 +64,10 @@ function updateCarrierDeck(dt,gp){
  if(d.arrest&&d.speed<.5&&!d.stopped){d.stopped=true;d.speed=0;msg('SUCCESS — arrested landing. Aircraft stopped on carrier.');$('flightmode').textContent='CV-01 · RECOVERED'}
 }
 function checkCarrierTouchdown(dt){
- if(p.ground||p.water||p.crashing||p.velocity[1]>=0||p.y<carrier.deck-.1||p.y+p.velocity[1]*dt>carrier.deck)return false;
- const t=clamp((carrier.deck-p.y)/(p.velocity[1]*dt),0,1),q=shipPose(carrier),v=[p.x+p.velocity[0]*dt*t,carrier.deck,p.z+p.velocity[2]*dt*t],local=shipLocal(q,v);
+ // Match wheel contact tolerance to the collision sweep, then settle to deck level.
+ const contactY=carrier.deck+(p.gear?.18:0);
+ if(p.ground||p.water||p.crashing||p.velocity[1]>=0||p.y<carrier.deck-.1||p.y+p.velocity[1]*dt>contactY)return false;
+ const t=clamp((contactY-p.y)/(p.velocity[1]*dt),0,1),q=shipPose(carrier),v=[p.x+p.velocity[0]*dt*t,carrier.deck,p.z+p.velocity[2]*dt*t],local=shipLocal(q,v);
  if(!deckArea(local[0],local[2],3))return false;
  const rel=add(p.velocity,mul(q.velocity,-1)),speed=Math.hypot(rel[0],rel[2]),heading=((p.hd-q.hd+540)%360)-180;
  p.x=v[0];p.y=v[1];p.z=v[2];

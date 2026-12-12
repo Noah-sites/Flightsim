@@ -55,6 +55,7 @@ function cycleRocketWarp(){if(rocket()&&!p.ground){p.warp=({1:5,5:20,20:1})[p.wa
 function toggleRocketAuto(){if(rocket()){p.autoStage=!p.autoStage;syncRocket()}}
 const orbitKm=n=>Number.isFinite(n)?Math.round(n/1000)+' KM':'ESCAPE';
 function syncRocket(){
+ syncNaval();
  for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','afterburner','stallread','trimread','approach','freeflight'])$(id).hidden=true;
  for(const id of ['stage','warp','autostage','yawControls','orbitread','launch','fuelread','gread','mapToggle'])$(id).hidden=false;
  $('departure').textContent='Launch pad';$('departure').classList.add('active');$('fuelread').textContent='S'+(p.stage+1)+' FUEL '+Math.ceil(p.fuel*100)+'%';$('gread').textContent=p.g.toFixed(1)+' G';$('powerlabel').textContent=Math.round(p.th*100)+'%';$('engineread').textContent='ENGINE '+Math.round(p.engine*100)+'%';$('launch').textContent=p.countdown>0?'ABORT T−'+Math.ceil(p.countdown):p.ground?'IGNITE / LAUNCH':p.ignited?'ENGINE CUTOFF':'RESTART ENGINE';
