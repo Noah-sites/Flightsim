@@ -92,15 +92,9 @@ function update(dt,framePad){
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));
  const engineFactor=(1-(p.engineDamage||0))*(fighter()?(p.engineOut?0:1):(p.engineOut?.5:1));
  const effectivePower=p.engine*engineFactor;
- if(p.ap&&!p.ground){
-  const hd=((p.hd+540)%360)-180;
-  const goalPitch=mode==='landing'&&!p.touch?(p.approachPitch??-2.8):5;
-  const a=activeAirport(),local=airportLocal(a,p.x,p.z),goalHeading=clamp(-hd*.8-local[0]*.018,-12,12);
-  // AP may level wings and steer explicitly; manual roll never induces yaw.
-  const bankCorrection=clamp(-p.roll*1.8,-35,35);
-  const pitchCorrection=clamp((goalPitch-p.pitch)*1.4,-20,20);
-  rotateLocal(pitchCorrection*dt,bankCorrection*dt,goalHeading*dt);
-  p.rollRate=p.pitchRate=p.yawRate=0;
+ if(p.ap&&(Math.abs(power)>.05||axis('trimUp','trimDown')||p.spoilers||p.brake))p.ap=false;
+ if(p.ap&&guideFlight(dt)){
+  rotateLocal(p.pitchRate*dt,p.rollRate*dt,p.yawRate*dt);
  }else{
   const authority=clamp(airData(p.y,p.v).ias/65,.15,1.35)*(1-.65*p.stallLevel);
   const polar=aeroPolar();

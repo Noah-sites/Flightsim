@@ -96,3 +96,15 @@ body.flight-expanded{overflow:hidden}
 #fsim.expanded #navPanel,#fsim.expanded #settings{max-height:35dvh;overflow:auto;flex:none}
 #fsim.expanded.hide-flight-controls>.controls{display:none}
 @media(max-height:500px) and (orientation:landscape){#fsim.expanded>.controls{grid-template-columns:minmax(110px,1fr) 3fr}#fsim.expanded .pad{max-width:115px}#fsim.expanded .pad button{min-height:23px;font-size:13px}#fsim.expanded .bottom button{padding:3px 5px}#fsim.expanded .msg{padding:2px 8px}}
+#consoleDeck{position:absolute;z-index:7;left:10px;top:42px;bottom:auto;width:min(352px,calc(100% - 20px));max-height:calc(100% - 50px);overflow:auto;background:#0c1926f7;border:1px solid #456176;border-radius:10px;box-shadow:0 8px 28px #040b1377;padding:12px;font-size:12px;color:#c4d8e8;touch-action:pan-y}
+#consoleDeck header,#deskTabs,.deskRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+#consoleDeck header strong{color:white;letter-spacing:.6px;font-size:15px}
+#deskTabs{justify-content:flex-start;border-bottom:1px solid #344657;padding-bottom:9px}
+#consoleDeck button,#consoleDeck select,#consoleDeck input{background:#213448;border:1px solid #425971;color:#ecf7ff;padding:7px;border-radius:6px;font:600 12px system-ui;max-width:100%;touch-action:manipulation}
+#consoleDeck button.active,#consoleDeck button.primary{background:#185867;border-color:#53c5ce}
+#consoleDeck label{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:7px}
+#consoleDeck input[type=number]{width:104px;font-variant-numeric:tabular-nums}
+#consoleDeck input[type=range]{width:54%;accent-color:#68d4c6}
+#consoleDeck output{display:block;color:#89e3ce;line-height:1.55;white-space:pre-line;font-variant-numeric:tabular-nums}
+#consoleDeck p{line-height:1.45;color:#9fb5c5;margin:7px 0}
+@media(max-width:600px){.mode{max-width:24%}#flightViewTools{max-width:74%}#consoleDeck{top:32px;max-height:calc(100% - 36px)}}

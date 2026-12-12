@@ -24,13 +24,13 @@ document.querySelectorAll('[data-hold]').forEach(b=>{
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
  window.addEventListener('blur',()=>{if(activeKey!==null)keys[activeKey]=false;activeKey=null;activePointer=null;b.classList.remove('held')});
 });
-$('throttle').oninput=e=>{if(p.water&&!p.water.seaplane){e.target.value=0;return}p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
+$('throttle').oninput=e=>{p.ap=false;if(p.water&&!p.water.seaplane){e.target.value=0;return}p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
 $('gear').onclick=()=>{if(!p.ground&&!floatplane()&&!p.gearLost&&!p.bellySkid)p.gear=!p.gear;sync()};
 $('flaps').onclick=()=>{p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
 $('brake').onclick=()=>{p.brake=!p.brake;sync()};
 $('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
 $('reverse').onclick=()=>{if(fighter())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
-$('autopilot').onclick=()=>{p.ap=!p.ap;sync()};
+$('autopilot').onclick=()=>{toggleDirector();sync()};
 $('level').onclick=()=>{orient(p.hd,rocket()?90:0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
 $('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
 $('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');$('freeflight').onclick=()=>reset('free');
@@ -66,6 +66,7 @@ function getAction(code){return Object.keys(settings.bindings).find(a=>settings.
 document.addEventListener('keydown',e=>{
  const code=canonical(e.code);
  if(rebinding){e.preventDefault();if(code==='Escape'){rebinding=null;drawBindings();return}const old=settings.bindings[rebinding],other=Object.keys(settings.bindings).find(a=>a!==rebinding&&settings.bindings[a]===code);if(other)settings.bindings[other]=old;settings.bindings[rebinding]=code;rebinding=null;saveControls();drawBindings();return}
+ if(e.target.closest?.('#consoleDeck')&&e.target.matches('input,select')){if(code==='Enter'||code==='Escape')e.target.blur();return}
  if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;

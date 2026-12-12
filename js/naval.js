@@ -83,7 +83,7 @@ function checkCarrierTouchdown(dt){
  if(!p.gear)return beginBellySlide(carrier.deck,carrier);
  if(-rel[1]>6||Math.abs(p.roll)>12||Math.abs(heading)>12||p.pitch< -6||p.pitch>15||speed>94)return hardGearResponse(carrier.deck,rel,Math.sin(heading*rad)*speed+Math.abs(p.roll)*.45+Math.max(0,speed-94)*.5);
  p.y=carrier.deck;
- p.deck={x:local[0],z:local[2],heading,speed,catapult:false,arrest:false};p.ground=true;p.touch=true;p.v=speed;p.vy=0;orient(q.hd+heading,0);p.th=0;p.engine=0;$('throttle').value=0;msg(p.hook?'DECK CONTACT — hold centerline for arresting wire.':'DECK CONTACT — hook up; brake or go around.');$('flightmode').textContent='CV-01 · DECK CONTACT';return true;
+ p.deck={x:local[0],z:local[2],heading,speed,catapult:false,arrest:false};p.ap=false;p.ground=true;p.touch=true;p.v=speed;p.vy=0;orient(q.hd+heading,0);p.th=0;p.engine=0;$('throttle').value=0;msg(p.hook?'DECK CONTACT — hold centerline for arresting wire.':'DECK CONTACT — hook up; brake or go around.');$('flightmode').textContent='CV-01 · DECK CONTACT';return true;
 }
 // Moving-frame sweep retains modeled ship solids, including island and cargo.
 function navalCollisionStep(previous,next,radius){

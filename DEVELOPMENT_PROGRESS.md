@@ -2,7 +2,7 @@
 
 Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewing git log and any later expansion-checkpoints branch. Stable releases are on main. Run python tests/browser.py from the root with Playwright and CHROME set to a Chromium executable.
 
-- [ ] 0.9.3 Flight director
+- [x] 0.9.3 Flight director
 - [ ] 0.9.4 Flight reports
 - [ ] 0.9.5 Sound
 - [ ] 0.9.6 Performance
@@ -21,3 +21,5 @@ Headless Chromium 158, 990×600 Canvas balanced, MTR 737 landing, median of 7 sy
 
 ## Checkpoints
 
+
+**0.9.3** Flight desk inside fullscreen. Z captures current values, direct routing uses existing map selection, runway guidance hands off at 12 m. Tested 25 s hold and override on all five aircraft, 737 direct turn and 30 s glide capture in Chromium. No terrain avoidance or automatic flare.

@@ -88,7 +88,7 @@ function runwayContact(dt){
  if(sink>2.8||ias>=profile().landingMax||Math.abs(p.roll)>12||hd>15){
   return hardGearResponse(a.elev,p.velocity,Math.sin(hd*rad)*p.v+Math.abs(p.roll)*.45+Math.max(0,ias-profile().landingMax)*.5);
  }
- p.y=a.elev;p.groundAirport=a.id;p.ground=true;p.touch=true;p.initialGlide=null;p.gearCompression=clamp(sink*.08,0,.45);orient(p.hd,0);p.vy=0;p.velocity=mul(p.forward,p.v);p.th=p.engine=0;$('throttle').value=0;msg('Touchdown — '+a.name+' · '+Math.round(sink*196.85)+' ft/min. Brake to stop.');return true;
+ p.y=a.elev;p.groundAirport=a.id;p.ap=false;p.ground=true;p.touch=true;p.initialGlide=null;p.gearCompression=clamp(sink*.08,0,.45);orient(p.hd,0);p.vy=0;p.velocity=mul(p.forward,p.v);p.th=p.engine=0;$('throttle').value=0;msg('Touchdown — '+a.name+' · '+Math.round(sink*196.85)+' ft/min. Brake to stop.');return true;
 }
 function airportCollisionTerrain(previous,next){
  if(rocket()||floatplane())return false;

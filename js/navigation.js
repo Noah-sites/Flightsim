@@ -12,7 +12,7 @@ function navigationInfo(){
  const distance=Math.hypot(dx,dz),bearing=(Math.atan2(dx,dz)/rad+360)%360;
  return {distance,bearing,eta:p.v>5?distance/p.v:Infinity};
 }
-function setNavigationTarget(target){navTarget=target;navLast=miniLast=-Infinity}
+function setNavigationTarget(target){navTarget=target;if(p?.ap&&p.director.course==="route"&&!target)captureCourse();navLast=miniLast=-Infinity}
 function toggleNavigation(){navOpen=!navOpen&&!rocket();$('navPanel').hidden=!navOpen;$('navToggle').classList.toggle('active',navOpen);navLast=-Infinity;drawNavigation()}
 function syncNavigation(){if(rocket()){navOpen=false;$('navPanel').hidden=true}$('navToggle').hidden=rocket();$('airportSelect').disabled=rocket()||floatplane();syncMinimap()}
 function navProjection(w,h,mini=false){

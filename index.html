@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FlightSim | Aircraft & Spaceflight</title>
-<link rel="stylesheet" href="styles.css?v=0.9.2.3">
+<link rel="stylesheet" href="styles.css?v=0.9.3">
 </head>
 <body>
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.9.2.3</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.9.3</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div>
@@ -43,7 +43,10 @@
 <button id="mapFollow" aria-pressed="false" title="Center the camera on the spacecraft">SHIP</button>
 <button id="mapIn" aria-label="Zoom in">+</button>
 </div>
-<div id="flightViewTools"><button id="miniToggle" aria-pressed="false" title="Toggle minimap (N)">Minimap: Off</button><button id="fullscreenToggle" aria-pressed="false" title="Toggle fullscreen (U)">Fullscreen</button><button id="fullControls" hidden aria-pressed="true" title="Show or hide touch controls">Controls</button><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
+<aside id="consoleDeck" hidden>
+<header><strong>Flight desk</strong><button id="closeDesk">Close</button></header>
+<nav id="deskTabs"></nav><div id="deskPages"></div></aside>
+<div id="flightViewTools"><button id="deskButton">Flight desk</button><button id="miniToggle" aria-pressed="false" title="Toggle minimap (N)">Minimap: Off</button><button id="fullscreenToggle" aria-pressed="false" title="Toggle fullscreen (U)">Fullscreen</button><button id="fullControls" hidden aria-pressed="true" title="Show or hide touch controls">Controls</button><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
 <aside id="miniPanel" hidden aria-label="Navigation minimap"><canvas id="miniCanvas" width="240" height="200" aria-label="Aircraft location and nearby landmarks; tap to set a waypoint"></canvas><div class="miniTools"><span>MAP</span><button id="miniOut" aria-label="Minimap zoom out">−</button><button id="miniIn" aria-label="Minimap zoom in">+</button></div></aside>
 </div></div>
 <section id="navPanel" hidden style="padding:10px;background:#172631"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><strong>Navigation chart</strong><button id="navZoomOut">−</button><button id="navZoomIn">+</button><button id="navFollow">Follow</button><select id="navDestination"><option value="">Destination</option><option value="home">MTR · Metro</option><option value="east">EFI · Eastfield</option><option value="coast">WCR · West Coast</option><option value="ridge">HRA · Highridge</option></select><button id="navClear">Clear waypoint</button></div><canvas id="navCanvas" width="990" height="480" style="width:100%;height:auto;aspect-ratio:990/480;cursor:crosshair"></canvas><div id="navReadout" style="padding:8px;color:#b8d3df;font-size:12px"></div></section>
@@ -157,39 +160,40 @@
 </section>
 <div class="hint">W/S pitch down/up · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space brakes · C camera presets · M mouse yoke · F-16: X afterburner arm. Right-drag to orbit, scroll to zoom, double-click to recenter. Open Controls for all bindings. Aurora V: Space ignition/cutoff · J separate · K time warp · M orbital map · auto staging toggle. Touch pitch: ▲ nose down, ▼ nose up. Original simplified simulator.</div>
 </main>
-<script src="js/core.js?v=0.9.2">
+<script src="js/core.js?v=0.9.3">
 </script>
-<script src="js/flight-state.js?v=0.9.2.1">
+<script src="js/flight-state.js?v=0.9.3">
 </script>
-<script src="js/physics.js?v=0.9.2.1">
+<script src="js/physics.js?v=0.9.3">
 </script>
-<script src="js/airports.js?v=0.9.2.1"></script>
-<script src="js/terrain.js?v=0.9.2.2">
+<script src="js/airports.js?v=0.9.3"></script>
+<script src="js/terrain.js?v=0.9.3">
 </script>
-<script src="js/geometry.js?v=0.9.2.2">
+<script src="js/geometry.js?v=0.9.3">
 </script>
-<script src="js/gpu-renderer.js?v=0.9.2.2"></script>
-<script src="js/aircraft-models.js?v=0.9.2.2">
+<script src="js/gpu-renderer.js?v=0.9.3"></script>
+<script src="js/aircraft-models.js?v=0.9.3">
 </script>
-<script src="js/landmarks.js?v=0.9.2.2">
+<script src="js/landmarks.js?v=0.9.3">
 </script>
-<script src="js/rocket.js?v=0.9.1">
+<script src="js/rocket.js?v=0.9.3">
 </script>
-<script src="js/orbit-map.js?v=0.5.1">
+<script src="js/orbit-map.js?v=0.9.3">
 </script>
-<script src="js/scenery.js?v=0.9.2.2">
+<script src="js/scenery.js?v=0.9.3">
 </script>
-<script src="js/water.js?v=0.7.3">
+<script src="js/water.js?v=0.9.3">
 </script>
-<script src="js/metro.js?v=0.9.0"></script>
-<script src="js/collisions.js?v=0.9.2.1">
+<script src="js/metro.js?v=0.9.3"></script>
+<script src="js/collisions.js?v=0.9.3">
 </script>
-<script src="js/naval.js?v=0.9.2.1"></script>
-<script src="js/cockpit.js?v=0.9.2.1"></script>
-<script src="js/navigation.js?v=0.9.2.3"></script>
-<script src="js/renderer.js?v=0.9.2.1">
+<script src="js/naval.js?v=0.9.3"></script>
+<script src="js/cockpit.js?v=0.9.3"></script>
+<script src="js/navigation.js?v=0.9.3"></script>
+<script src="js/renderer.js?v=0.9.3">
 </script>
-<script src="js/main.js?v=0.9.2.3">
+<script src="js/director.js?v=0.9.3"></script>
+<script src="js/main.js?v=0.9.3">
 </script>
 </body>
 </html>

@@ -42,10 +42,10 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  if(floatplane()){ $('flightmode').textContent=m==='water'?'BEAVER · LAKE TAKEOFF':m==='landing'?'BEAVER · LAKE APPROACH':'BEAVER · FREE FLIGHT';msg(m==='water'?'Advance throttle, accelerate, then gently pull back above 35 m/s (68 kt).':m==='landing'?'Approach the lake heading east, flare gently and touch down on the floats.':'Explore the waterways. Select Water takeoff to start at the lake.')}sync()}
 function msg(t){$('message').textContent=t}
 function sync(){
- syncNaval();syncNavigation();if(rocket()){syncRocket();return}
+ syncDesk();syncNaval();syncNavigation();if(rocket()){syncRocket();return}
 for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','stallread','trimread','approach','freeflight'])$(id).hidden=false;
  $('departure').textContent=floatplane()?'Water takeoff':'Takeoff';
- if(floatplane())for(const id of ['gear','spoilers','reverse','autopilot'])$(id).hidden=true;
+ if(floatplane())for(const id of ['gear','spoilers','reverse'])$(id).hidden=true;
  for(const id of ['stage','warp','autostage','yawControls','orbitread','mapToggle'])$(id).hidden=true;
  $('yawControls').hidden=false;
  $('launch').hidden=true;
