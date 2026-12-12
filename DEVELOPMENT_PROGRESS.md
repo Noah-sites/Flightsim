@@ -21,6 +21,8 @@ Headless Chromium 158, 990×600 Canvas balanced, MTR 737 landing, median of 7 sy
 
 ## Checkpoints
 
+On expansion-checkpoints, replay recorder and pose interpolation ready for transport controls. Do not deploy the intermediate branch.
+
 
 **0.9.3** Flight desk inside fullscreen. Z captures current values, direct routing uses existing map selection, runway guidance hands off at 12 m. Tested 25 s hold and override on all five aircraft, 737 direct turn and 30 s glide capture in Chromium. No terrain avoidance or automatic flare.
 

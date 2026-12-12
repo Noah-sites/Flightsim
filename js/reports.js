@@ -4,6 +4,7 @@ const logKey='flight-journal-1';
 let journal={best:{},recent:[]};
 try{const j=JSON.parse(localStorage.getItem(logKey));if(j?.best&&Array.isArray(j.recent))journal=j}catch{}
 function startReport(){
+ clearTape();
  p.log={plane:profile().label,time:0,alt:p.y,speed:p.v,distance:0,x:p.x,z:p.z,damage:0,bounces:0};
 }
 function recordContact(site,v,error,x=0,z=0,zone=0){
@@ -26,7 +27,7 @@ function afterStep(dt){
  r.distance+=Math.hypot(p.x-r.x,p.z-r.z);r.x=p.x;r.z=p.z;
  r.lost=!!p.legs?.some(l=>l.lost);r.crash=!!p.crashing;
  r.damage=Math.max(r.damage,p.structuralDamage,p.engineDamage,p.gearWear||0,...(p.wingLoss||[]));
- if(p.gearGroundResponse)r.bounces++;
+ if(p.gearGroundResponse)r.bounces++;recordFrame();
  if(!r.saved&&(p.ended||p.broken||p.wreckRest||r.landing&&r.time-r.last>4&&(p.ground||p.water||p.bellySkid)))saveReport();
 }
 function reportText(r){
