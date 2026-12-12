@@ -52,21 +52,21 @@ function metroBuilding(b,x,z,w,d,h,style,n){
  if(!metroLotAllowed(x,z,w,d,h)||metroArterialBounds.some(r=>x<r.x2&&x+w>r.x&&z<r.z2&&z+d>r.z))return;
  const i=b.i,j=b.j,col=metroPalettes[style][Math.floor(metroHash(i,j,40+n)*metroPalettes[style].length)];
  const base=Math.min(terrainHeight(x,z),terrainHeight(x+w,z),terrainHeight(x,z+d),terrainHeight(x+w,z+d));
- const q={x,z,w,d,h,col,base,roof:style==='modern'?'#9aa7ad':'#8e8b80',detail:'windows',style,block:b,seed:metroHash(i,j,60+n)};
+ const q={x,z,w,d,h,col,base,roof:style==='modern'?'#9aa7ad':metroHash(i,j,70+n)>.55?'#8d7766':'#8e8b80',detail:'windows',style,block:b,seed:metroHash(i,j,60+n)};
  metroBuildings.push(q);b.chunk.buildings.push(q);b.chunk.maxH=Math.max(b.chunk.maxH||0,base+h);
 }
 function generateMetroBlock(b){
  const {x,z,m,i,j}=b,style=m.side,core=m.district==='core',density=m.urban;
- if(metroHash(i,j,5)<(core?.035:.085)){metroParks.push(b);return}
+ if(metroHash(i,j,5)<(core?(style==='historic'?.075:.035):.085)){metroParks.push(b);return}
  const n=style==='modern'?(core?3:2):(core?4:3);
  for(let k=0;k<n;k++){
-  const col=k%2,row=k>>1,xx=x+12+col*54,zz=z+12+row*54;
-  const w=35+metroHash(i,j,8+k)*13,d=36+metroHash(i,j,15+k)*12;
-  const noise=metroHash(i,j,25+k),height=core?(style==='modern'?65+245*m.peak*Math.pow(noise,1.65):32+185*m.peak*Math.pow(noise,1.8)):12+48*density*noise;
+  const col=k%2,row=k>>1,shift=style==='historic'?(metroHash(i,j,7)-.5)*8:0,xx=x+12+col*54+shift,zz=z+12+row*54-shift;
+  const w=style==='historic'?32+metroHash(i,j,8+k)*16:35+metroHash(i,j,8+k)*13,d=style==='historic'?39+metroHash(i,j,15+k)*10:36+metroHash(i,j,15+k)*12;
+  const noise=metroHash(i,j,25+k),height=core?(style==='modern'?65+245*m.peak*Math.pow(noise,1.65):(k===0?40+175*m.peak*Math.pow(noise,1.5):18+95*m.peak*Math.pow(noise,2))):12+48*density*noise;
   metroBuilding(b,xx,zz,w,d,height,style,k);
  }
 }
-const METRO_ENABLED=['modern'];
+const METRO_ENABLED=['modern','historic'];
 for(const b of metroBlocks)if(b.m.district==='core'&&METRO_ENABLED.includes(b.m.side))generateMetroBlock(b);
 function drawMetroBuildings(){
  for(const c of metroChunks.values()){
