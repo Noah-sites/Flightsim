@@ -34,7 +34,7 @@ for(const b of metroBlocks){
  addMetroRoad(chunk,x,z+s,x+s,z+s,(j+1)%4===0?17:9);
 }
 const metroArterials=[];
-for(const route of [[[2150,1650],[3000,2350],[3900,3250],[4750,3700]],[[6322,4200],[6700,4200],[6700,4500]],[[6078,4200],[5750,4200]],[[-10900,1800],[-9668,1800]],[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
+for(const route of [[[-1300,-900],[1300,-900],[1300,3800],[-1300,3800],[-1300,-900]],[[-680,-900],[-680,3800]],[[680,-900],[680,3800]],[[2150,1650],[3000,2350],[3900,3250],[4750,3700]],[[6322,4200],[6700,4200],[6700,4500]],[[6078,4200],[5750,4200]],[[-10900,1800],[-9668,1800]],[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
  for(let i=1;i<route.length;i++){const [x,z]=route[i-1],[a,b]=route[i],len=Math.hypot(a-x,b-z),n=Math.ceil(len/125);for(let j=0;j<n;j++){const u=j/n,v=(j+1)/n,r=metroRoad(mix(x,a,u),mix(z,b,u),mix(x,a,v),mix(z,b,v),24,'#525e66');if(r)metroArterials.push(r)}}
 }
 function metroChunkVisible(c,range=8500){
@@ -79,16 +79,21 @@ function metroBuilding(b,x,z,w,d,h,style,n){
  q.parts=metroBuildingParts(q);metroBuildings.push(q);b.chunk.buildings.push(q);b.chunk.maxH=Math.max(b.chunk.maxH||0,base+h);
 }
 function generateMetroBlock(b){
- const {x,z,m,i,j}=b,style=m.side,core=m.district==='core',density=m.urban;
- const logistics=(Math.abs(x)>560&&Math.abs(x)<1250&&z>-400&&z<3300)||bayDistance(x+62,z+62)<450&&m.peak<.35;
+ const {x,z,m,i,j}=b,style=metroHash(i,j,101)<m.styleBlend?'historic':'modern',core=m.district==='core',density=m.urban;
+ const logistics=(Math.abs(x)>560&&Math.abs(x)<950&&z>-400&&z<3300&&metroHash(i,j,103)<.62)||bayDistance(x+62,z+62)<450&&m.peak<.35;
  if(logistics){metroBuilding(b,x+15,z+15,91,82,8+18*metroHash(i,j,91),style,0);return}
  if(metroHash(i,j,5)<(core?(style==='historic'?.075:.035):.085)){metroParks.push(b);return}
  const n=core?(style==='modern'?3:4):m.district==='inner'?(style==='modern'?3:4):m.district==='neighborhood'?2:m.district==='suburb'?2:1;
  for(let k=0;k<n;k++){
-  const col=k%2,row=k>>1,shift=style==='historic'?(metroHash(i,j,7)-.5)*8:0,xx=x+12+col*54+shift,zz=z+12+row*54-shift;
+  const lotStyle=metroHash(i,j,110+k)<m.styleBlend?'historic':'modern';
+  const col=k%2,row=k>>1,shift=lotStyle==='historic'?(metroHash(i,j,7)-.5)*8:0,xx=x+12+col*54+shift,zz=z+12+row*54-shift;
   const low=['suburb','rural'].includes(m.district),w=low?12+metroHash(i,j,8+k)*10:style==='historic'?32+metroHash(i,j,8+k)*16:35+metroHash(i,j,8+k)*13,d=low?13+metroHash(i,j,15+k)*9:style==='historic'?39+metroHash(i,j,15+k)*10:36+metroHash(i,j,15+k)*12;
   const noise=metroHash(i,j,25+k),height=core?(style==='modern'?65+245*m.peak*Math.pow(noise,1.65):(k===0?40+175*m.peak*Math.pow(noise,1.5):18+95*m.peak*Math.pow(noise,2))):m.district==='inner'?18+62*density*noise:m.district==='neighborhood'?9+24*density*noise:4+7*noise;
-  metroBuilding(b,xx,zz,w,d,height,style,k);
+  // Lower buildings at the approach edges rather than leaving wide empty lots.
+  const cx=xx+w/2,cz=zz+d/2,nearApproach=m.airportEdge<1800&&(cz<0||cz>2800);
+  let adjusted=height;
+  if(nearApproach){while(adjusted>=4&&![[xx,zz],[xx+w,zz],[xx,zz+d],[xx+w,zz+d],[cx,cz]].every(([a,b])=>metroAirportClear(a,b,adjusted)))adjusted-=3}
+  if(adjusted>=4)metroBuilding(b,xx,zz,w,d,adjusted,lotStyle,k);
  }
 }
 const METRO_ENABLED=['modern','historic'];

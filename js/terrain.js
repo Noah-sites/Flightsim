@@ -176,9 +176,15 @@ const METRO_CENTERS=[{x:-3750,z:2650,name:'Westport',style:'modern'},{x:3650,z:2
 function metroProfile(x,z){
  const a=METRO_CENTERS[0],b=METRO_CENTERS[1],dA=Math.hypot(x-a.x,(z-a.z)*1.10),dB=Math.hypot(x-b.x,(z-b.z)*1.12);
  const d=Math.min(dA,dB),corridor=Math.hypot(Math.max(0,Math.abs(x)-3700),(z-4300)*1.6);
- const urban=Math.max(1-terrainSmooth((d-900)/5100),.78*(1-terrainSmooth((corridor-350)/1900)));
+ // The two cities expanded around the airport, including both runway ends.
+ const airportEdge=Math.hypot(Math.max(0,Math.abs(x)-620),Math.max(0,-550-z,z-3450));
+ const airportUrban=.94*(1-terrainSmooth((airportEdge-750)/2600));
+ const west=1-terrainSmooth((dA-900)/5100),east=1-terrainSmooth((dB-900)/5100);
+ const merged=1-(1-west)*(1-east);
+ const urban=Math.max(merged,airportUrban,.88*(1-terrainSmooth((corridor-350)/1900)));
+ const styleBlend=terrainSmooth(.5+(dA-dB)/6500);
  const peak=Math.max(1-terrainSmooth(dA/1900),.82*(1-terrainSmooth(dB/1550)));
- return {d,dA,dB,urban,peak,side:dA<=dB?'modern':'historic',district:peak>.42?'core':urban>.72?'inner':urban>.38?'neighborhood':urban>.10?'suburb':'rural',corridor};
+ return {d,dA,dB,urban,peak,styleBlend,airportEdge,side:dA<=dB?'modern':'historic',district:peak>.42?'core':urban>.72?'inner':urban>.38?'neighborhood':urban>.10?'suburb':'rural',corridor};
 }
 function metroAirportClear(x,z,h=0){
  if(Math.abs(x)<560&&z>-500&&z<3450)return false;
