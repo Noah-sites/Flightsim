@@ -23,12 +23,25 @@ function sceneTree(x,z,h=12,kind='broad'){
 }
 // Bay strips use the same section geometry as the shoreline mask. They share
 // edges exactly; no giant decorative rectangle or invisible water gaps.
-for(let i=1;i<BAY_SECTIONS.length;i++){
- const [za,xa,wa]=BAY_SECTIONS[i-1],[zb,xb,wb]=BAY_SECTIONS[i];
+for(const sections of [BAY_SECTIONS,RIVER_SECTIONS])for(let i=1;i<sections.length;i++){
+ const [za,xa,wa]=sections[i-1],[zb,xb,wb]=sections[i];
  groundPatch([[xa-wa,za],[xa+wa,za],[xb+wb,zb],[xb-wb,zb]],'#477e95',2);
 }
 groundRing(LIBERTY_ISLAND.x,LIBERTY_ISLAND.z,LIBERTY_ISLAND.rx,LIBERTY_ISLAND.rz,'#b9b6a4',3,64);
 groundRing(LIBERTY_ISLAND.x,LIBERTY_ISLAND.z,LIBERTY_ISLAND.rx-12,LIBERTY_ISLAND.rz-12,'#819b67',4,64);
+// Commercial piers, quay aprons and warehouses follow the eastern shore.
+const portSites=[];
+for(const z of [-420,2650,3500,5150]){
+ const section=baySection(z);if(!section)continue;const shore=section[0]+section[1],length=145,width=25;
+ // Solid pier deck doubles as a physical obstacle; the water mask matches it.
+ groundRect(shore-length,z-width/2,length+20,width,'#9c9d94',6);
+ buildings.push({x:shore-length,z:z-width/2,w:length+20,d:width,h:2.1,base:0,col:'#9c9d94',roof:'#b0b0a5'});
+ if(!metroBay(shore+75,z)){sceneBuilding(shore+34,z-37,75,74,14,'#a2a6a2','hangar','#78868a');portSites.push({x:shore+65,z,r:120})}
+}
+for(const z of [390,650,2180,2500])for(const x of [-575,505]){
+ if(Math.abs(x)<500)continue;
+ sceneBuilding(x,z,60,90,12,'#a9b3b3','hangar','#76848a');
+}
 // Airport hardscape, all coordinates aligned with unchanged runway 36.
 for(const b of [
  [180,650,180,100,25,'#b3bdc2','hangar','#8c9aa4'],[180,800,180,100,25,'#b8c1c6','hangar','#7b8996'],

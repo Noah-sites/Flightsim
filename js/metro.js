@@ -33,7 +33,7 @@ for(const b of metroBlocks){
  addMetroRoad(chunk,x,z+s,x+s,z+s,(j+1)%4===0?17:9);
 }
 const metroArterials=[];
-for(const route of [[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
+for(const route of [[[-10900,1800],[-9668,1800]],[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
  for(let i=1;i<route.length;i++){const [x,z]=route[i-1],[a,b]=route[i],len=Math.hypot(a-x,b-z),n=Math.ceil(len/125);for(let j=0;j<n;j++){const u=j/n,v=(j+1)/n,r=metroRoad(mix(x,a,u),mix(z,b,u),mix(x,a,v),mix(z,b,v),24,'#525e66');if(r)metroArterials.push(r)}}
 }
 function metroChunkVisible(c,range=8500){
@@ -53,11 +53,13 @@ function metroBuilding(b,x,z,w,d,h,style,n){
  if(!metroLotAllowed(x,z,w,d,h)||metroArterialBounds.some(r=>x<r.x2&&x+w>r.x&&z<r.z2&&z+d>r.z))return;
  const i=b.i,j=b.j,col=metroPalettes[style][Math.floor(metroHash(i,j,40+n)*metroPalettes[style].length)];
  const base=Math.min(terrainHeight(x,z),terrainHeight(x+w,z),terrainHeight(x,z+d),terrainHeight(x+w,z+d));
- const q={x,z,w,d,h,col,base,roof:style==='modern'?'#9aa7ad':metroHash(i,j,70+n)>.55?'#8d7766':'#8e8b80',detail:'windows',style,block:b,seed:metroHash(i,j,60+n)};
+ const q={x,z,w,d,h,col,base,roof:style==='modern'?'#9aa7ad':metroHash(i,j,70+n)>.55?'#8d7766':'#8e8b80',detail:w>80?'hangar':'windows',style,block:b,seed:metroHash(i,j,60+n)};
  metroBuildings.push(q);b.chunk.buildings.push(q);b.chunk.maxH=Math.max(b.chunk.maxH||0,base+h);
 }
 function generateMetroBlock(b){
  const {x,z,m,i,j}=b,style=m.side,core=m.district==='core',density=m.urban;
+ const logistics=(Math.abs(x)>560&&Math.abs(x)<1250&&z>-400&&z<3300)||bayDistance(x+62,z+62)<450&&m.peak<.35;
+ if(logistics){metroBuilding(b,x+15,z+15,91,82,8+18*metroHash(i,j,91),style,0);return}
  if(metroHash(i,j,5)<(core?(style==='historic'?.075:.035):.085)){metroParks.push(b);return}
  const n=core?(style==='modern'?3:4):m.district==='inner'?(style==='modern'?3:4):m.district==='neighborhood'?2:m.district==='suburb'?2:1;
  for(let k=0;k<n;k++){

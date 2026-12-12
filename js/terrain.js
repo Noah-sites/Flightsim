@@ -9,12 +9,13 @@ const TERRAIN_CELL=500,TERRAIN_TILE=2000,TERRAIN_VIEW=14500;
 // Shared geographic plan: the bay widens away from its bridge narrows.
 const BAY_SECTIONS=[[-8500,-8600,0],[-7500,-8800,850],[-5800,-8650,1750],[-3800,-8400,2050],[-1500,-8200,1720],[0,-8300,1450],[1800,-8300,983],[3400,-8500,1470],[5200,-8700,2020],[7100,-9000,1680],[8900,-9000,750],[10000,-8800,0]];
 const LIBERTY_ISLAND={x:-8250,z:-2250,rx:235,rz:185};
-function baySection(z){
- if(z<BAY_SECTIONS[0][0]||z>BAY_SECTIONS.at(-1)[0])return null;
- for(let i=1;i<BAY_SECTIONS.length;i++){const a=BAY_SECTIONS[i-1],b=BAY_SECTIONS[i];if(z<=b[0]){const t=(z-a[0])/(b[0]-a[0]);return [mix(a[1],b[1],t),mix(a[2],b[2],t)]}}
+const RIVER_SECTIONS=[[-4600,6100,80],[-3500,6220,90],[-1700,6500,115],[500,6360,100],[2400,6100,85],[4200,6200,77.5],[5900,6540,100],[7700,6900,60],[8700,7100,0]];
+function baySection(z,sections=BAY_SECTIONS){
+ if(z<sections[0][0]||z>sections.at(-1)[0])return null;
+ for(let i=1;i<sections.length;i++){const a=sections[i-1],b=sections[i];if(z<=b[0]){const t=(z-a[0])/(b[0]-a[0]);return [mix(a[1],b[1],t),mix(a[2],b[2],t)]}}
  return null;
 }
-function bayDistance(x,z){const s=baySection(z);return s?Math.abs(x-s[0])-s[1]:Infinity}
+function bayDistance(x,z){const s=baySection(z),r=baySection(z,RIVER_SECTIONS);return Math.min(s?Math.abs(x-s[0])-s[1]:Infinity,r?Math.abs(x-r[0])-r[1]:Infinity)}
 function libertyLand(x,z){return ((x-LIBERTY_ISLAND.x)/LIBERTY_ISLAND.rx)**2+((z-LIBERTY_ISLAND.z)/LIBERTY_ISLAND.rz)**2<=1}
 function metroBay(x,z){return bayDistance(x,z)<0&&!libertyLand(x,z)}
 const terrainPads={
