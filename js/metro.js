@@ -111,8 +111,8 @@ function metroChunkVisible(c,range=8500){
  const q=trans([c.x+500,100,c.z+500]);return q[2]>-900&&Math.abs(q[0])<Math.max(0,q[2])*W/(2*F)+1100&&Math.abs(q[1])<Math.max(0,q[2])*H/(2*F)+1100;
 }
 function drawMetroGround(){
- for(const c of metroChunks.values()){if(!metroChunkVisible(c,6500))continue;const far=Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>2600;for(const r of c.roads)if(!far||r.width>=17)poly(r.v,r.color)}
- for(const r of metroArterials)poly(r.v,r.color);
+ for(const c of metroChunks.values()){if(!metroChunkVisible(c,6500))continue;const far=Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>2600;if(gpuFrame){const key=(far?c.gpuRoadFar??={}:c.gpuRoadNear??={});gpuStatic(key,()=>far?c.roads.filter(r=>r.width>=17):c.roads)}else for(const r of c.roads)if(!far||r.width>=17)poly(r.v,r.color)}
+ if(gpuFrame)gpuStatic(metroArterials,()=>metroArterials);else for(const r of metroArterials)poly(r.v,r.color);
  drawMetroGarden();
 }
 
@@ -204,12 +204,11 @@ function metroVisibleBuilding(b){
  const q=trans([b.x+b.w/2,b.base+b.h/2,b.z+b.d/2]),r=Math.hypot(b.w,b.h,b.d)/2;
  return q[2]+r>=2&&Math.abs(q[0])<=Math.max(0,q[2])*W/(2*F)+r&&Math.abs(q[1])<=Math.max(0,q[2])*H/(2*F)+r;
 }
-function drawMetroPart(b,detail=false){
+function drawMetroPart(b,detail=false,detailsOnly=false){
  const {x,z,w,d,h,base:y}=b;
  const visible=[cam.z<z,cam.x>x+w,cam.z>z+d,cam.x<x,cam.y>y+h];
  if(!visible.some(Boolean))return;
- const mesh=b.mesh??=buildingMesh(b).map(f=>({...f,lit:shade(f.color,cross(add(f.v[1],mul(f.v[0],-1)),add(f.v[2],mul(f.v[0],-1))))}));
- for(let i=0;i<5;i++)if(visible[i])poly(mesh[i].v,mesh[i].lit);
+ if(!detailsOnly){const mesh=b.mesh??=gpuBoxFaces(b);for(let i=0;i<5;i++)if(visible[i])poly(mesh[i].v,mesh[i].lit)}
  if(!detail||!b.detail)return;
  // Close facade detail on the two visible sides; distant window bands would
  // alias into noise and are deliberately omitted.
@@ -227,9 +226,15 @@ function drawMetroPart(b,detail=false){
 function drawMetroBuildings(){
  for(const c of metroChunks.values()){
   if(!c.buildings.length||!metroChunkVisible(c,11000))continue;
-  const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);metroTouchRender(c);
+  const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);if(!gpuFrame)metroTouchRender(c);
   // Do not use distant approximations anywhere near the aircraft or camera.
   const far=distance>3300&&Math.hypot(p.x-c.x-500,p.z-c.z-500)>3300;
+  if(gpuFrame){
+   const key=far?(distance<8500?c.gpuFar??={}:c.gpuSkyline??={}):c.gpuNear??={};
+   gpuStatic(key,()=>{const bs=far?c.towers:c.buildings,faces=bs.flatMap(b=>b.parts.flatMap(gpuBoxFaces));if(far&&distance<8500)for(const b of c.farBlocks)faces.push(...gpuBoxFaces(b));return faces});
+   if(!far&&distance<1500)for(const b of c.buildings)if(Math.hypot(cam.x-b.x-b.w/2,cam.z-b.z-b.d/2)<520&&metroVisibleBuilding(b))for(const part of b.parts)drawMetroPart(part,true,true);
+   continue;
+  }
   if(far&&distance<8500)for(const b of c.farBlocks)if(metroVisibleBuilding(b))drawMetroPart(b);
   const bs=far?c.towers:c.buildings;
   for(const b of bs){

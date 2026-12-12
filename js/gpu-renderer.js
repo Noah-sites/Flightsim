@@ -34,7 +34,7 @@ void main(){if(vDepth<2.0||vDepth>100000.0)discard;gl_FragDepth=log2(max(1.0,vDe
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   const pos=gl.getAttribLocation(program,'aPosition'),color=gl.getAttribLocation(program,'aColor');
   const uniforms=Object.fromEntries(['Eye','Right','Up','Forward','Projection'].map(k=>[k,gl.getUniformLocation(program,'u'+k)]));
-  gpu={canvas,gl,program,pos,color,uniforms,stream:gl.createBuffer(),opaque:[],alpha:[],cache:new Map()};
+  gpu={canvas,gl,program,pos,color,uniforms,stream:gl.createBuffer(),opaque:[],alpha:[],cache:new Map(),cacheBytes:0};
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuDisabled=true;gpuFrame=false;gpu=null});
   canvas.addEventListener('webglcontextrestored',()=>{gpuDisabled=false;gpu=null});
   return gpu;
@@ -69,3 +69,19 @@ function gpuFinish(){
  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gpuStream(alpha);gl.depthMask(true);
  gpuFrame=false;ctx.drawImage(g.canvas,0,0,W,H);
 }
+
+const GPU_CACHE_BYTES=64*1024*1024,GPU_CACHE_COUNT=240;
+function gpuStatic(key,makeFaces){
+ if(!gpuFrame||!gpu)return false;
+ const g=gpu,gl=g.gl;let entry=g.cache.get(key);
+ if(entry){g.cache.delete(key);g.cache.set(key,entry)}
+ else{
+  const data=[];for(const f of makeFaces())gpuAppend(data,f.v,gpuColor(f.lit||f.color));
+  if(!data.length)return true;
+  const array=new Float32Array(data),buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,array,gl.STATIC_DRAW);
+  gpuStats.uploads++;entry={buffer,count:array.length/7,bytes:array.byteLength};g.cache.set(key,entry);g.cacheBytes+=entry.bytes;
+  while((g.cache.size>GPU_CACHE_COUNT||g.cacheBytes>GPU_CACHE_BYTES)&&g.cache.size>1){const k=g.cache.keys().next().value,e=g.cache.get(k);gl.deleteBuffer(e.buffer);g.cacheBytes-=e.bytes;g.cache.delete(k)}
+ }
+ gpuDraw(entry.buffer,entry.count);return true;
+}
+function gpuBoxFaces(b){return buildingMesh(b).map(f=>({...f,lit:shade(f.color,cross(add(f.v[1],mul(f.v[0],-1)),add(f.v[2],mul(f.v[0],-1))))}))}

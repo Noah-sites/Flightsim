@@ -270,6 +270,7 @@ function drawTerrain(){
   if(q[2]+radius<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+radius*1.5||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+radius*1.5)continue;
   tiles.push(terrainTile(i,j));
  }
+ if(gpuFrame){for(const t of tiles)gpuStatic(t,()=>t.faces);return}
  const faces=[],projected=new Map();
  const projectVertex=q=>{let v=projected.get(q);if(!v){v=trans(q);projected.set(q,v)}return v};
  for(const tile of tiles)for(const f of tile.faces){

@@ -39,6 +39,7 @@ const archFaces=[];
 // Intentional oversized original sightseeing arch; retain its original geometry.
 function drawArch(){
  if(Math.hypot(p.x-950,p.z-1250)>18000)return;
+ if(gpuFrame){gpuStatic(archFaces,()=>archFaces);return}
  const visible=archFaces.map(f=>({f,depth:f.v.reduce((s,v)=>s+trans(v)[2],0)/f.v.length})).sort((a,b)=>b.depth-a.depth);
  for(const {f} of visible)poly(f.v,f.color);
 }

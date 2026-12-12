@@ -7,7 +7,7 @@ function drawWorldLandmarks(){
   if(Math.hypot(p.x-l.x,p.z-l.z)>14000)continue;
   const q=trans([l.x,(l.base||0)+l.height*.5,l.z]),r=Math.hypot(l.radius,l.height*.5);
   if(q[2]+r<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+r*1.5||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+r*1.5)continue;
-  for(const f of l.faces)poly(f.v,f.lit);
+  if(gpuFrame)gpuStatic(l,()=>l.faces);else for(const f of l.faces)poly(f.v,f.lit);
  }
 }
 // Deterministic world-space cloud banks; no screen-locked sky decorations.
