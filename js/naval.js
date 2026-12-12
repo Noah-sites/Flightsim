@@ -102,7 +102,26 @@ function navalCollisionStep(previous,next,radius){
   if(!parts.length)continue;
   const body=rocket()?rocketStageTriangles[p.stage]:currentAirframeTriangles();
   const tris=p.gear&&!p.deck?body.concat(gearMesh(true)):body;
-  for(const t of tris){const moving=triangle(...t.v.map(v=>posePoint(v,a)),t.name);if(!moving)continue;const sweep=sweptBounds(moving,move,pad);for(const o of parts){if(!overlaps(o,sweep)||!sweptSAT(moving,o,move,pad))continue;const side=componentSide(t);if(side&&!rocket()){shearWing(side,s.name,t.v[0]);continue}p.deck=null;p.ground=false;crash(s.name+' collision');return true}}
+  const hits=[];
+  for(const t of tris){
+   const moving=triangle(...t.v.map(v=>posePoint(v,a)),t.name);if(!moving)continue;
+   const sweep=sweptBounds(moving,move,pad);
+   for(const o of parts){if(!overlaps(o,sweep))continue;const hit=sweptSAT(moving,o,move,pad);if(!hit)continue;
+    const point=obstacleContact(moving,o,move,hit,pad),center=add(a.center,mul(move,hit.time)),local=add(point,mul(center,-1));
+    const n=o.planes.reduce((u,v)=>dot(point,u.n)-u.d>dot(point,v.n)-v.d?u:v).n;
+    hits.push({side:componentSide(t),section:rocket()||componentSide(t)||t.name==='gear'?'':tailSurface(t.v),gear:t.name==='gear',name:s.name+' collision',time:hit.time,outward:true,surfaceVelocity:q.velocity,normal:add(add(mul(q.right,n[0]),[0,n[1],0]),mul(q.forward,n[2])),contact:[a.right,a.up,a.forward].map((axis,k)=>clamp(dot(local,axis),t.lo[k],t.hi[k]))})
+   }
+  }
+  hits.sort((a,b)=>a.time-b.time);
+  for(const hit of hits){
+   if(rocket()){crash(hit.name);return true}
+   if(impactContactSpeed(hit)<.05)continue;
+   if(hit.side){if(wingImpact(hit))return true;continue}
+   const at=interpolatePose(previous,next,hit.time);p.x=at.center[0];p.y=at.center[1]-profile().height;p.z=at.center[2];p.right=at.right;p.up=at.up;p.forward=at.forward;attitude();
+   if(p.deck){p.deck=null;p.ground=false}
+   if(localImpact(hit)){p.x+=hit.normal[0]*.055;p.y+=hit.normal[1]*.055;p.z+=hit.normal[2]*.055;return true}
+   collisionCrash(hit);return true;
+  }
  }
  return false;
 }

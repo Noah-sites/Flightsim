@@ -41,8 +41,11 @@ function hardGearResponse(floor,relative=p.velocity,sideSpeed=0){
  p.velocity[1]=clamp(sink*(snap?.12:.38),.65,4);
  p.velocity[0]*=snap?.91:.98;p.velocity[2]*=snap?.91:.98;
  p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];p.travel=unit(p.velocity);
- p.pitchRate=clamp((p.pitchRate||0)+Math.min(9,load*.7),-12,12);
- p.rollRate=clamp((p.rollRate||0)+(Math.sin(p.x+p.z)>0?1:-1)*Math.min(6,load*.45),-12,12);
+ // Wheel contact location controls the direction of the bounce torque.
+ const lowest=gearLayout().reduce((best,leg)=>{if(!leg.point)return best;return !best||modelWorld(leg.point)[1]<modelWorld(best)[1]?leg.point:best},null)||[0,-profile().height,0];
+ p.pitchRate=clamp((p.pitchRate||0)+Math.min(9,load*.7)*clamp(lowest[2]/Math.max(1,shadowDimensions[aircraft][1]*.35),-1,1),-12,12);
+ p.rollRate=clamp((p.rollRate||0)-Math.min(6,load*.45)*clamp(lowest[0]/Math.max(.5,shadowDimensions[aircraft][0]*.18),-1,1),-12,12);
+ const cross=dot(p.velocity,p.right),grip=clamp(load*.16,0,.65);p.velocity=add(p.velocity,mul(p.right,-cross*grip));p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];p.travel=unit(p.velocity);
  p.ground=false;p.touch=false;p.initialGlide=null;p.rotationAssist=0;p.gearGroundResponse=true;p.bounced=true;
  p.gearCompression=snap?0:Math.min(.45,load*.065);
  impactFX([p.x,floor+.2,p.z],incoming);

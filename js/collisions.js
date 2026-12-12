@@ -181,14 +181,14 @@ function breakup(impactVelocity){
  }
  msg('AIRFRAME BREAKUP — restart to fly again.');
 }
-function crash(hit){
+function crash(hit,contact=null){
  if(rocket()){p.v=0;p.vy=0;p.engine=0;p.th=0;finish('Collision — '+hit);return}
  if(p.crashing)return;
  p.crashing=true;p.bellySkid=null;p.ap=false;p.ab=false;damageAll(Math.min(.85,p.v/180));
  const impactVelocity=(p.velocity||mul(p.forward,p.v)).slice();
- p.velocity=mul(impactVelocity,.45);p.crashSpin=clamp((p.rollRate||0)+p.v*.65,-110,110);
+ p.velocity=mul(impactVelocity,contact?.impulse?.82:.45);p.crashSpin=contact?.impulse?clamp(p.rollRate||0,-110,110):clamp((p.rollRate||0)+p.v*.65,-110,110);p.wreckImpulse=!!contact?.impulse;
  impactFX([p.x,p.y+profile().height,p.z],impactVelocity);msg('CRASH — '+hit);
- if(p.v>45||Math.abs(p.vy)>12||hit==='structural failure')breakup(impactVelocity);
+ if((contact?.speed??p.v)>45||(contact?.vertical??Math.abs(p.vy))>12||hit==='structural failure')breakup(impactVelocity);
 }
 function updateWreck(dt){
  if(p.broken){p.v=0;p.vy=0;p.engine=0;return;}
@@ -200,7 +200,7 @@ function updateWreck(dt){
  p.velocity=add(p.velocity,[0,-9.81*dt,0]);
  p.velocity=mul(p.velocity,Math.exp(-dt*(p.y<=0?3:.35)));
  p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;p.y+=p.velocity[1]*dt;
- rotateLocal(p.crashSpin*.4*dt,p.crashSpin*dt,p.crashSpin*.3*dt);
+ if(p.wreckImpulse){rotateLocal(p.pitchRate*dt,p.rollRate*dt,p.yawRate*dt);const decay=Math.exp(-dt*(p.y<=0?2:.5));p.pitchRate*=decay;p.rollRate*=decay;p.yawRate*=decay}else rotateLocal(p.crashSpin*.4*dt,p.crashSpin*dt,p.crashSpin*.3*dt);
  const bottom=Math.min(...currentAirframeTriangles().filter(activeTriangle).flatMap(t=>t.v.map(v=>profile().height+dot(v,[p.right[1],p.up[1],p.forward[1]]))));
  const floor=terrainHeight(p.x,p.z)+Math.max(0,-bottom);
  if(p.y<=floor){p.y=floor;p.velocity[1]=Math.max(0,-p.velocity[1]*.12);const friction=Math.max(0,1-4.5*dt/Math.max(.01,Math.hypot(p.velocity[0],p.velocity[2])));
@@ -263,8 +263,8 @@ function collisionStep(previous){
  const contact=t.v.find(v=>[posePoint(v,a),posePoint(v,b)].some(q=>q[1]<-CONTACT&&waterAt(q[0],q[2])===null));
  if(!contact)continue;
  const side=componentSide(t);
- if(side){shearWing(side,'terrain',contact);continue}
- crash('airframe struck terrain');return;
+ if(side){wingImpact({side,name:'terrain',contact,normal:[0,1,0],outward:true});continue}
+ if(!rocket())collisionCrash({name:'airframe struck terrain',contact,normal:[0,1,0],outward:true});else crash('airframe struck terrain');return;
  }
   }
   if(!nearObject)continue;
@@ -283,19 +283,22 @@ function collisionStep(previous){
    if(first){
     const {obstacle,impact}=first,nearest=obstacleContact(moving,obstacle,move,impact,rotPad);
     const center=add(mid.center,mul(move,impact.time)),local=add(nearest,mul(center,-1)),xs=t.v.map(v=>v[0]);
-    hits.push({side,normal:obstacle.n||obstacle.planes.reduce((a,b)=>dot(nearest,a.n)-a.d>dot(nearest,b.n)-b.d?a:b).n,section:rocket()||side||t.name==='gear'?'':tailSurface(t.v),gear:t.name==='gear',name:obstacle.name,time:impact.time,contact:[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),dot(local,mid.up),dot(local,mid.forward)]});
+    const normal=obstacle.n?mul(obstacle.n,dot(add(center,mul(obstacle.v[0],-1)),obstacle.n)>=0?1:-1):obstacle.planes.reduce((a,b)=>dot(nearest,a.n)-a.d>dot(nearest,b.n)-b.d?a:b).n;
+    const point=[mid.right,mid.up,mid.forward].map((axis,k)=>clamp(dot(local,axis),t.lo[k],t.hi[k]));
+    hits.push({side,normal,outward:true,section:rocket()||side||t.name==='gear'?'':tailSurface(t.v),gear:t.name==='gear',name:obstacle.name,time:impact.time,contact:point});
    }
   }
   hits.sort((a,b)=>a.time-b.time);
   for(const hit of hits){
-   if(hit.side&&!rocket()){shearWing(hit.side,hit.name,hit.contact);continue}
-   // Crash at time of contact, not beyond the obstacle at step end.
+   if(!rocket()&&impactContactSpeed(hit)<.05)continue;
+   if(hit.side&&!rocket()){if(wingImpact(hit))return;continue}
+   // Resolve the earliest body contact at its swept time, not beyond the obstacle.
    const q=interpolatePose(previous,next,(i+hit.time)/n);
    p.x=q.center[0];p.y=q.center[1]-profile().height;p.z=q.center[2];
    p.forward=q.forward;p.right=q.right;p.up=q.up;attitude();
    if(hit.gear&&!rocket()&&p.gear&&hit.name==='mountain terrain'&&p.velocity[1]<0){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}
-   if(!rocket()&&localImpact(hit)){if(hit.section||hit.gear)continue;return}
-   crash(hit.name);return;
+   if(!rocket()&&localImpact(hit)){p.x+=hit.normal[0]*.055;p.y+=hit.normal[1]*.055;p.z+=hit.normal[2]*.055;return}
+   if(rocket())crash(hit.name);else collisionCrash(hit);return;
   }
  }
 }
