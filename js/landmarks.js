@@ -81,7 +81,7 @@ landmark('Great Pyramid of Giza',-2650,2550,2.2,({emit,box})=>{
  const b=115;for(let i=0;i<4;i++){let a=i*Math.PI/2+Math.PI/4,d=a+Math.PI/2;emit([[Math.cos(a)*b*1.414,0,Math.sin(a)*b*1.414],[Math.cos(d)*b*1.414,0,Math.sin(d)*b*1.414],[0,147,0]],i%2?'#c8ac7b':'#dfc697')}
  for(let i=0;i<8;i++){let t=i/8,y=t*147,r=115*(1-t);box(0,y,0,r*2,.6,r*2,'#d7bd8d')}
 });
-landmark('Statue of Liberty',-2350,-900,4,({box,tower,beam})=>{
+landmark('Statue of Liberty',LIBERTY_ISLAND.x,LIBERTY_ISLAND.z,4,({box,tower,beam})=>{
  box(0,0,0,34,9,34,stone);box(0,9,0,22,25,22,'#a69d90');box(0,34,0,26,4,26,stone);
  tower(0,0,[[38,8],[45,7],[62,5],[70,5]],green,12);tower(0,0,[[69,3],[71,4],[77,3.7],[79,1.8]],green,12);
  beam([4,65,0],[10,77,0],2.4,green);beam([10,77,0],[10,88,0],2,green);tower(10,0,[[86,2.5],[89,2.5],[94,.4]],'#e8bd63');

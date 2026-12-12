@@ -14,13 +14,21 @@ function groundRing(x,z,rx,rz,color,layer=0,n=32){groundPatch(Array.from({length
 function groundRoad(x,z,x2,z2,w,color='#646d70',layer=1){const l=Math.hypot(x2-x,z2-z)||1,dx=-(z2-z)/l*w/2,dz=(x2-x)/l*w/2;groundPatch([[x+dx,z+dz],[x2+dx,z2+dz],[x2-dx,z2-dz],[x-dx,z-dz]],color,layer)}
 function sceneBuilding(x,z,w,d,h,col,detail='windows',roof='#89989c'){
  const center=[x+w/2,z+d/2],base=Math.min(terrainHeight(x,z),terrainHeight(x+w,z),terrainHeight(x+w,z+d),terrainHeight(x,z+d));
- if(launchExclusion(...center)||Math.abs(center[0])<90&&center[1]>=-100&&center[1]<=2900)return;
+ if(metroBay(...center)||launchExclusion(...center)||Math.abs(center[0])<90&&center[1]>=-100&&center[1]<=2900)return;
  buildings.push({x,z,w,d,h,col,base,detail,roof})
 }
 function sceneTree(x,z,h=12,kind='broad'){
- if(launchExclusion(x,z)||airportExclusion(x,z))return;
+ if(metroBay(x,z)||launchExclusion(x,z)||airportExclusion(x,z))return;
  trees.push({x,z,h,base:terrainHeight(x,z),kind})
 }
+// Bay strips use the same section geometry as the shoreline mask. They share
+// edges exactly; no giant decorative rectangle or invisible water gaps.
+for(let i=1;i<BAY_SECTIONS.length;i++){
+ const [za,xa,wa]=BAY_SECTIONS[i-1],[zb,xb,wb]=BAY_SECTIONS[i];
+ groundPatch([[xa-wa,za],[xa+wa,za],[xb+wb,zb],[xb-wb,zb]],'#477e95',2);
+}
+groundRing(LIBERTY_ISLAND.x,LIBERTY_ISLAND.z,LIBERTY_ISLAND.rx,LIBERTY_ISLAND.rz,'#b9b6a4',3,64);
+groundRing(LIBERTY_ISLAND.x,LIBERTY_ISLAND.z,LIBERTY_ISLAND.rx-12,LIBERTY_ISLAND.rz-12,'#819b67',4,64);
 // Airport hardscape, all coordinates aligned with unchanged runway 36.
 for(const b of [
  [180,650,180,100,25,'#b3bdc2','hangar','#8c9aa4'],[180,800,180,100,25,'#b8c1c6','hangar','#7b8996'],
@@ -62,14 +70,13 @@ for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:100}]){
  if(style==='bridge'){
   const golden=l.name==='Golden Gate Bridge',waterWidth=golden?1966:155,waterLength=golden?2200:650,half=golden?1368.5:122;
   // The water runs north/south and the bridge crosses it east/west.
-  groundRect(x-waterWidth/2-28,z-waterLength/2,waterWidth+56,waterLength,'#8b9b88',1);
-  groundRect(x-waterWidth/2,z-waterLength/2,waterWidth,waterLength,'#477e95',2);
+  if(!golden){groundRect(x-waterWidth/2-28,z-waterLength/2,waterWidth+56,waterLength,'#8b9b88',1);groundRect(x-waterWidth/2,z-waterLength/2,waterWidth,waterLength,'#477e95',2);}
   for(const s of [-1,1]){
-   groundRoad(x+s*(waterWidth/2+10),z-waterLength*.48,x+s*(waterWidth/2+10),z+waterLength*.48,12,'#adb5a5',3);
+   if(!golden)groundRoad(x+s*(waterWidth/2+10),z-waterLength*.48,x+s*(waterWidth/2+10),z+waterLength*.48,12,'#adb5a5',3);
    groundRoad(x+s*half,z,x+s*(half+120),z,golden?27.4:19,'#62696f',3);
   }
  }else if(style==='island'||style==='harbor'){
-  groundRing(x,z,r+110,r*.8+90,'#54869a',1);groundRing(x,z,r*.82,r*.56,'#b2b1a0',2);groundRing(x,z,r*.74,r*.48,style==='harbor'?'#aeb5b6':'#809963',3);
+  if(style!=='island')groundRing(x,z,r+110,r*.8+90,'#54869a',1);if(style!=='island'){groundRing(x,z,r*.82,r*.56,'#b2b1a0',2);groundRing(x,z,r*.74,r*.48,'#aeb5b6',3);}else{groundRoad(x-80,z,x+80,z,5,'#d0c7ae',5);groundRoad(x,z-80,x,z+80,5,'#d0c7ae',5);}
   if(style==='harbor')for(let i=0;i<4;i++)groundRect(x-r*.62+i*r*.3,z+r*.35,18,r*.29,'#b7b8a8',4);
  }else{
   const palette={desert:'#cfba8e',plaza:'#bcb6a5',urban:'#aab1ad',ruins:'#b8a98d',rock:'#97958a',hill:'#738b5e',jungle:'#587954',garden:'#74955f',grass:'#8ca26b',mall:'#809a65',park:'#819b67'};

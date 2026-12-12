@@ -6,11 +6,22 @@ const fields=[],buildings=[],trees=[];
 // Deterministic world tiles, in meters. The runway, original sightseeing district
 // and launch complex remain at sea level. No random state is used for the terrain.
 const TERRAIN_CELL=500,TERRAIN_TILE=2000,TERRAIN_VIEW=14500;
+// Shared geographic plan: the bay widens away from its bridge narrows.
+const BAY_SECTIONS=[[-8500,-8600,0],[-7500,-8800,850],[-5800,-8650,1750],[-3800,-8400,2050],[-1500,-8200,1720],[0,-8300,1450],[1800,-8300,983],[3400,-8500,1470],[5200,-8700,2020],[7100,-9000,1680],[8900,-9000,750],[10000,-8800,0]];
+const LIBERTY_ISLAND={x:-8250,z:-2250,rx:235,rz:185};
+function baySection(z){
+ if(z<BAY_SECTIONS[0][0]||z>BAY_SECTIONS.at(-1)[0])return null;
+ for(let i=1;i<BAY_SECTIONS.length;i++){const a=BAY_SECTIONS[i-1],b=BAY_SECTIONS[i];if(z<=b[0]){const t=(z-a[0])/(b[0]-a[0]);return [mix(a[1],b[1],t),mix(a[2],b[2],t)]}}
+ return null;
+}
+function bayDistance(x,z){const s=baySection(z);return s?Math.abs(x-s[0])-s[1]:Infinity}
+function libertyLand(x,z){return ((x-LIBERTY_ISLAND.x)/LIBERTY_ISLAND.rx)**2+((z-LIBERTY_ISLAND.z)/LIBERTY_ISLAND.rz)**2<=1}
+function metroBay(x,z){return bayDistance(x,z)<0&&!libertyLand(x,z)}
 const terrainPads={
  goldenGate:[-8300,1800,1900],stonehenge:[-7400,-4400,450],
  chichen:[7300,-3800,450],empire:[7700,800,450],
- sagrada:[8300,4200,450],washington:[-7100,6800,450],
- brandenburg:[-7800,10300,450],angkor:[7800,9500,600],
+ sagrada:[8300,4200,450],washington:[-5500,6800,450],
+ brandenburg:[-5700,9600,450],angkor:[7800,9500,600],
  towerBridge:[2500,12700,650],rushmore:[-3800,13000,650],
  louvre:[3800,-8500,450],shanghai:[-300,-10400,450]
 };
@@ -20,7 +31,7 @@ function terrainHash(x,z){let n=Math.imul(x|0,374761393)+Math.imul(z|0,668265263
 function terrainNoise(x,z,s){x/=s;z/=s;const i=Math.floor(x),j=Math.floor(z),a=terrainSmooth(x-i),b=terrainSmooth(z-j);const u=terrainHash(i,j)*(1-a)+terrainHash(i+1,j)*a,v=terrainHash(i,j+1)*(1-a)+terrainHash(i+1,j+1)*a;return u*(1-b)+v*b}
 // Inner sightseeing sites and airport have broad level foundations; hills
 // grow gradually between districts. Padding accounts for the 500 m mesh.
-const innerPads=[[-1450,1250,300],[-2650,2550,420],[-2350,-900,220],[-1050,-1450,130],[-3350,-2200,140],[-1550,3750,160],[2600,3150,300],[-3500,650,300],[3950,4500,160],[1900,-2450,180],[3500,-750,310],[-4100,4300,150],[-4350,-850,180],[4950,2000,180],[1050,-4150,140],[950,1250,450],[700,-900,200],[5400,-4400,1500]];
+const innerPads=[[-1450,1250,300],[-2650,2550,420],[-8250,-2250,250],[-1050,-1450,130],[-3350,-2200,140],[-1550,3750,160],[2600,3150,300],[-3500,650,300],[3950,4500,160],[1900,-2450,180],[3500,-750,310],[-4100,4300,150],[-4350,-850,180],[4950,2000,180],[1050,-4150,140],[950,1250,450],[700,-900,200],[5400,-4400,1500]];
 const outerPads=Object.values(terrainPads),allTerrainPads=innerPads.concat(outerPads);
 function districtRelief(x,z){
  const airportDistance=Math.hypot(Math.max(0,Math.abs(x)-520),Math.max(0,-650-z,z-3500));
@@ -39,12 +50,13 @@ function terrainWater(x,z){
  return terrainMask(x,z)>.85&&terrainNoise(x+47000,z-12000,7600)<.30&&terrainNoise(x,z,3500)<.65;
 }
 function terrainVertexHeight(x,z){
+ const coast=bayDistance(x,z);if(coast<650)return 0;
  const mask=terrainMask(x,z),local=districtRelief(x,z);if(mask===0&&local===0)return 0;
  const broad=terrainNoise(x,z,10500),ridge=1-Math.abs(2*terrainNoise(x+21000,z-26000,4600)-1);
  const detail=terrainNoise(x-19000,z+14000,1400),rough=terrainNoise(x,z,600);
  const relief=Math.max(0,broad-.25)*1800+Math.pow(ridge,3)*Math.max(0,broad-.35)*2850+detail*220+rough*90;
  const basin=terrainSmooth((terrainNoise(x+47000,z-12000,7600)-.25)/.19);
- return Math.max(relief*mask*basin,local*(25+85*terrainNoise(x+8500,z-7000,3900)+28*terrainNoise(x,z,1200))*(1-mask));
+ return Math.max(relief*mask*basin,local*(25+85*terrainNoise(x+8500,z-7000,3900)+28*terrainNoise(x,z,1200))*(1-mask))*terrainSmooth((coast-650)/1700);
 }
 const terrainVertices=new Map(),terrainCells=new Map();
 function cachedTerrainVertex(i,j){
