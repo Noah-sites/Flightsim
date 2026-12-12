@@ -56,7 +56,7 @@ for(const l of landmarks){if(!l.collisionParts.length)continue;const used=new Se
 const worldTriangles=[...trianglesFrom(padFaces,'launch complex'),...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.filter(l=>!l.collisionParts.length).flatMap(l=>trianglesFrom(l.faces,l.name)),...trianglesFrom(bridgeTriangleFaces,'Golden Gate Bridge'),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
 const collisionBVH=buildBVH(worldTriangles.concat(bridgeParts));
 // Debris retains the original surface tests; expand only nearby bridge parts.
-function visitSurfaceWorld(b,fn){return visitBVH(collisionBVH,b,o=>o.kind?(o.surfaceTriangles??=trianglesFrom(o.faces,o.name)).some(t=>overlaps(t,b)&&fn(t)):fn(o))}
+function visitSurfaceWorld(b,fn){const visit=o=>o.kind?(o.surfaceTriangles??=trianglesFrom(o.faces,o.name)).some(t=>overlaps(t,b)&&fn(t)):fn(o);return visitBVH(collisionBVH,b,visit)||visitMetroWorld(b,visit)}
 // Low-poly aircraft proxies; world obstacles retain their exact mesh.
 function proxyMesh(isJet){
  const out=[];
@@ -220,7 +220,7 @@ function collisionStep(previous){
  const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?rocketHalf()+12:floatplane()?9:concorde()?34:fighter()?9:21;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
  const terrainTris=terrainTrianglesIn(envelope);
- const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
+ const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||visitMetroWorld(bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
  const nearGround=envelope.lo[1]<0,nearObject=visitWorld(envelope,()=>true);
  if(!nearGround&&!nearObject)return;
  const intact=rocket()?rocketStageTriangles[p.stage]:airframeTriangles[aircraft];
