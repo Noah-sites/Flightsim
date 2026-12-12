@@ -22,3 +22,7 @@ Left, nose and right meshes share per-leg wear, compression and separation with 
 ## 0.10.1 — Model individual engine health and asymmetric power
 
 Per-engine health, stress, localized strikes, smoke, audio, directional yaw and remaining thrust. Engine practice controls in Flight desk, no random failures. Chromium partial and total failure checks on each type plus both yaw directions. Shared throttle, simplified moments.
+
+## 0.10.2 — Model local deformation and fragment momentum
+
+Tail-plane and fin loss affect controls. Wing cuts bend edges and reduce roll control. Coherent fragments inherit translation and spin. Low-speed dents and glancing contacts, friction, nearest debris strike, wreck HUD fixes. Tested 737 tip and fin loss, glancing contact and 48-piece cap in Chromium. Coarse collision proxies and cosmetic dents remain approximations.

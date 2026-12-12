@@ -29,4 +29,11 @@ for(aircraft of planes){
  if(p.engines.length>1)check(p.yawRate<0,'asymmetry');
 }
 aircraft='737';reset('free');damageEngine(1,1);runSteps(120);check(p.yawRate>0,'right yaw');
-selectCamera(1);showPage('power');sync();draw();
+reset('free');shearWing(1,'test',[16,0,-4]);breakSurface('fin',[0,3,-15]);runSteps(120);
+check(!p.broken&&p.debris.length===2&&p.lostTail.fin&&Math.abs(p.roll)<12,'localized fracture');
+reset('takeoff');p.v=4;p.velocity=[0,0,4];localImpact({normal:[0,0,-1],contact:[0,0,18]});
+check(!p.broken&&!p.crashing&&p.dent,'minor damage');
+reset('free');p.v=25;p.velocity=[1,0,25];
+check(localImpact({normal:[1,0,0],contact:[1.8,0,5]})&&p.velocity[0]<0&&p.velocity[2]>20,'glancing normal');
+reset('free');p.y=18;crash('test');check(p.broken&&p.debris.length<=48&&p.debris[0].velocity[2]>100,'breakup');
+runSteps(210);selectCamera(1);$('consoleDeck').hidden=true;draw();

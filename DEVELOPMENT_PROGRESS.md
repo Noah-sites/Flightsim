@@ -8,7 +8,7 @@ Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewi
 - [x] 0.9.6 Performance
 - [x] 0.10.0 Suspension
 - [x] 0.10.1 Engines
-- [ ] 0.10.2 Structures
+- [x] 0.10.2 Structures
 - [ ] 0.10.3 Replay
 - [ ] 0.11.0 Weather
 - [ ] 0.12.0 Lighting
@@ -33,3 +33,5 @@ Headless Chromium 158, 990×600 Canvas balanced, MTR 737 landing, median of 7 sy
 **0.10.0** Left, nose and right meshes share per-leg wear, compression and separation with collision geometry. Braking transfers load and limits lateral grip. A missing assembly leads to belly slide on settling. Tested banked single-leg loss, all-leg separation, braking compression, 15 s takeoff roll on all four wheeled aircraft. Reduced spring model, flat runway surface.
 
 **0.10.1** Per-engine health, stress, localized strikes, smoke, audio, directional yaw and remaining thrust. Engine practice controls in Flight desk, no random failures. Chromium partial and total failure checks on each type plus both yaw directions. Shared throttle, simplified moments.
+
+**0.10.2** Tail-plane and fin loss affect controls. Wing cuts bend edges and reduce roll control. Coherent fragments inherit translation and spin. Low-speed dents and glancing contacts, friction, nearest debris strike, wreck HUD fixes. Tested 737 tip and fin loss, glancing contact and 48-piece cap in Chromium. Coarse collision proxies and cosmetic dents remain approximations.
