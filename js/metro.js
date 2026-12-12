@@ -34,7 +34,7 @@ for(const b of metroBlocks){
  addMetroRoad(chunk,x,z+s,x+s,z+s,(j+1)%4===0?17:9);
 }
 const metroArterials=[];
-for(const route of [[[6322,4200],[6700,4200],[6700,4500]],[[6078,4200],[5750,4200]],[[-10900,1800],[-9668,1800]],[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
+for(const route of [[[2150,1650],[3000,2350],[3900,3250],[4750,3700]],[[6322,4200],[6700,4200],[6700,4500]],[[6078,4200],[5750,4200]],[[-10900,1800],[-9668,1800]],[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
  for(let i=1;i<route.length;i++){const [x,z]=route[i-1],[a,b]=route[i],len=Math.hypot(a-x,b-z),n=Math.ceil(len/125);for(let j=0;j<n;j++){const u=j/n,v=(j+1)/n,r=metroRoad(mix(x,a,u),mix(z,b,u),mix(x,a,v),mix(z,b,v),24,'#525e66');if(r)metroArterials.push(r)}}
 }
 function metroChunkVisible(c,range=8500){
@@ -44,18 +44,39 @@ function metroChunkVisible(c,range=8500){
 function drawMetroGround(){
  for(const c of metroChunks.values()){if(!metroChunkVisible(c))continue;for(const r of c.roads)poly(r.v,r.color)}
  for(const r of metroArterials)poly(r.v,r.color);
- for(const b of metroParks){const x=b.x+12,z=b.z+12;if(Math.hypot(cam.x-x,cam.z-z)>4000||!metroLotAllowed(x,z,100,100,0))continue;const y=terrainHeight(x+50,z+50)+.21;rect(x,z,100,100,'#779963',y);}
+ drawMetroGarden();
 }
 
 const metroBuildings=[],metroParks=[];
 const metroPalettes={modern:['#91a6b0','#6a8294','#b6c0bf','#71858b','#a5a8a1','#536c80'],historic:['#baab94','#a99d8d','#bcb8ad','#8c9395','#a4a49c','#7f919b']};
 const metroArterialBounds=metroArterials.map(r=>({x:Math.min(...r.v.map(v=>v[0])),x2:Math.max(...r.v.map(v=>v[0])),z:Math.min(...r.v.map(v=>v[2])),z2:Math.max(...r.v.map(v=>v[2]))}));
+// Architectural variation is modeled as solid stepped volumes rather than
+// painting a different shape over an inaccurate collision box.
+function metroBuildingParts(b){
+ const {x,z,w,d,h,base,seed,style}=b,parts=[];
+ function part(insetX,insetZ,y,height,col=b.col,roof=b.roof,detail=b.detail){
+  parts.push({x:x+w*insetX,z:z+d*insetZ,w:w*(1-2*insetX),d:d*(1-2*insetZ),base:base+y,h:height,col,roof,detail,style});
+ }
+ if(h>75&&style==='modern'&&seed>.28){
+  const podium=h*(.14+.08*seed),crown=h*.10;
+  part(0,0,0,podium,b.col,b.roof,'windows');
+  part(.10,.10,podium,h-podium-crown,b.col,b.roof,'windows');
+  part(.23,.23,h-crown,crown,'#8599a5','#aab5b9','');
+ }else if(h>25&&style==='historic'&&seed>.42){
+  const top=Math.min(4,h*.12);
+  part(0,0,0,h-top);
+  part(.13,.10,h-top,top,b.roof,b.roof,'');
+ }else if(h>18&&seed>.60){
+  const top=Math.min(3.5,h*.12);part(0,0,0,h-top);part(.27,.24,h-top,top,'#879399',b.roof,'');
+ }else part(0,0,0,h);
+ return parts;
+}
 function metroBuilding(b,x,z,w,d,h,style,n){
  if(!metroLotAllowed(x,z,w,d,h)||metroArterialBounds.some(r=>x<r.x2&&x+w>r.x&&z<r.z2&&z+d>r.z))return;
  const i=b.i,j=b.j,col=metroPalettes[style][Math.floor(metroHash(i,j,40+n)*metroPalettes[style].length)];
  const base=Math.min(terrainHeight(x,z),terrainHeight(x+w,z),terrainHeight(x,z+d),terrainHeight(x+w,z+d));
  const q={x,z,w,d,h,col,base,roof:style==='modern'?'#9aa7ad':metroHash(i,j,70+n)>.55?'#8d7766':'#8e8b80',detail:w>80?'hangar':'windows',style,block:b,seed:metroHash(i,j,60+n)};
- metroBuildings.push(q);b.chunk.buildings.push(q);b.chunk.maxH=Math.max(b.chunk.maxH||0,base+h);
+ q.parts=metroBuildingParts(q);metroBuildings.push(q);b.chunk.buildings.push(q);b.chunk.maxH=Math.max(b.chunk.maxH||0,base+h);
 }
 function generateMetroBlock(b){
  const {x,z,m,i,j}=b,style=m.side,core=m.district==='core',density=m.urban;
@@ -72,6 +93,20 @@ function generateMetroBlock(b){
 }
 const METRO_ENABLED=['modern','historic'];
 for(const b of metroBlocks)if(METRO_ENABLED.includes(b.m.side))generateMetroBlock(b);
+// Public gardens occupy reserved, dry blocks. Decorative paths are flush;
+// trees are added to the normal scenery/physics collection.
+const metroGardenPatches=[];
+for(const b of metroParks){
+ const x=b.x+12,z=b.z+12;
+ if(!metroLotAllowed(x,z,100,100,0)||metroArterialBounds.some(r=>x<r.x2&&x+100>r.x&&z<r.z2&&z+100>r.z))continue;
+ const patch=(a,c,w,d,color)=>({v:[[a,c],[a+w,c],[a+w,c+d],[a,c+d]].map(([u,v])=>[u,terrainHeight(u,v)+.22,v]),color});
+ const garden=[patch(x,z,100,100,'#799565'),patch(x+46,z,8,100,'#c8c1ad'),patch(x,z+46,100,8,'#c8c1ad')];
+ metroGardenPatches.push({x,z,garden});
+ for(const [dx,dz] of [[23,24],[76,24],[24,76],[76,76]])sceneTree(x+dx,z+dz,8+metroHash(b.i,b.j,dx+dz)*6,'broad');
+}
+function drawMetroGarden(){
+ for(const g of metroGardenPatches){if(Math.hypot(cam.x-g.x,cam.z-g.z)>3800)continue;for(const f of g.garden)poly(f.v,f.color)}
+}
 function drawMetroBuildings(){
  for(const c of metroChunks.values()){
   if(!c.buildings.length||!metroChunkVisible(c,12000))continue;
@@ -80,7 +115,7 @@ function drawMetroBuildings(){
    if(distance>7500&&b.h<65||distance>4200&&b.h<18)continue;
    const q=trans([b.x+b.w/2,b.base+b.h/2,b.z+b.d/2]),r=Math.hypot(b.w,b.h,b.d)/2;
    if(q[2]+r<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+r||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+r)continue;
-   if(distance<1200)box(b);else for(const f of (b.mesh??=buildingMesh(b)))poly(f.v,f.color);
+   for(const part of b.parts){if(distance<900&&part.detail)box(part);else for(const f of (part.mesh??=buildingMesh(part)))poly(f.v,f.color);}
   }
  }
 }
@@ -91,7 +126,7 @@ function visitMetroWorld(bounds,fn){
  const i0=Math.floor(bounds.lo[0]/METRO_CHUNK),i1=Math.floor(bounds.hi[0]/METRO_CHUNK),j0=Math.floor(bounds.lo[2]/METRO_CHUNK),j1=Math.floor(bounds.hi[2]/METRO_CHUNK);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
   const c=metroChunks.get(i+','+j);if(!c?.buildings.length||bounds.lo[1]>(c.maxH||0)+1)continue;
-  if(!c.bvh){c.bvh=buildBVH(c.buildings.map(b=>convexBridgePart(boxCollisionFaces(b),'city building','box')));metroCollisionCache.set(c.i+','+c.j,c);if(metroCollisionCache.size>32){const key=metroCollisionCache.keys().next().value;metroCollisionCache.get(key).bvh=null;metroCollisionCache.delete(key)}}
+  if(!c.bvh){c.bvh=buildBVH(c.buildings.flatMap(b=>b.parts.map(part=>convexBridgePart(boxCollisionFaces(part),'city building','box'))));metroCollisionCache.set(c.i+','+c.j,c);if(metroCollisionCache.size>32){const key=metroCollisionCache.keys().next().value;metroCollisionCache.get(key).bvh=null;metroCollisionCache.delete(key)}}
   if(visitBVH(c.bvh,bounds,fn))return true;
  }
  return false;
