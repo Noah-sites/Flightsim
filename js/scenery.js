@@ -52,8 +52,8 @@ for(const b of [
 ])sceneBuilding(...b);
 // Control cab sits atop the tower, with physical collision bounds.
 const towerCab=buildings.find(b=>b.x===277&&b.z===1492);if(towerCab)towerCab.base=58;
-function drawAirportGround(){
- if(Math.hypot(p.x,p.z-1400)>18000)return;
+const airportGroundKey={};
+function airportGroundPolygons(){
  rect(-510,-420,1020,3600,'#7e965f',.035);
  rect(-39,-35,78,2870,'#555e63',.07);rect(-32,0,64,2800,'#343e46',.09);
  for(const x of [-30,28])rect(x,0,2,2800,'#f1f0e6',.12);
@@ -71,9 +71,17 @@ function drawAirportGround(){
  for(let z=1080;z<=1430;z+=70){rect(128,z,107,1.8,'#e6c367',.13);rect(229,z-11,2,22,'#e6c367',.13);rect(138,z-24,1,48,'#d4d7d6',.13)}
  for(let z=1120;z<2100;z+=105)rect(-180,z,53,1.5,'#e4c66d',.13);
  for(const x of [-455,440]){rect(x,400,15,2260,'#566369',.08);for(let z=420;z<2650;z+=45)rect(x+7,z,1,20,'#b5bdba',.13)}
- for(let z=0;z<2800;z+=90)for(const s of [-1,1]){const q=trans([s*35,.3,z]);if(q[2]>5){const a=proj(q);ctx.fillStyle='#fffbd2';ctx.fillRect(a[0]-1.5,a[1]-1.5,3,3)}}
- // Runway approach light bars.
- for(let z=-300;z<0;z+=45){rect(-13,z,26,.8,'#b8c6c6',.09);for(let x=-12;x<=12;x+=6){const q=trans([x,.4,z]);if(q[2]>5){const a=proj(q);ctx.fillStyle='#fff3c0';ctx.fillRect(a[0]-1,a[1]-1,2,2)}}}
+ for(let z=-300;z<0;z+=45)rect(-13,z,26,.8,'#b8c6c6',.09);
+}
+function drawAirportGround(){
+ if(Math.hypot(p.x,p.z-1400)>18000)return;
+ if(gpuFrame)gpuStatic(airportGroundKey,()=>gpuCaptureFaces(airportGroundPolygons));else airportGroundPolygons();
+ for(let z=0;z<2800;z+=90)for(const s of [-1,1])airportLight([s*35,.3,z],1.5,'#fffbd2');
+ for(let z=-300;z<0;z+=45)for(let x=-12;x<=12;x+=6)airportLight([x,.4,z],1,'#fff3c0');
+}
+function airportLight(point,size,color){
+ if(gpuFrame){gpuBillboard(point,size,color);return}
+ const q=trans(point);if(q[2]>5){const a=proj(q);ctx.fillStyle=color;ctx.fillRect(a[0]-size,a[1]-size,2*size,2*size)}
 }
 // A curated landscape for each original landmark, with themed ground,
  // walkways, water, trees and small surrounding buildings.

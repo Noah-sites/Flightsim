@@ -1,7 +1,7 @@
 'use strict';
 // Optional GPU backend. The Canvas flight view remains the input surface,
 // sky/HUD compositor and complete fallback. No external dependency.
-let gpu=null,gpuFrame=false,gpuDisabled=false,gpuMode='canvas';
+let gpu=null,gpuFrame=false,gpuDisabled=false,gpuMode='canvas',gpuCapture=null,gpuUsed=false,gpuError='';
 const gpuStats={draws:0,triangles:0,uploads:0};
 const gpuColors=new Map();
 function gpuColor(value){
@@ -13,7 +13,7 @@ function gpuColor(value){
  if(gpuColors.size>=2048)gpuColors.clear();gpuColors.set(value,rgba);return rgba;
 }
 function gpuInit(){
- if(gpu||gpuDisabled)return gpu;
+ if(gpuDisabled)return null;if(gpu)return gpu;
  try{
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,depth:true});
@@ -38,16 +38,16 @@ void main(){if(vDepth<2.0||vDepth>100000.0)discard;gl_FragDepth=log2(max(1.0,vDe
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuDisabled=true;gpuFrame=false;gpu=null});
   canvas.addEventListener('webglcontextrestored',()=>{gpuDisabled=false;gpu=null});
   return gpu;
- }catch(e){gpuDisabled=true;gpu=null;return null}
+ }catch(e){gpuError=String(e.message||e);gpuDisabled=true;gpu=null;return null}
 }
 function gpuBegin(){
- if(gpuMode!=='webgl'||rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))return false;
+ gpuUsed=false;if(gpuMode!=='webgl'||rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))return false;
  const g=gpuInit();if(!g)return false;const gl=g.gl;
  g.opaque.length=0;g.alpha.length=0;gpuStats.draws=gpuStats.triangles=gpuStats.uploads=0;
  gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.useProgram(g.program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
  gl.uniform3f(g.uniforms.Eye,cam.x,cam.y,cam.z);gl.uniform3fv(g.uniforms.Right,cam.right);gl.uniform3fv(g.uniforms.Up,cam.up);gl.uniform3fv(g.uniforms.Forward,cam.forward);
- gl.uniform4f(g.uniforms.Projection,2*F/W,2*F/H,1-2*cy/H,0);gpuFrame=true;return true;
+ gl.uniform4f(g.uniforms.Projection,2*F/W,2*F/H,1-2*cy/H,0);gpuFrame=true;gpuUsed=true;return true;
 }
 function gpuAppend(out,v,color){
  for(let i=1;i<v.length-1;i++)for(const q of [v[0],v[i],v[i+1]])out.push(q[0],q[1],q[2],color[0],color[1],color[2],color[3]);
@@ -85,3 +85,13 @@ function gpuStatic(key,makeFaces){
  gpuDraw(entry.buffer,entry.count);return true;
 }
 function gpuBoxFaces(b){return buildingMesh(b).map(f=>({...f,lit:shade(f.color,cross(add(f.v[1],mul(f.v[0],-1)),add(f.v[2],mul(f.v[0],-1))))}))}
+
+function gpuCaptureFaces(draw){
+ const previous=gpuCapture,faces=[];gpuCapture=faces;
+ try{draw();return faces}finally{gpuCapture=previous}
+}
+function gpuBillboard(point,size,color){
+ const depth=(point[0]-cam.x)*cam.forward[0]+(point[1]-cam.y)*cam.forward[1]+(point[2]-cam.z)*cam.forward[2];
+ if(depth<5)return;const r=Math.max(.04,size*depth/F),u=mul(cam.up,r),v=mul(cam.right,r);
+ poly([add(point,add(u,v)),add(point,add(u,mul(v,-1))),add(point,add(mul(u,-1),mul(v,-1))),add(point,add(mul(u,-1),v))],color);
+}

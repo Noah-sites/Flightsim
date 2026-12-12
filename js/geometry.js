@@ -49,7 +49,7 @@ function flushScene(){
  for(const f of batch)paintPolygon(f.view,f.color);
 }
 function poly(v,color,view){
- if(gpuFrame){gpuPoly(v,color);return}
+ if(gpuCapture){gpuCapture.push({v,color});return}if(gpuFrame){gpuPoly(v,color);return}
  const a=view||v.map(trans);if(!visiblePolygon(a))return;
  if(sceneBatch){sceneBatch.push({color,view:a,depth:a.reduce((s,q)=>s+q[2],0)/a.length});return}
  paintPolygon(a,color);

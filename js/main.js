@@ -87,4 +87,8 @@ c.addEventListener('pointerleave',()=>{if(!orbitDrag){mouseX=mouseY=0;$('mouseai
 c.addEventListener('wheel',e=>{if(rocket()&&orbitMapOpen){e.preventDefault();changeMapZoom(Math.exp(-e.deltaY*.0012));return}if(external){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),profile().near,profile().far)}},{passive:false});
 c.addEventListener('dblclick',()=>{if(rocket()&&orbitMapOpen){fitOrbitMap();return}if(external)recenter()});
 window.addEventListener('blur',()=>{clearMapPointers();neutral();document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))});
+const renderMode=$('renderMode');
+try{gpuMode=localStorage.getItem('flightsim-renderer')==='webgl'?'webgl':'canvas'}catch{}
+renderMode.value=gpuMode;
+renderMode.onchange=()=>{gpuMode=renderMode.value==='webgl'?'webgl':'canvas';try{localStorage.setItem('flightsim-renderer',gpuMode)}catch{}if(gpuMode==='webgl'){gpuDisabled=false;gpuError=''}renderMode.blur()};
 drawSettings();reset();draw();requestAnimationFrame(loop);

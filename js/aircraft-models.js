@@ -113,10 +113,10 @@ function drawJet(){
  }
  const faces=aircraftFaces({gear:p.gear,effects:true});
  const sorted=(p.broken?[]:damagedFaces(faces)).map(f=>{
-  const world=clipSubmerged(f.v.map(modelWorld));if(world.length<3)return null;const view=world.map(trans);
+  const world=clipSubmerged(f.v.map(modelWorld));if(world.length<3)return null;const view=gpuFrame?null:world.map(trans);
   let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);
   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-  return {world,view,depth:view.reduce((s,v)=>s+v[2],0)/view.length,color:f.color.startsWith('#')?shade(f.color,n):f.color};
+  return {world,view,depth:view?view.reduce((s,v)=>s+v[2],0)/view.length:0,color:f.color.startsWith('#')?shade(f.color,n):f.color};
  }).filter(Boolean);
  for(const f of sorted)poly(f.world,f.color,f.view);
  for(const d of p.debris||[]){if(Math.hypot(d.center[0]-p.x,d.center[1]-p.y,d.center[2]-p.z)>1800)continue;const c=Math.cos(d.angle),s=Math.sin(d.angle);for(const f of d.faces){const v=clipSubmerged(f.v.map(v=>add(d.center,d.angles?fragmentRotate(v,d.angles):[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]])));if(v.length>=3)poly(v,f.color)}}

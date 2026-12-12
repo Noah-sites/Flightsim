@@ -59,15 +59,15 @@ function drawFighterPanel(air){
 }
 let lastHudSync=-Infinity;
 function syncRocketFrame(){if(performance.now()-lastHudSync>=100){lastHudSync=performance.now();syncRocket()}}
-function draw(){if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
+function drawFrame(){gpuUsed=false;if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
 gpuBegin();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
 drawSceneryGround();drawMetroGround();drawWaterSurface();drawAirportGround();if(!rocket()){drawWaterWakes();drawWaterRipples()}
-for(let i=0;i<4;i++){let q=trans([-43-i*4,.7,280]);if(q[2]>4){let a=proj(q);let glide=Math.atan2(p.y,Math.max(1,280-p.z))/rad;ctx.fillStyle=glide>3.7?'#fff':glide<2.5?'#ff4945':i<2?'#fff':'#ff4945';ctx.beginPath();ctx.arc(...a,3.4,0,Math.PI*2);ctx.fill()}}
+for(let i=0;i<4;i++){let q=trans([-43-i*4,.7,280]);if(q[2]>4){let a=proj(q);let glide=Math.atan2(p.y,Math.max(1,280-p.z))/rad;const color=glide>3.7?'#fff':glide<2.5?'#ff4945':i<2?'#fff':'#ff4945';if(gpuFrame)gpuBillboard([-43-i*4,.7,280],3.4,color);else{ctx.fillStyle=color;ctx.beginPath();ctx.arc(...a,3.4,0,Math.PI*2);ctx.fill()}}}
 sceneBatch=[];
 drawMetroBuildings();
-buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){const d=Math.hypot(t.x-cam.x,t.z-cam.z);if(d>2200)continue;const q=trans([t.x,(t.base||0)+t.h*.5,t.z]);if(q[2]+t.h<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+t.h||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+t.h)continue;drawSceneryTree(t)}
+drawWorldScenery();
 drawArch();
 drawWorldLandmarks();drawLaunchComplex();
 }else sceneBatch=[];
@@ -82,3 +82,24 @@ if(air.ias<(p.flaps>0?profile().stallDirty:profile().stallClean)&&!p.ground&&!p.
 if(performance.now()-lastHudSync>=100){lastHudSync=performance.now();$('tasread').textContent='TAS '+Math.round(p.v*KT)+' KT · M '+air.mach.toFixed(2);$('speed').textContent=Math.round(air.ias*KT);$('altitude').textContent=Math.round(p.y*3.28084).toLocaleString();$('heading').textContent=String(Math.round(p.hd)||360).padStart(3,'0');$('vs').textContent=(p.vy>0?'+':'')+Math.round(p.vy*196.85/10)*10;sync()}}
 
 function drawImpactFX(){for(const f of p.impactFX||[]){const q=trans(f.pos);if(q[2]<2)continue;const [x,y]=proj(q),r=Math.min(45,F*(f.spark?.08:.4+(1-f.life/f.max)*2)/q[2]);ctx.globalAlpha=Math.max(0,f.life/f.max)*(f.spark?.9:.28);ctx.fillStyle=f.spark?'#ffbd65':'#a59b8c';ctx.beginPath();ctx.arc(x,y,Math.max(1,r),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
+
+const gpuTreeChunks=new Map();
+for(const t of trees){const i=Math.floor(t.x/500),j=Math.floor(t.z/500),key=i+','+j;if(!gpuTreeChunks.has(key))gpuTreeChunks.set(key,{x:i*500+250,z:j*500+250,trees:[]});gpuTreeChunks.get(key).trees.push(t)}
+function drawWorldScenery(){
+ if(!gpuFrame){buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){const d=Math.hypot(t.x-cam.x,t.z-cam.z);if(d>2200)continue;const q=trans([t.x,(t.base||0)+t.h*.5,t.z]);if(q[2]+t.h<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+t.h||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+t.h)continue;drawSceneryTree(t)};return}
+ for(const b of buildings){if(Math.hypot(b.x-p.x,b.z-p.z)>9000)continue;gpuStatic(b,()=>gpuBoxFaces(b));if(Math.hypot(b.x-p.x,b.z-p.z)<520)drawMetroPart(b,true,true)}
+ for(const c of gpuTreeChunks.values()){
+  if(Math.hypot(c.x-cam.x,c.z-cam.z)>2550)continue;
+  const q=trans([c.x,15,c.z]);if(q[2]<-400||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+500||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+500)continue;
+  gpuStatic(c,()=>gpuCaptureFaces(()=>{for(const t of c.trees)drawSceneryTree(t)}));
+ }
+}
+const frameDiagnostics={fps:0,ms:0,frames:0,last:0,acc:0};
+function draw(){
+ const start=performance.now();
+ try{drawFrame()}catch(e){if(gpuMode!=='webgl'||gpuDisabled&&!gpuFrame)throw e;gpuError=String(e.message||e);gpuDisabled=true;gpuFrame=false;gpu=null;sceneBatch=null;drawFrame()}
+ const now=performance.now(),d=frameDiagnostics;
+ if(d.last>0&&now>d.last){d.acc+=now-d.last;d.frames++;if(d.acc>=500){d.fps=d.frames*1000/d.acc;d.acc=0;d.frames=0}}
+ d.last=now;d.ms=d.ms?d.ms*.85+(now-start)*.15:now-start;
+ const label=$('renderStatus');if(label&&now-(d.labelTime??-1000)>=500){d.labelTime=now;label.textContent=(gpuUsed?'WebGL 2':gpuMode==='webgl'?(gpuDisabled?'Canvas fallback':'Canvas · space/map'):'Canvas')+' · '+(d.fps?d.fps.toFixed(0):'—')+' FPS · '+d.ms.toFixed(1)+' ms CPU'+(gpuUsed?' · '+gpuStats.draws+' draws':'');label.title=gpuError||'Frame diagnostics; CPU time excludes asynchronous GPU completion.'}
+}
