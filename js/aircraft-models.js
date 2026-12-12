@@ -82,7 +82,7 @@ for(const [x,z] of [[0,4.0],[-.8,-1.6],[.8,-1.6]]){
 function fighterDynamic(includeEffects=true){
  const dst=[];
  for(const k of f16Surfaces){const angle=(k.kind==='tail'?controls.pitch*.25:controls.roll*k.side*.28)+p.flaps*.005;const outline=k.outline.map(v=>[v[0],v[1]+(v[2]-k.pivot)*Math.sin(angle),v[2]]);slab(dst,outline,.085,'#a3b2bd','#74828d','#788995')}
- if(includeEffects&&p.ab&&p.engine>.85){const len=(3+7*clamp((p.engine-.85)/.15,0,1))*(.88+.12*Math.sin(performance.now()*.035));tube(dst,[[0,0,-7.48-len,.025,.025],[0,0,-7.48-len*.5,.32,.34],[0,0,-7.48,.52,.54]],14,'rgba(255,126,44,.68)');tube(dst,[[0,0,-7.5-len*.6,.025,.025],[0,0,-7.5,.35,.37]],12,'rgba(165,206,255,.90)')}
+ if(includeEffects&&!p.engineOut&&p.ab&&p.engine>.85){const len=(3+7*clamp((p.engine-.85)/.15,0,1))*(.88+.12*Math.sin(performance.now()*.035));tube(dst,[[0,0,-7.48-len,.025,.025],[0,0,-7.48-len*.5,.32,.34],[0,0,-7.48,.52,.54]],14,'rgba(255,126,44,.68)');tube(dst,[[0,0,-7.5-len*.6,.025,.025],[0,0,-7.5,.35,.37]],12,'rgba(165,206,255,.90)')}
  return dst;
 }
 function fragmentRotate(v,a){let [x,y,z]=v;let c=Math.cos(a[0]),s=Math.sin(a[0]);[y,z]=[y*c-z*s,y*s+z*c];c=Math.cos(a[1]);s=Math.sin(a[1]);[x,z]=[x*c+z*s,-x*s+z*c];c=Math.cos(a[2]);s=Math.sin(a[2]);return [x*c-y*s,x*s+y*c,z]}
@@ -101,7 +101,7 @@ for(const s of [-1,1]){
 beaverFaces.push(...beaverWingFaces);
 disc(beaverFaces,0,0,4.46,.20,.20,'#343f46',12);
 function beaverPropeller(){
- const fs=[],a=waterClock*(p.engine>.08?38:1.6);
+ const fs=[],a=waterClock*(p.engine*(1-p.engineDamage)>.08?38:1.6);
  for(let j=0;j<2;j++){const t=a+j*Math.PI,u=[Math.cos(t),Math.sin(t)],v=[-u[1],u[0]],pt=(r,w)=>[u[0]*r+v[0]*w,u[1]*r+v[1]*w,4.48];face(fs,[pt(.10,-.10),pt(1.18,-.06),pt(1.18,.06),pt(.10,.10)],p.engine>.3?'rgba(68,78,85,.55)':'#49535b')}
  return fs;
 }
@@ -171,7 +171,7 @@ for(const [x,z] of [[0,5.0],[-1.26,-1.9],[1.26,-1.9]]){
 function hornetDynamic(effects=true){
  const dst=(p.wingsFolded?hornetFoldedTips:hornetTips).slice();
  if(p.hook){slab(dst,[[-.085,-.38,-6.4],[.085,-.38,-6.4],[.085,-2.2,-9.4],[-.085,-2.2,-9.4]],.09,'#b1bbc1','#74818a','#919da4')}
- if(effects&&p.ab&&p.engine>.85)for(const x of [-.88,.88]){const len=3+6*clamp((p.engine-.85)/.15,0,1);tube(dst,[[x,-.08,-9.2-len,.02,.02],[x,-.08,-9.2-len*.5,.34,.36],[x,-.08,-9.2,.48,.5]],12,'rgba(255,139,53,.72)')}
+ if(effects&&p.ab&&p.engine>.85)for(const x of [-.88,.88]){if(!p.engines[x<0?0:1].health)continue;const len=3+6*clamp((p.engine-.85)/.15,0,1);tube(dst,[[x,-.08,-9.2-len,.02,.02],[x,-.08,-9.2-len*.5,.34,.36],[x,-.08,-9.2,.48,.5]],12,'rgba(255,139,53,.72)')}
  return dst;
 }
 function toggleWingFold(){

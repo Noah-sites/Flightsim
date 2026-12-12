@@ -1,7 +1,7 @@
 'use strict';
 // Instruments share real simulation state, not independent gauge animations.
 function cockpitData(air){
- return {ias:Math.round(air.ias*KT),alt:Math.round(p.y*3.28084),vs:Math.round(p.vy*196.85),hd:Math.round(p.hd)%360,mach:air.mach,engine:Math.round(p.engine*(1-(p.engineDamage||0))*(p.engineOut?(fighter()?0:.5):1)*100),pitch:p.pitch,roll:p.roll,g:p.g};
+ return {ias:Math.round(air.ias*KT),alt:Math.round(p.y*3.28084),vs:Math.round(p.vy*196.85),hd:Math.round(p.hd)%360,mach:air.mach,engine:Math.round(p.engine*(1-(p.engineDamage||0))*100),pitch:p.pitch,roll:p.roll,g:p.g};
 }
 function cockpitRect(x,y,w,h,fill,stroke='#4c5c65'){
  ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);ctx.strokeStyle=stroke;ctx.strokeRect(x,y,w,h);

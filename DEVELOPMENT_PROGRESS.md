@@ -7,7 +7,7 @@ Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewi
 - [x] 0.9.5 Sound
 - [x] 0.9.6 Performance
 - [x] 0.10.0 Suspension
-- [ ] 0.10.1 Engines
+- [x] 0.10.1 Engines
 - [ ] 0.10.2 Structures
 - [ ] 0.10.3 Replay
 - [ ] 0.11.0 Weather
@@ -31,3 +31,5 @@ Headless Chromium 158, 990×600 Canvas balanced, MTR 737 landing, median of 7 sy
 **0.9.6** Profiles on MTR showed repeated city mesh rebuilds and path projection dominating. Cached shared tints and visible chunks, direct path clipping, bounded terrain contact cache, cheaper particle and fragment loops. Same test Auto / 5 / 10 / 15 / 22 / 30 km ms: 63.3 / 11.1 / 49.2 / 70.9 / 83.8 / 89. Free / approach 3.5 / 2.5 ms. Load 1099 ms. Larger bounded mesh cache trades memory for CPU. No long-duration leak determination.
 
 **0.10.0** Left, nose and right meshes share per-leg wear, compression and separation with collision geometry. Braking transfers load and limits lateral grip. A missing assembly leads to belly slide on settling. Tested banked single-leg loss, all-leg separation, braking compression, 15 s takeoff roll on all four wheeled aircraft. Reduced spring model, flat runway surface.
+
+**0.10.1** Per-engine health, stress, localized strikes, smoke, audio, directional yaw and remaining thrust. Engine practice controls in Flight desk, no random failures. Chromium partial and total failure checks on each type plus both yaw directions. Shared throttle, simplified moments.

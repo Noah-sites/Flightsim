@@ -23,4 +23,10 @@ $('mixMaster').value=0;$('mixMaster').dispatchEvent(new Event('input'));check(le
 contact(11,7);check(p.legs[2].lost&&!p.legs[0].lost&&!p.broken,'single strut');
 contact(12);check(p.gearLost&&p.debris.length===3&&!p.broken,'gear separation');
 contact(1);p.brake=true;runSteps(45);check(p.legs[1].compression>p.legs[0].compression,'weight transfer');
-selectCamera(1);$('consoleDeck').hidden=true;draw();
+for(aircraft of planes){
+ reset('free');damageEngine(0,.25);check(p.engines[0].health===.75,'partial failure');
+ damageEngine(0,1);runSteps(180);check(p.engineOut&&p.engines.slice(1).every(e=>e.health===1),'isolated failure');
+ if(p.engines.length>1)check(p.yawRate<0,'asymmetry');
+}
+aircraft='737';reset('free');damageEngine(1,1);runSteps(120);check(p.yawRate>0,'right yaw');
+selectCamera(1);showPage('power');sync();draw();

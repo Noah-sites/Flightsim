@@ -143,6 +143,7 @@ function shearWing(side,hit,point){
  const cut=clamp(Math.abs(point[0]),root,span-.2);
  p.wingCuts??={};const old=p.wingCuts[side]??span;if(cut>=old-.15)return false;
  p.wingCuts[side]=cut;
+ if(!fighter()&&!floatplane())p.engines.forEach((e,i)=>{if(side*e.x>cut)damageEngine(i,1)});
  p.wingLoss=[-1,1].map(k=>clamp((span-(p.wingCuts[k]??span))/(span-root),0,1));
  const full=aircraftFaces({gear:false,effects:false});
  const faces=full.filter(f=>wingRegion(f.v)&&Math.sign(f.v.reduce((s,v)=>s+v[0],0))===side).flatMap(f=>{let v=clipWingPolygon(f.v,side,old,false);v=clipWingPolygon(v,side,cut,true);return v.length>=3?[{...f,v}]:[]});
@@ -153,7 +154,7 @@ function shearWing(side,hit,point){
 }
 function breakup(impactVelocity){
  if(p.broken)return;
- p.broken=true;p.engineOut=true;p.engineDamage=1;p.engine=0;
+ p.broken=true;damageAll(1);p.engine=0;
  const faces=damagedFaces(aircraftFaces({gear:!p.gearLost&&(p.gear||fighter()),effects:false}));
  const groups=new Map(),size=fighter()?1.7:3.8;
  for(const f of faces){const c=f.v.reduce((a,v)=>add(a,mul(v,1/f.v.length)),[0,0,0]);const key=c.map(x=>Math.floor(x/size)).join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
@@ -170,7 +171,7 @@ function breakup(impactVelocity){
 function crash(hit){
  if(rocket()){p.v=0;p.vy=0;p.engine=0;p.th=0;finish('Collision — '+hit);return}
  if(p.crashing)return;
- p.crashing=true;p.ap=false;p.ab=false;p.engineDamage=clamp((p.engineDamage||0)+Math.min(.85,p.v/180),0,1);if(p.engineDamage>.8)p.engineOut=true;
+ p.crashing=true;p.ap=false;p.ab=false;damageAll(Math.min(.85,p.v/180));
  const impactVelocity=(p.velocity||mul(p.forward,p.v)).slice();
  p.velocity=mul(impactVelocity,.45);p.crashSpin=25+Math.min(100,p.v*.4);
  impactFX([p.x,p.y+profile().height,p.z],impactVelocity);msg('CRASH — '+hit);
@@ -179,7 +180,7 @@ function crash(hit){
 function updateWreck(dt){
  if(p.broken){p.v=0;p.vy=0;p.engine=0;return;}
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt*1.5));
- const power=p.engine*(1-(p.engineDamage||0))*(p.engineOut?(fighter()?0:.5):1);
+ const power=p.engine*(1-(p.engineDamage||0));
  if(p.wreckRest&&power<.08)return;
  p.wreckRest=false;
  p.velocity=add(p.velocity,mul(p.forward,power*(fighter()?7.2:3.8)*dt));
@@ -280,6 +281,7 @@ function collisionStep(previous){
    p.x=q.center[0];p.y=q.center[1]-profile().height;p.z=q.center[2];
    p.forward=q.forward;p.right=q.right;p.up=q.up;attitude();
    if(hit.gear&&!rocket()&&p.gear&&hit.name==='mountain terrain'&&p.velocity[1]<0){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}
+   if(!rocket()&&engineContact(hit.contact)&&p.v<20){p.velocity=mul(p.velocity,-.18);p.v*=.18;p.th=0;return}
    crash(hit.name);return;
   }
  }

@@ -70,6 +70,7 @@ for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','stallr
  $('reverse').classList.toggle('active',p.reverse);
  $('reverse').textContent=p.reverse?'REVERSE ON':'REVERSE';
  $('trimread').textContent='TRIM '+p.trim.toFixed(1)+'°';
- $('engineread').textContent='ENGINE '+Math.round(p.engine*(1-(p.engineDamage||0))*(p.engineOut?(fighter()?0:.5):1)*100)+'%'+(p.engineOut?' · FAILURE':'');
+ $('engineread').textContent=powerReadout();
+ $('enginePanel').textContent=p.engines.map((e,i)=>'E'+(i+1)+'   '+Math.round(e.health*100)+'% health   /   '+Math.round(e.health*p.engine*100)+'% thrust').join('\n');
  $('inputread').textContent=padConnected?'GAMEPAD CONNECTED':mouseMode?'MOUSE YOKE ACTIVE':'KEYBOARD READY'}
 function finish(t){p.ended=true;msg(t)}

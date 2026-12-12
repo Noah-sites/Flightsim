@@ -52,7 +52,7 @@ function hardGearResponse(floor,relative=p.velocity,sideSpeed=0){
 function beginBellySlide(floor,deck=null){
  const sink=Math.max(0,-p.velocity[1]);
  if(sink>15||Math.abs(p.roll)>30||p.pitch< -15||p.pitch>23){crash('severe airframe impact');return true}
- p.bellySkid={deck:!!deck};p.initialGlide=null;p.rotationAssist=0;p.ap=false;p.ab=false;p.ground=false;p.touch=false;p.th=0;p.engine=0;p.gear=false;p.engineDamage=Math.max(p.engineDamage||0,.4);
+ p.bellySkid={deck:!!deck};p.initialGlide=null;p.rotationAssist=0;p.ap=false;p.ab=false;p.ground=false;p.touch=false;p.th=0;p.engine=0;p.gear=false;damageAll(.4);
  orient(p.hd,0);p.y=floor+bodyContactHeight()+.04;p.velocity[1]=0;p.v=Math.hypot(...p.velocity);p.vy=0;p.travel=unit(p.velocity);$('throttle').value=0;
  impactFX([p.x,floor+.1,p.z],p.velocity);msg('BELLY LANDING — sliding on the airframe.');return true;
 }

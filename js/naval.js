@@ -55,7 +55,7 @@ function updateCarrierDeck(dt,gp){
  if(d.catapult){d.speed=Math.min(82,d.speed+28*dt);d.heading=0}
  else if(d.parked)d.speed=0;
  else if(d.arrest)d.speed=Math.max(0,d.speed-24*dt);
- else{const yaw=strongest(axis('yawRight','yawLeft'),gp.yaw);d.heading+=yaw*dt*clamp(d.speed*.4,0,12);d.speed=Math.max(0,d.speed+(p.engine*7-.13-(brake?4:0))*dt)}
+ else{const yaw=strongest(axis('yawRight','yawLeft'),gp.yaw);d.heading+=yaw*dt*clamp(d.speed*.4,0,12);d.speed=Math.max(0,d.speed+(p.engine*(1-p.engineDamage)*7-.13-(brake?4:0))*dt)}
  if(p.wingsFolded)d.speed=Math.min(d.speed,12);
  const a=d.heading*rad;d.x+=Math.sin(a)*d.speed*dt;d.z+=Math.cos(a)*d.speed*dt;
  if(!d.catapult&&!d.arrest&&p.hook&&d.speed>10&&Math.abs(d.x)<24&&[-88,-74,-60,-46].some(w=>old-7<=w&&d.z-7>=w)){d.arrest=true;p.th=0;p.engine=0;$('throttle').value=0;msg('WIRE CAUGHT — arresting aircraft.')}

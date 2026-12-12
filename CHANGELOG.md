@@ -18,3 +18,7 @@ Profiles on MTR showed repeated city mesh rebuilds and path projection dominatin
 ## 0.10.0 — Split wheel contacts and model damped suspension
 
 Left, nose and right meshes share per-leg wear, compression and separation with collision geometry. Braking transfers load and limits lateral grip. A missing assembly leads to belly slide on settling. Tested banked single-leg loss, all-leg separation, braking compression, 15 s takeoff roll on all four wheeled aircraft. Reduced spring model, flat runway surface.
+
+## 0.10.1 — Model individual engine health and asymmetric power
+
+Per-engine health, stress, localized strikes, smoke, audio, directional yaw and remaining thrust. Engine practice controls in Flight desk, no random failures. Chromium partial and total failure checks on each type plus both yaw directions. Shared throttle, simplified moments.

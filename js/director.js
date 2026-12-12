@@ -39,7 +39,7 @@ $('capture').onclick=captureFlight;
 $('cutAP').onclick=()=>{p.ap=false;sync()};
 $('engage').onclick=()=>{toggleDirector(true);sync()};
 function directorReady(){
- return !rocket()&&!p.ground&&!p.water&&!p.ended&&!p.crashing&&!p.bellySkid&&!p.wingCuts&&!p.engineOut&&p.structuralDamage<.18&&p.stallLevel<.12&&Math.abs(p.roll)<65&&Math.abs(p.pitch)<40;
+ return !rocket()&&!p.ground&&!p.water&&!p.ended&&!p.crashing&&!p.bellySkid&&!p.wingCuts&&!p.engineOut&&p.engineDamage<.1&&p.structuralDamage<.18&&p.stallLevel<.12&&Math.abs(p.roll)<65&&Math.abs(p.pitch)<40;
 }
 function toggleDirector(apply=false){
  if(!apply&&p.ap){p.ap=false;return}
@@ -100,7 +100,7 @@ let deskFlight;
 function syncDesk(){
  $('deskButton').hidden=rocket();
  if(rocket()){$('consoleDeck').hidden=true;return}
- if(deskFlight!==p){deskFlight=p;startReport();captureFlight()}
+ if(deskFlight!==p){deskFlight=p;initPower();startReport();captureFlight()}
  renderReport();if(p.ap)$('throttle').value=p.th*100;
  $('guidance').textContent=p.ap?directorLabel():navTarget?'Waypoint · '+navTarget.name:'Manual flight · '+activeAirport().code;
 }
