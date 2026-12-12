@@ -70,7 +70,7 @@ function checkCarrierTouchdown(dt){
  // A pitched aircraft's wheels can extend below the nominal reference plane.
  // Detect actual wheel contact before the generic solid sweep can flag it.
  let lowest=0;
- if(p.gear&&fighter())for(const t of wheelTriangles[aircraft])for(const v of t.v){
+ if(p.gear&&fighter())for(const t of gearMesh(true))for(const v of t.v){
   lowest=Math.min(lowest,profile().height+p.right[1]*v[0]+p.up[1]*v[1]+p.forward[1]*v[2]);
  }
  const contactY=carrier.deck+(p.gear?Math.max(.18,-lowest+.09):fighter()?bodyContactHeight():0);
@@ -81,9 +81,9 @@ function checkCarrierTouchdown(dt){
  recordContact("CV-01",rel,Math.abs(heading),local[0],local[2],-50);
  p.x=v[0];p.y=contactY;p.z=v[2];
  if(!fighter()){crash('carrier deck impact');return true}
- if(!p.gear)return beginBellySlide(carrier.deck,carrier);
+ if(!p.gear||p.legs?.some(l=>l.lost))return beginBellySlide(carrier.deck,carrier);
  if(-rel[1]>6||Math.abs(p.roll)>12||Math.abs(heading)>12||p.pitch< -6||p.pitch>15||speed>94)return hardGearResponse(carrier.deck,rel,Math.sin(heading*rad)*speed+Math.abs(p.roll)*.45+Math.max(0,speed-94)*.5);
- p.y=carrier.deck;
+ loadStruts(-rel[1]*.5);p.y=carrier.deck;
  p.deck={x:local[0],z:local[2],heading,speed,catapult:false,arrest:false};p.ap=false;p.ground=true;p.touch=true;p.v=speed;p.vy=0;orient(q.hd+heading,0);p.th=0;p.engine=0;$('throttle').value=0;msg(p.hook?'DECK CONTACT — hold centerline for arresting wire.':'DECK CONTACT — hook up; brake or go around.');$('flightmode').textContent='CV-01 · DECK CONTACT';return true;
 }
 // Moving-frame sweep retains modeled ship solids, including island and cargo.
@@ -98,7 +98,7 @@ function navalCollisionStep(previous,next,radius){
   const parts=s.parts.filter(part=>!(s.carrier&&(p.deck||p.bellySkid?.deck||p.gearGroundResponse||previous.ground&&previous.center[1]>carrier.deck)&&part.base<carrier.deck)).map(part=>part.solid??=convexBridgePart(boxCollisionFaces(part),s.name,'box')).filter(o=>overlaps(o,bounds));
   if(!parts.length)continue;
   const body=rocket()?rocketStageTriangles[p.stage]:currentAirframeTriangles();
-  const tris=p.gear&&!p.deck?body.concat(wheelTriangles[aircraft]):body;
+  const tris=p.gear&&!p.deck?body.concat(gearMesh(true)):body;
   for(const t of tris){const moving=triangle(...t.v.map(v=>posePoint(v,a)),t.name);if(!moving)continue;const sweep=sweptBounds(moving,move,pad);for(const o of parts){if(!overlaps(o,sweep)||!sweptSAT(moving,o,move,pad))continue;const side=componentSide(t);if(side&&!rocket()){shearWing(side,s.name,t.v[0]);continue}p.deck=null;p.ground=false;crash(s.name+' collision');return true}}
  }
  return false;

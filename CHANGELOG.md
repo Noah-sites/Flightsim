@@ -14,3 +14,7 @@ Shared gesture-unlocked Web Audio, per-vehicle harmonics, filtered wind, rolling
 ## 0.9.6 — Reduce Canvas draw and collision overhead
 
 Profiles on MTR showed repeated city mesh rebuilds and path projection dominating. Cached shared tints and visible chunks, direct path clipping, bounded terrain contact cache, cheaper particle and fragment loops. Same test Auto / 5 / 10 / 15 / 22 / 30 km ms: 63.3 / 11.1 / 49.2 / 70.9 / 83.8 / 89. Free / approach 3.5 / 2.5 ms. Load 1099 ms. Larger bounded mesh cache trades memory for CPU. No long-duration leak determination.
+
+## 0.10.0 — Split wheel contacts and model damped suspension
+
+Left, nose and right meshes share per-leg wear, compression and separation with collision geometry. Braking transfers load and limits lateral grip. A missing assembly leads to belly slide on settling. Tested banked single-leg loss, all-leg separation, braking compression, 15 s takeoff roll on all four wheeled aircraft. Reduced spring model, flat runway surface.

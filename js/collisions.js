@@ -235,7 +235,7 @@ function collisionStep(previous){
  if(!nearGround&&!nearObject)return;
  const intact=rocket()?rocketStageTriangles[p.stage]:currentAirframeTriangles();
  const body=!p.wingCuts?intact:intact.flatMap(t=>{const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});
- const all=p.gear?body.concat(wheelTriangles[aircraft]):body;
+ const all=p.gear?body.concat(gearMesh(true)):body;
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation
  // is continuous, regardless of aircraft speed. Inflate only by the small angular error.

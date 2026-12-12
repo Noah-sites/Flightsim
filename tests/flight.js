@@ -20,4 +20,7 @@ contact(1);check(p.touch&&grade(p.log)>95,'soft landing');
 runSteps(510);check(!!JSON.parse(localStorage.getItem(logKey)).recent[0].landing,'journal');
 mixFlight();check(mixer.voices.length===5,'mixer');cue(500,.2,.3,true);
 $('mixMaster').value=0;$('mixMaster').dispatchEvent(new Event('input'));check(levels.Master===0,'mute');
-showPage('sound');sync();draw();
+contact(11,7);check(p.legs[2].lost&&!p.legs[0].lost&&!p.broken,'single strut');
+contact(12);check(p.gearLost&&p.debris.length===3&&!p.broken,'gear separation');
+contact(1);p.brake=true;runSteps(45);check(p.legs[1].compression>p.legs[0].compression,'weight transfer');
+selectCamera(1);$('consoleDeck').hidden=true;draw();

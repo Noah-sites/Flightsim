@@ -24,7 +24,7 @@ function afterStep(dt){
  if(rocket())return;
  const r=p.log;r.time+=dt;r.alt=Math.max(r.alt,p.y);r.speed=Math.max(r.speed,p.v);
  r.distance+=Math.hypot(p.x-r.x,p.z-r.z);r.x=p.x;r.z=p.z;
- r.lost=!!p.gearLost;r.crash=!!p.crashing;
+ r.lost=!!p.legs?.some(l=>l.lost);r.crash=!!p.crashing;
  r.damage=Math.max(r.damage,p.structuralDamage,p.engineDamage,p.gearWear||0,...(p.wingLoss||[]));
  if(p.gearGroundResponse)r.bounces++;
  if(!r.saved&&(p.ended||p.broken||p.wreckRest||r.landing&&r.time-r.last>4&&(p.ground||p.water||p.bellySkid)))saveReport();
