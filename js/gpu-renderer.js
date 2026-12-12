@@ -1,0 +1,71 @@
+'use strict';
+// Optional GPU backend. The Canvas flight view remains the input surface,
+// sky/HUD compositor and complete fallback. No external dependency.
+let gpu=null,gpuFrame=false,gpuDisabled=false,gpuMode='canvas';
+const gpuStats={draws:0,triangles:0,uploads:0};
+const gpuColors=new Map();
+function gpuColor(value){
+ if(gpuColors.has(value))return gpuColors.get(value);
+ let rgba;const hex=/^#([0-9a-f]{3,8})$/i.exec(value),rgb=/^rgba?\(([^)]+)\)$/.exec(value);
+ if(hex){let s=hex[1];if(s.length===3||s.length===4)s=[...s].map(c=>c+c).join('');rgba=[0,2,4,6].map(i=>i<s.length?parseInt(s.slice(i,i+2),16)/255:1)}
+ else if(rgb){const a=rgb[1].split(',').map(Number);rgba=[a[0]/255,a[1]/255,a[2]/255,a[3]??1]}
+ else rgba=[.5,.5,.5,1];
+ if(gpuColors.size>=2048)gpuColors.clear();gpuColors.set(value,rgba);return rgba;
+}
+function gpuInit(){
+ if(gpu||gpuDisabled)return gpu;
+ try{
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,depth:true});
+  if(!gl||typeof gl.createShader!=='function')throw Error('WebGL 2 unavailable');
+  function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+  const vs=shader(gl.VERTEX_SHADER,`#version 300 es
+precision highp float;
+in vec3 aPosition; in vec4 aColor;
+uniform vec3 uEye,uRight,uUp,uForward;
+uniform vec4 uProjection;
+out vec4 vColor;out float vDepth;
+void main(){vec3 d=aPosition-uEye;float z=dot(d,uForward);float x=dot(d,uRight),y=dot(d,uUp);gl_Position=vec4(x*uProjection.x,y*uProjection.y+z*uProjection.z,z-4.0,z);vDepth=z;vColor=aColor;}`);
+  const fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec4 vColor;in float vDepth;out vec4 frag;
+void main(){if(vDepth<2.0||vDepth>100000.0)discard;gl_FragDepth=log2(max(1.0,vDepth))/log2(100000.0);frag=vColor;}`);
+  const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  const pos=gl.getAttribLocation(program,'aPosition'),color=gl.getAttribLocation(program,'aColor');
+  const uniforms=Object.fromEntries(['Eye','Right','Up','Forward','Projection'].map(k=>[k,gl.getUniformLocation(program,'u'+k)]));
+  gpu={canvas,gl,program,pos,color,uniforms,stream:gl.createBuffer(),opaque:[],alpha:[],cache:new Map()};
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuDisabled=true;gpuFrame=false;gpu=null});
+  canvas.addEventListener('webglcontextrestored',()=>{gpuDisabled=false;gpu=null});
+  return gpu;
+ }catch(e){gpuDisabled=true;gpu=null;return null}
+}
+function gpuBegin(){
+ if(gpuMode!=='webgl'||rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))return false;
+ const g=gpuInit();if(!g)return false;const gl=g.gl;
+ g.opaque.length=0;g.alpha.length=0;gpuStats.draws=gpuStats.triangles=gpuStats.uploads=0;
+ gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.useProgram(g.program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
+ gl.uniform3f(g.uniforms.Eye,cam.x,cam.y,cam.z);gl.uniform3fv(g.uniforms.Right,cam.right);gl.uniform3fv(g.uniforms.Up,cam.up);gl.uniform3fv(g.uniforms.Forward,cam.forward);
+ gl.uniform4f(g.uniforms.Projection,2*F/W,2*F/H,1-2*cy/H,0);gpuFrame=true;return true;
+}
+function gpuAppend(out,v,color){
+ for(let i=1;i<v.length-1;i++)for(const q of [v[0],v[i],v[i+1]])out.push(q[0],q[1],q[2],color[0],color[1],color[2],color[3]);
+}
+function gpuPoly(v,color){
+ const rgba=gpuColor(color);if(!rgba.every(Number.isFinite)||v.length<3)return;
+ if(rgba[3]<.999){const depth=v.reduce((s,q)=>s+(q[0]-cam.x)*cam.forward[0]+(q[1]-cam.y)*cam.forward[1]+(q[2]-cam.z)*cam.forward[2],0)/v.length;gpu.alpha.push({v,color:rgba,depth})}
+ else gpuAppend(gpu.opaque,v,rgba);
+}
+function gpuBind(buffer){
+ const {gl,pos,color}=gpu;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(color);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(color,4,gl.FLOAT,false,28,12);
+}
+function gpuDraw(buffer,count){if(!count)return;gpuBind(buffer);gpu.gl.drawArrays(gpu.gl.TRIANGLES,0,count);gpuStats.draws++;gpuStats.triangles+=count/3}
+function gpuStream(data){if(!data.length)return;const g=gpu,gl=g.gl;gl.bindBuffer(gl.ARRAY_BUFFER,g.stream);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STREAM_DRAW);gpuStats.uploads++;gpuDraw(g.stream,data.length/7)}
+function gpuFinish(){
+ if(!gpuFrame||!gpu)return;const g=gpu,gl=g.gl;
+ gpuStream(g.opaque);g.alpha.sort((a,b)=>b.depth-a.depth);const alpha=[];
+ for(const f of g.alpha)gpuAppend(alpha,f.v,f.color);
+ gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gpuStream(alpha);gl.depthMask(true);
+ gpuFrame=false;ctx.drawImage(g.canvas,0,0,W,H);
+}

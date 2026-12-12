@@ -60,6 +60,7 @@ function drawFighterPanel(air){
 let lastHudSync=-Infinity;
 function syncRocketFrame(){if(performance.now()-lastHudSync>=100){lastHudSync=performance.now();syncRocket()}}
 function draw(){if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
+gpuBegin();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
 drawSceneryGround();drawMetroGround();drawWaterSurface();drawAirportGround();if(!rocket()){drawWaterWakes();drawWaterRipples()}
