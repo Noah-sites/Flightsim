@@ -32,12 +32,10 @@ function breakSurface(section,contact){
 }
 function bentAirframe(faces){
  if(p.lostTail)faces=faces.filter(f=>!p.lostTail[tailSurface(f.v)]);
- if(!p.wingCuts&&!p.dent)return faces;
+ if(!p.dent)return faces;
  return faces.map(f=>{
-  const side=Math.sign(f.v[0][0]),cut=p.wingCuts?.[side];
-  if(!p.dent&&(!cut||!wingRegion(f.v)))return f;
+  if(!f.v.some(v=>Math.hypot(v[0]-p.dent.point[0],v[1]-p.dent.point[1],v[2]-p.dent.point[2])<3))return f;
   return {...f,v:f.v.map(([x,y,z])=>{
-   if(cut&&wingRegion(f.v))y+=Math.max(0,Math.abs(x)-cut+1.3)**2*.13;
    if(p.dent){
     const [u,v,w]=p.dent.point;
     const depth=p.dent.depth*clamp(1-Math.hypot(x-u,y-v,z-w)/3,0,1);

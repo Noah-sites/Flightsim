@@ -73,8 +73,8 @@ function checkCarrierTouchdown(dt){
  if(p.gear&&fighter())for(const t of gearMesh(true))for(const v of t.v){
   lowest=Math.min(lowest,profile().height+p.right[1]*v[0]+p.up[1]*v[1]+p.forward[1]*v[2]);
  }
- const contactY=carrier.deck+(p.gear?Math.max(.18,-lowest+.09):fighter()?bodyContactHeight():0);
- if(p.ground||p.water||p.crashing||p.velocity[1]>=0||p.y<carrier.deck-.1||p.y+p.velocity[1]*dt>contactY)return false;
+ const contactY=carrier.deck+(p.gear?Math.max(.18,-lowest+.09):fighter()?bellyContactHeight():0);
+ if(p.ground||p.water||p.crashing||p.velocity[1]>=0||p.y<carrier.deck-(p.gear?.1:5)||p.y+p.velocity[1]*dt>contactY)return false;
  const t=clamp((contactY-p.y)/(p.velocity[1]*dt),0,1),q=shipPose(carrier),v=[p.x+p.velocity[0]*dt*t,carrier.deck,p.z+p.velocity[2]*dt*t],local=shipLocal(q,v);
  if(!deckArea(local[0],local[2],3))return false;
  const rel=add(p.velocity,mul(q.velocity,-1)),speed=Math.hypot(rel[0],rel[2]),heading=((p.hd-q.hd+540)%360)-180;

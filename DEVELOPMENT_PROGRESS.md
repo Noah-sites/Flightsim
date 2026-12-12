@@ -71,3 +71,6 @@ One headless benchmark per revision, same setup as above. Host variance is consi
 - Chromium real-time desktop and touch layouts at 1440×960, 1024×768 and 390×844. Exercised minimap selection, time controls, fullscreen, replay and input. Physical iPad Safari, native gamepads and audible sound balance remain unverified.
 
 Priorities: profile iPad Safari on hardware, reduce short-range draw and initial load costs, then tune crosswind and high-sink-rate handling with pilot feedback.
+
+## v0.12.1 — playtest feedback
+Reworked belly landing into a gravity/contact impulse and friction model, using the actual skin height rather than wheel reference; preserves pitch and roll, rebounds, emits contact sparks and accumulates damage. Restored original-mesh wing clipping before cosmetic dents and removed exaggerated fracture bending; detached sections retain angular momentum with centered fragments. Validation pending.

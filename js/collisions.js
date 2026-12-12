@@ -144,7 +144,8 @@ function clipWingPolygon(v,side,cut,outer){
  const out=[];for(let i=0;i<v.length;i++){const a=v[i],b=v[(i+1)%v.length],da=fractureDistance(a,side,cut),db=fractureDistance(b,side,cut),inside=outer?da>=0:da<=0,next=outer?db>=0:db<=0;if(inside)out.push(a);if(inside!==next)out.push(a.map((x,k)=>mix(x,b[k],da/(da-db))))}return out;
 }
 function wingRegion(v){if(hornet())return hornetWingFaces.concat(hornetTips,hornetFoldedTips).some(f=>f.v===v);if(floatplane())return beaverWingFaces.some(f=>f.v===v);if(concorde())return concordeWingFaces.some(f=>f.v===v);return v.some(q=>Math.abs(q[0])>(fighter()?1.4:3.4))&&v.every(q=>q[2]>(fighter()?-4.1:-9))}
-function damagedFaces(faces){faces=bentAirframe(faces);if(!p.wingCuts)return faces;return faces.flatMap(f=>{if(!wingRegion(f.v))return [f];const side=Math.sign(f.v.reduce((s,v)=>s+v[0],0)),cut=p.wingCuts[side];if(cut==null)return [f];const v=clipWingPolygon(f.v,side,cut,false);return v.length>=3?[{...f,v}]:[]})}
+// Clip the original mesh first. Deformation changes vertex identity and must never precede fracture classification.
+function damagedFaces(faces){if(p.wingCuts)faces=faces.flatMap(f=>{if(!wingRegion(f.v))return [f];const side=Math.sign(f.v.reduce((s,v)=>s+v[0],0)),cut=p.wingCuts[side];if(cut==null)return [f];const v=clipWingPolygon(f.v,side,cut,false);return v.length>=3?[{...f,v}]:[]});return bentAirframe(faces)}
 function shearWing(side,hit,point){
  if(!side)return false;
  const span=floatplane()?7.3:concorde()?12.8:hornet()?6.8:fighter()?4.95:17.9,root=floatplane()?.55:concorde()?1.1:fighter()?.8:1.4;
@@ -155,7 +156,7 @@ function shearWing(side,hit,point){
  p.wingLoss=[-1,1].map(k=>clamp((span-(p.wingCuts[k]??span))/(span-root),0,1));
  const full=aircraftFaces({gear:false,effects:false});
  const faces=full.filter(f=>wingRegion(f.v)&&Math.sign(f.v.reduce((s,v)=>s+v[0],0))===side).flatMap(f=>{let v=clipWingPolygon(f.v,side,old,false);v=clipWingPolygon(v,side,cut,true);return v.length>=3?[{...f,v}]:[]});
- separateSection(faces,[side*(cut+old)/2,0,0],add(mul(p.right,side*2),mul(p.up,-1.2)));
+ if(faces.length){const verts=faces.flatMap(f=>f.v),center=verts.reduce((a,v)=>add(a,mul(v,1/verts.length)),[0,0,0]);separateSection(faces,center,add(mul(p.right,side*2.8),mul(p.up,-1.2)));const fragment=p.debris.at(-1);fragment.spin=fragment.spin.map(v=>clamp(v,-1.7,1.7));}
  p.ap=false;msg('WING FRACTURE — '+hit);return true;
 }
 function breakup(impactVelocity){
@@ -238,7 +239,7 @@ function collisionStep(previous){
  const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?rocketHalf()+12:floatplane()?9:concorde()?34:hornet()?11:fighter()?9:21;
  if(navalCollisionStep(previous,next,radius))return;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
- const terrainTris=airportCollisionTerrain(previous,next)?[]:terrainTrianglesIn(envelope);
+ const terrainTris=p.bellySkid||airportCollisionTerrain(previous,next)?[]:terrainTrianglesIn(envelope);
  const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||visitMetroWorld(bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
  const nearGround=envelope.lo[1]<0,nearObject=visitWorld(envelope,()=>true);
  if(!nearGround&&!nearObject)return;
@@ -253,7 +254,7 @@ function collisionStep(previous){
   const a=interpolatePose(previous,next,i/n),b=interpolatePose(previous,next,(i+1)/n),mid=interpolatePose(previous,next,(i+.5)/n);
   mid.center=a.center;
   const move=add(b.center,mul(a.center,-1));
-  if(nearGround&&!p.ground&&!previous.ground&&!p.water&&!p.bellySkid&&!p.tailContact&&!p.gearGroundResponse){
+  if(nearGround&&!p.ground&&!previous.ground&&!p.water&&!p.bellySkid&&!p.tailContact&&!p.gearGroundResponse&&!(!p.gear&&airportAt(p.x,p.z,2)&&p.y> -5)){
    for(const t of body){
  const contact=t.v.find(v=>[posePoint(v,a),posePoint(v,b)].some(q=>q[1]<-CONTACT&&waterAt(q[0],q[2])===null));
  if(!contact)continue;

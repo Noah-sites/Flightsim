@@ -24,9 +24,9 @@ for(aircraft of ['737','concorde','f16','hornet']){
 aircraft='hornet';reset('carrierLaunch');p.th=1;runSteps(240);launchCatapult();runSteps(600);check(!p.ground&&!p.crashing,'catapult');result.deck=[p.ground,p.crashing,p.y,p.deck?.speed];draw();
 aircraft='rocket';reset('launch');draw();igniteRocket();runSteps(1000);draw();result.rocket=[p.ground,p.y,p.ended];separateRocket();draw();toggleOrbitMap();draw();result.orbit=[p.stage,orbitMapOpen];check(!p.ended&&p.stage===1&&orbitMapOpen,'launch and orbit map');
 toggleOrbitMap();p.y+=150000;draw();toggleOrbitMap();draw();
-aircraft='737';reset('landing');p.initialGlide=null;p.gear=false;p.y=0;p.z=380;p.velocity=[0,-2,64];
+aircraft='737';reset('landing');p.initialGlide=null;p.gear=false;p.y=bellyContactHeight()+.005;p.z=380;p.velocity=[0,-2,64];
 damageEngine(0,1);runSteps(1);check(p.bellySkid&&!p.broken,'engine out belly landing');
-runSteps(1200);check(p.ended&&p.bellySkid.stopped,'skid stop');
+runSteps(3600);check(p.ended&&p.bellySkid.stopped,'skid stop');
 for(const a of airports){
  selectedAirport=a.id;reset('landing');check(p.y>a.elev&&p.z<a.z,'airport spawn');
  p.initialGlide=null;p.y=a.elev+.01;p.z=a.z+250;p.velocity=[0,-1,70];p.v=70;orient(0,0);p.travel=unit(p.velocity);

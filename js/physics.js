@@ -74,7 +74,7 @@ function angularStep(rate,target,dt,axis,authority){
 function update(dt,framePad){
  if(!paused&&!p.ended)advanceNaval(dt);p.gearGroundResponse=false;p.tailContact=false;
  if(rocket()){updateRocket(dt,framePad);return}
- updateWeather(dt);suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
+ updateWeather(dt);suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt,framePad);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
  const gp=framePad||gamepad();
  if(paused||p.ended)return;
  if(!p.ground)relativeFlow();
@@ -224,5 +224,5 @@ function update(dt,framePad){
 
  }if(fighter()||concorde()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
 if(p.ground){p.vy=0;if(!p.wingsFolded&&!p.touch&&p.v>profile().rotation&&p.pitch>5&&effectivePower>.4&&!brake){p.ground=false;p.y=runwayGround(p).elev+runwayRotationClearance();p.groundAirport=null;p.pitchRate=0;p.rotationAssist=4;p.travel=unit([Math.sin(p.hd*rad),.04,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
-else{p.vy=p.velocity[1];if(checkCarrierTouchdown(dt))return;if(runwayContact(dt))return;if(checkWaterImpact(dt))return;p.y+=p.vy*dt;if(p.y<=0){if(p.gear&&!floatplane()&&waterAt(p.x,p.z)===null){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}p.y=0;crash('terrain impact')}}
+else{p.vy=p.velocity[1];if(checkCarrierTouchdown(dt))return;if(runwayContact(dt))return;if(checkWaterImpact(dt))return;p.y+=p.vy*dt;if(p.y<=0){if(p.gear&&!floatplane()&&waterAt(p.x,p.z)===null){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}if(!p.gear&&!floatplane()&&airportAt(p.x,p.z,2)&&p.y> -5){/* wheel reference may be below the runway until skin contact */}else{p.y=0;crash('terrain impact')}}}
 if(p.ground){p.x+=(Math.sin(p.hd*rad)*p.v+p.right[0]*p.tireSlip)*dt;p.z+=(Math.cos(p.hd*rad)*p.v+p.right[2]*p.tireSlip)*dt}else{p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt}if(p.ground){const a=runwayGround(p),[u,v]=airportLocal(a,p.x,p.z);if(Math.abs(u)>a.width/2+6&&p.v>15)crash('runway excursion');if((v>a.length||v< -10)&&p.v>8)crash('runway overrun');}if(!p.crashing&&p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y-activeAirport().elev>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
