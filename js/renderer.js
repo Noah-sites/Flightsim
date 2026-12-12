@@ -14,7 +14,8 @@ function drawWorldLandmarks(){
 const cloudHash=(x,z,k)=>{const n=Math.sin(x*127.1+z*311.7+k*74.7)*43758.5453;return n-Math.floor(n)};
 function drawClouds(){
  const cell=3400,ix=Math.floor(cam.x/cell),iz=Math.floor(cam.z/cell),visible=[];
- for(let x=ix-5;x<=ix+5;x++)for(let z=iz-5;z<=iz+5;z++)for(let layer=0;layer<3;layer++){
+ const cloudRange=graphicQuality().cloud;
+ for(let x=ix-cloudRange;x<=ix+cloudRange;x++)for(let z=iz-cloudRange;z<=iz+cloudRange;z++)for(let layer=0;layer<3;layer++){
   const k=layer*20;if(cloudHash(x,z,k)<.34)continue;
   const px=(x+.15+.7*cloudHash(x,z,k+1))*cell,pz=(z+.15+.7*cloudHash(x,z,k+2))*cell;
   const py=[2100,5100,10500][layer]+cloudHash(x,z,k+3)*900;
@@ -86,10 +87,10 @@ function drawImpactFX(){for(const f of p.impactFX||[]){const q=trans(f.pos);if(q
 const gpuTreeChunks=new Map();
 for(const t of trees){const i=Math.floor(t.x/500),j=Math.floor(t.z/500),key=i+','+j;if(!gpuTreeChunks.has(key))gpuTreeChunks.set(key,{x:i*500+250,z:j*500+250,trees:[]});gpuTreeChunks.get(key).trees.push(t)}
 function drawWorldScenery(){
- if(!gpuFrame){buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){const d=Math.hypot(t.x-cam.x,t.z-cam.z);if(d>2200)continue;const q=trans([t.x,(t.base||0)+t.h*.5,t.z]);if(q[2]+t.h<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+t.h||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+t.h)continue;drawSceneryTree(t)};return}
- for(const b of buildings){if(Math.hypot(b.x-p.x,b.z-p.z)>9000)continue;gpuStatic(b,()=>gpuBoxFaces(b));if(Math.hypot(b.x-p.x,b.z-p.z)<520)drawMetroPart(b,true,true)}
+ if(!gpuFrame){buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){const d=Math.hypot(t.x-cam.x,t.z-cam.z);if(d>graphicQuality().tree)continue;const q=trans([t.x,(t.base||0)+t.h*.5,t.z]);if(q[2]+t.h<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+t.h||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+t.h)continue;drawSceneryTree(t)};return}
+ for(const b of buildings){if(Math.hypot(b.x-p.x,b.z-p.z)>9000)continue;gpuStatic(b,()=>gpuBoxFaces(b));if(Math.hypot(b.x-p.x,b.z-p.z)<graphicQuality().detail)drawMetroPart(b,true,true)}
  for(const c of gpuTreeChunks.values()){
-  if(Math.hypot(c.x-cam.x,c.z-cam.z)>2550)continue;
+  if(Math.hypot(c.x-cam.x,c.z-cam.z)>graphicQuality().tree+350)continue;
   const q=trans([c.x,15,c.z]);if(q[2]<-400||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+500||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+500)continue;
   gpuStatic(c,()=>gpuCaptureFaces(()=>{for(const t of c.trees)drawSceneryTree(t)}));
  }

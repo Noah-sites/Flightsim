@@ -90,5 +90,6 @@ window.addEventListener('blur',()=>{clearMapPointers();neutral();document.queryS
 const renderMode=$('renderMode');
 try{gpuMode=localStorage.getItem('flightsim-renderer')==='webgl'?'webgl':'canvas'}catch{}
 renderMode.value=gpuMode;
+const qualitySelect=$('graphicsQuality');try{const saved=localStorage.getItem('flightsim-quality');if(saved in graphicPresets)graphicsQuality=saved}catch{}qualitySelect.value=graphicsQuality;qualitySelect.onchange=()=>{graphicsQuality=qualitySelect.value in graphicPresets?qualitySelect.value:'balanced';try{localStorage.setItem('flightsim-quality',graphicsQuality)}catch{}qualitySelect.blur()};
 renderMode.onchange=()=>{gpuMode=renderMode.value==='webgl'?'webgl':'canvas';try{localStorage.setItem('flightsim-renderer',gpuMode)}catch{}if(gpuMode==='webgl'){gpuDisabled=false;gpuError=''}renderMode.blur()};
 drawSettings();reset();draw();requestAnimationFrame(loop);

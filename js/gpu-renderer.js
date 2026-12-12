@@ -3,6 +3,13 @@
 // sky/HUD compositor and complete fallback. No external dependency.
 let gpu=null,gpuFrame=false,gpuDisabled=false,gpuMode='canvas',gpuCapture=null,gpuUsed=false,gpuError='';
 const gpuStats={draws:0,triangles:0,uploads:0};
+const graphicPresets={
+ low:{terrain:8500,city:7800,near:1650,far:6000,road:3600,roadDetail:1250,tree:1200,detail:230,cloud:3,water:140},
+ balanced:{terrain:14500,city:11000,near:3300,far:8500,road:6500,roadDetail:2600,tree:2200,detail:520,cloud:5,water:600},
+ high:{terrain:18000,city:13500,near:4300,far:10500,road:8500,roadDetail:3400,tree:3200,detail:780,cloud:5,water:600}
+};
+let graphicsQuality='balanced';
+function graphicQuality(){return graphicPresets[graphicsQuality]||graphicPresets.balanced}
 const gpuColors=new Map();
 function gpuColor(value){
  if(gpuColors.has(value))return gpuColors.get(value);
@@ -70,7 +77,7 @@ function gpuFinish(){
  gpuFrame=false;ctx.drawImage(g.canvas,0,0,W,H);
 }
 
-const GPU_CACHE_BYTES=64*1024*1024,GPU_CACHE_COUNT=240;
+const GPU_CACHE_BYTES=64*1024*1024,GPU_CACHE_COUNT=480;
 function gpuStatic(key,makeFaces){
  if(!gpuFrame||!gpu)return false;
  const g=gpu,gl=g.gl;let entry=g.cache.get(key);

@@ -134,7 +134,7 @@ function drawWaterSurface(){
  const distance=clamp(cam.y*3+900,1000,4200),step=cam.y>1100?105:cam.y>300?72:44;
  const minX=Math.floor((cam.x-distance)/step)*step,minZ=Math.floor((cam.z-distance)/step)*step;
  // Bounded local grid; far water retains its static base tint.
- let count=0;for(let x=minX;x<=cam.x+distance&&count<600;x+=step)for(let z=minZ;z<=cam.z+distance&&count<600;z+=step){
+ const limit=graphicQuality().water;let count=0;for(let x=minX;x<=cam.x+distance&&count<limit;x+=step)for(let z=minZ;z<=cam.z+distance&&count<limit;z+=step){
   if(Math.hypot(x-cam.x,z-cam.z)>distance)continue;
   const q=trans([x,0,z]);if(q[2]<10||Math.abs(q[0])>q[2]*W/(2*F)+step)continue;
   // Most of the world is land. Skip points outside known lake bounds
