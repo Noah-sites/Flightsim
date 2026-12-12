@@ -49,17 +49,17 @@ function drawArch(){
    and depth-sorted as a single mesh batch rather than per individual structure. */
 const landmarks=[];
 function landmark(name,x,z,scale,build){
- const faces=[];const emit=(v,color)=>faces.push({v:v.map(q=>[x+q[0]*scale,q[1]*scale,z+q[2]*scale]),color});
- const box=(x,y,z,w,h,d,c)=>{const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],e=[x+w/2,y,z+d/2],g=[x-w/2,y,z+d/2],top=v=>[v[0],v[1]+h,v[2]];for(const [u,v] of [[a,b],[b,e],[e,g],[g,a]])emit([u,v,top(v),top(u)],c);emit([a,b,e,g].map(top),c)};
+ const faces=[],collisionParts=[];const emit=(v,color)=>faces.push({v:v.map(q=>[x+q[0]*scale,q[1]*scale,z+q[2]*scale]),color});
+ const box=(x,y,z,w,h,d,c)=>{const first=faces.length;const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],e=[x+w/2,y,z+d/2],g=[x-w/2,y,z+d/2],top=v=>[v[0],v[1]+h,v[2]];for(const [u,v] of [[a,b],[b,e],[e,g],[g,a]])emit([u,v,top(v),top(u)],c);emit([a,b,e,g].map(top),c);if(name==='Golden Gate Bridge')collisionParts.push({kind:'box',first,end:faces.length})};
  const tower=(x,z,rings,c,n=12)=>{const rr=rings.map(([y,r,dx=0,dz=0])=>Array.from({length:n},(_,i)=>{let a=i*Math.PI*2/n;return[x+dx+r*Math.cos(a),y,z+dz+r*Math.sin(a)]}));for(let j=0;j<rr.length-1;j++)for(let i=0;i<n;i++)emit([rr[j][i],rr[j][(i+1)%n],rr[j+1][(i+1)%n],rr[j+1][i]],c);emit(rr[rr.length-1],c)};
- const beam=(a,b,r,c,n=6)=>{let d=unit(add(b,mul(a,-1))),u=unit(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u);let ring=p=>Array.from({length:n},(_,i)=>add(p,add(mul(u,r*Math.cos(i*2*Math.PI/n)),mul(v,r*Math.sin(i*2*Math.PI/n)))));let aa=ring(a),bb=ring(b);for(let i=0;i<n;i++)emit([aa[i],aa[(i+1)%n],bb[(i+1)%n],bb[i]],c);emit(bb,c)};
+ const beam=(a,b,r,c,n=6)=>{const first=faces.length;let d=unit(add(b,mul(a,-1))),u=unit(cross(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),v=cross(d,u);let ring=p=>Array.from({length:n},(_,i)=>add(p,add(mul(u,r*Math.cos(i*2*Math.PI/n)),mul(v,r*Math.sin(i*2*Math.PI/n)))));let aa=ring(a),bb=ring(b);for(let i=0;i<n;i++)emit([aa[i],aa[(i+1)%n],bb[(i+1)%n],bb[i]],c);emit(bb,c);if(name==='Golden Gate Bridge')collisionParts.push({kind:'cable',first,end:faces.length})};
  const dome=(x,y,z,r,h,c)=>tower(x,z,[[y,r*.86],[y+h*.20,r],[y+h*.53,r*.87],[y+h*.80,r*.48],[y+h,0]],c,20);
  const clock=(x,y,z,r,c)=>{let points=Array.from({length:20},(_,i)=>[x+r*Math.cos(i*2*Math.PI/20),y+r*Math.sin(i*2*Math.PI/20),z]);emit(points,c);beam([x,y,z-.2],[x,y+r*.72,z-.2],.55,'#343a3e');beam([x,y,z-.2],[x+r*.51,y+r*.18,z-.2],.55,'#343a3e')};
  build({emit,box,tower,beam,dome,clock});
  const target=landmarkDimensions[name];if(!target)throw new Error('Missing landmark scale: '+name);scaleSiteMesh(faces,x,z,target,scale);
  let height=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>v[1]))));
  let radius=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>Math.hypot(v[0]-x,v[2]-z)))));
- landmarks.push({name,x,z,height,radius,faces});
+ landmarks.push({name,x,z,height,radius,faces,collisionParts});
 }
 const stone='#d3b991',white='#e8e5db',steel='#b8c8d3',green='#79a690';
 function lattice({beam,box},h,b,c,accent=c){

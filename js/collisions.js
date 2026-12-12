@@ -36,8 +36,27 @@ function boxCollisionFaces(b){
  return [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]].map(ids=>({v:ids.map(i=>v[i])}));
 }
 function treeFace(t){const y=t.base||0,r=t.h*.22;return [[t.x-r,y,t.z],[t.x+r,y,t.z],[t.x,y+t.h,t.z]]}
-const worldTriangles=[...trianglesFrom(padFaces,'launch complex'),...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.flatMap(l=>trianglesFrom(l.faces,l.name)),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
-const collisionBVH=buildBVH(worldTriangles);
+// Exact convex parts generated from the scaled visual faces. No cable is dropped.
+function convexBridgePart(faces,name,kind){
+ const v=[],normals=[],edges=[],planes=[],seen=new Set();
+ for(const f of faces){for(const q of f.v){const key=q.join(',');if(!seen.has(key)){seen.add(key);v.push(q)}}
+  const n=cross(add(f.v[1],mul(f.v[0],-1)),add(f.v[2],mul(f.v[0],-1)));if(Math.hypot(...n)>1e-8)normals.push(unit(n));
+  for(let i=0;i<f.v.length;i++)edges.push(add(f.v[(i+1)%f.v.length],mul(f.v[i],-1)));
+ }
+ const center=v.reduce((s,q)=>add(s,mul(q,1/v.length)),[0,0,0]);
+ const uniqueAxis=(list,raw)=>{const len=Math.hypot(...raw);if(len<1e-8)return;const u=mul(raw,1/len);if(!list.some(a=>Math.abs(dot(a,u))>1-1e-9))list.push(u)};
+ const axes=[],edgeAxes=[];for(const n of normals)uniqueAxis(axes,n);for(const e of edges)uniqueAxis(edgeAxes,e);
+ // Projection ranges of the static convex solid are reusable. Both signs of
+ // each face normal give supporting planes for contact clipping.
+ for(const n of axes){const values=v.map(q=>dot(q,n));planes.push({n,d:Math.max(...values)},{n:mul(n,-1),d:-Math.min(...values)})}
+ return {kind,name,v,axes,edgeAxes,planes,center,faces,...boundsOf(v)};
+}
+const bridgeParts=[],bridgeTriangleFaces=[];
+for(const l of landmarks){if(!l.collisionParts.length)continue;const used=new Set();for(const part of l.collisionParts){const fs=l.faces.slice(part.first,part.end);bridgeParts.push(convexBridgePart(fs,l.name,part.kind));for(let i=part.first;i<part.end;i++)used.add(i)}bridgeTriangleFaces.push(...l.faces.filter((f,i)=>!used.has(i)))}
+const worldTriangles=[...trianglesFrom(padFaces,'launch complex'),...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.filter(l=>!l.collisionParts.length).flatMap(l=>trianglesFrom(l.faces,l.name)),...trianglesFrom(bridgeTriangleFaces,'Golden Gate Bridge'),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
+const collisionBVH=buildBVH(worldTriangles.concat(bridgeParts));
+// Debris retains the original surface tests; expand only nearby bridge parts.
+function visitSurfaceWorld(b,fn){return visitBVH(collisionBVH,b,o=>o.kind?(o.surfaceTriangles??=trianglesFrom(o.faces,o.name)).some(t=>overlaps(t,b)&&fn(t)):fn(o))}
 // Low-poly aircraft proxies; world obstacles retain their exact mesh.
 function proxyMesh(isJet){
  const out=[];
@@ -61,19 +80,46 @@ function activeTriangle(t){return !p.lostWings?.includes(componentSide(t))}
 const wheelTriangles={beaver:[],concorde:trianglesFrom(concordeGear,'gear'),'737':trianglesFrom(gearFaces,'gear'),f16:trianglesFrom(f16Gear,'gear'),rocket:[]};
 // Exact continuous separating-axis test for two triangles when one translates.
 // Extra in-plane axes also handle coplanar contact and thin wing/fin surfaces.
-function sweptTriangle(a,b,d,pad=CONTACT){
+// Swept separating-axis intervals: continuous over the entire translation.
+// Convex prisms use their actual face and edge directions, not inflated boxes.
+function sweptSAT(a,b,d,pad=CONTACT){
  let enter=0,exit=1;
- const axes=[a.n,b.n];
- for(const e of a.e){axes.push(cross(a.n,e));for(const f of b.e)axes.push(cross(e,f))}
- for(const e of b.e)axes.push(cross(b.n,e));
+ const axes=b.kind?[a.n,...b.axes]:[a.n,b.n];
+ for(const e of a.e){
+  axes.push(cross(a.n,e));
+  for(const edge of (b.kind?b.edgeAxes:b.e))axes.push(cross(e,edge));
+ }
+ if(!b.kind)for(const e of b.e)axes.push(cross(b.n,e));
  for(const raw of axes){
   const len=Math.hypot(...raw);if(len<1e-9)continue;
   const u=mul(raw,1/len),av=a.v.map(v=>dot(v,u)),bv=b.v.map(v=>dot(v,u));
   const low=Math.min(...bv)-Math.max(...av)-pad,high=Math.max(...bv)-Math.min(...av)+pad,vel=dot(d,u);
-  if(Math.abs(vel)<1e-9){if(low>0||high<0)return false;continue}
-  const t0=low/vel,t1=high/vel;enter=Math.max(enter,Math.min(t0,t1));exit=Math.min(exit,Math.max(t0,t1));if(enter>exit)return false;
+  if(Math.abs(vel)<1e-9){if(low>0||high<0)return null;continue}
+  const t0=low/vel,t1=high/vel;enter=Math.max(enter,Math.min(t0,t1));exit=Math.min(exit,Math.max(t0,t1));if(enter>exit)return null;
  }
- return true;
+ return {time:enter,exit};
+}
+function sweptTriangle(a,b,d,pad=CONTACT){return sweptSAT(a,b,d,pad)!==null}
+function clipConvexContact(v,part,pad){
+ let out=v;
+ for(const {n,d} of part.planes){
+  if(!out.length)break;const next=[];
+  for(let i=0;i<out.length;i++){
+   const a=out[i],b=out[(i+1)%out.length],da=dot(a,n)-d-pad,db=dot(b,n)-d-pad;
+   if(da<=0)next.push(a);if((da<=0)!==(db<=0))next.push(a.map((x,k)=>mix(x,b[k],da/(da-db))));
+  }
+  out=next;
+ }
+ return out;
+}
+function obstacleContact(moving,o,move,hit,pad){
+ if(!o.kind)return o.v.reduce((s,v)=>add(s,mul(v,1/3)),[0,0,0]);
+ // Take the actual clipped contact polygon at first impact. Small numeric
+ // tolerance accommodates the conservative rotational envelope.
+ const v=moving.v.map(q=>add(q,mul(move,Math.min(hit.exit,hit.time+1e-6))));
+ const clipped=clipConvexContact(v,o,pad+1e-6);
+ if(clipped.length)return clipped.reduce((s,q)=>add(s,mul(q,1/clipped.length)),[0,0,0]);
+ return v.reduce((best,q)=>Math.hypot(...add(q,mul(o.center,-1)))<Math.hypot(...add(best,mul(o.center,-1)))?q:best,v[0]);
 }
 function pose(){return {center:[p.x,p.y+profile().height,p.z],right:p.right.slice(),up:p.up.slice(),forward:p.forward.slice(),ground:p.ground}}
 function interpolatePose(a,b,t){
@@ -160,7 +206,7 @@ function updateDebris(dt){
  d.velocity=mul(add(d.velocity,[0,-9.81*dt,0]),Math.exp(-dt*.35));
  const move=mul(d.velocity,dt),radius=Math.min(2,d.radius||.35);
  const envelope=sweptBounds({lo:previous.map(x=>x-radius),hi:previous.map(x=>x+radius)},move);
- let obstacle=null;visitBVH(collisionBVH,envelope,t=>{const dist=dot(add(previous,mul(t.v[0],-1)),t.n),vn=dot(move,t.n);if(Math.abs(vn)<1e-8)return false;const time=-dist/vn;if(time<0||time>1)return false;const q=add(previous,mul(move,time));if(!t.e.every((e,i)=>dot(cross(e,add(q,mul(t.v[i],-1))),t.n)>=-radius*Math.hypot(...e)))return false;obstacle={t,time};return true});
+ let obstacle=null;visitSurfaceWorld(envelope,t=>{const dist=dot(add(previous,mul(t.v[0],-1)),t.n),vn=dot(move,t.n);if(Math.abs(vn)<1e-8)return false;const time=-dist/vn;if(time<0||time>1)return false;const q=add(previous,mul(move,time));if(!t.e.every((e,i)=>dot(cross(e,add(q,mul(t.v[i],-1))),t.n)>=-radius*Math.hypot(...e)))return false;obstacle={t,time};return true});
  if(obstacle){const n=obstacle.t.n;d.center=add(previous,mul(move,Math.max(0,obstacle.time-.02)));impactFX(d.center,d.velocity);d.velocity=mul(add(d.velocity,mul(n,-1.35*dot(d.velocity,n))),.65)}else d.center=add(previous,move);
  const localFloor=floor-terrainHeight(previous[0],previous[2])+terrainHeight(d.center[0],d.center[2]);
  const water=waterAt(d.center[0],d.center[2]);if(water!==null&&d.center[1]<=water+radius){if(!d.wet){d.wet=true;splashWater([d.center[0],water,d.center[2]],d.velocity,.45)}d.velocity=mul(d.velocity,Math.exp(-dt*4));d.velocity[1]=Math.min(-.25,d.velocity[1]);if(d.center[1]<water-8){d.rest=true;continue}}
@@ -183,7 +229,7 @@ function collisionStep(previous){
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation
  // is continuous, regardless of aircraft speed. Inflate only by the small angular error.
- const n=Math.max(1,Math.min(p.wingCuts?2:8,Math.ceil(change/(.35*rad)))),rotPad=2*radius*Math.sin(change/(4*n))+CONTACT;
+ const n=Math.max(1,Math.min(32,Math.ceil(change/(.35*rad)))),rotPad=2*radius*Math.sin(change/(4*n))+CONTACT;
  for(let i=0;i<n;i++){
   const a=interpolatePose(previous,next,i/n),b=interpolatePose(previous,next,(i+1)/n),mid=interpolatePose(previous,next,(i+.5)/n);
   mid.center=a.center;
@@ -198,17 +244,32 @@ function collisionStep(previous){
  }
   }
   if(!nearObject)continue;
+  const hits=[];
   for(const t of all){
-   const verts=t.v.map(v=>posePoint(v,mid)),moving=triangle(...verts,t.name);
-   if(!moving)continue;
+   const side=componentSide(t),cut=p.wingCuts?.[side];
+   if(side&&cut!=null&&t.v.every(v=>fractureDistance(v,side,cut)>0))continue;
+   const moving=triangle(...t.v.map(v=>posePoint(v,mid)),t.name);if(!moving)continue;
    const sweep=sweptBounds(moving,move,rotPad);
-   let hit=null,contact=null;
-   visitWorld(sweep,obstacle=>{if(sweptTriangle(moving,obstacle,move,rotPad)){hit=obstacle.name;const nearest=obstacle.v.reduce((sum,v)=>add(sum,mul(v,1/3)),[0,0,0]);const local=add(nearest,mul(mid.center,-1));const side=componentSide(t);const xs=t.v.map(v=>v[0]);contact=[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),0,0];return true}return false});
-   if(hit){
- const side=componentSide(t);
- if(side&&!rocket()){shearWing(side,hit,contact);continue}
- crash(hit);return;
- }
+   let first=null;
+   visitWorld(sweep,obstacle=>{
+    const impact=sweptSAT(moving,obstacle,move,rotPad);
+    if(impact&&(!first||impact.time<first.impact.time))first={obstacle,impact};
+    return false;
+   });
+   if(first){
+    const {obstacle,impact}=first,nearest=obstacleContact(moving,obstacle,move,impact,rotPad);
+    const center=add(mid.center,mul(move,impact.time)),local=add(nearest,mul(center,-1)),xs=t.v.map(v=>v[0]);
+    hits.push({side,name:obstacle.name,time:impact.time,contact:[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),dot(local,mid.up),dot(local,mid.forward)]});
+   }
+  }
+  hits.sort((a,b)=>a.time-b.time);
+  for(const hit of hits){
+   if(hit.side&&!rocket()){shearWing(hit.side,hit.name,hit.contact);continue}
+   // Crash at time of contact, not beyond the obstacle at step end.
+   const q=interpolatePose(previous,next,(i+hit.time)/n);
+   p.x=q.center[0];p.y=q.center[1]-profile().height;p.z=q.center[2];
+   p.forward=q.forward;p.right=q.right;p.up=q.up;attitude();
+   crash(hit.name);return;
   }
  }
 }
