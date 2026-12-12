@@ -91,6 +91,21 @@ const metroConnected=new Set(metroInitialComponents[0]);
 for(const c of metroChunks.values())c.roads=c.roads.filter(r=>metroConnected.has(r));
 for(let i=metroArterials.length-1;i>=0;i--)if(!metroConnected.has(metroArterials[i]))metroArterials.splice(i,1);
 const metroRoadAudit={initialComponents:metroInitialComponents.length,removed:allMetroRoads.filter(r=>!metroConnected.has(r)).length,bridges:metroBridgeLinks.filter(r=>metroConnected.has(r)).length};
+// Index every retained road, including access roads, before assigning lots.
+const metroRoadBins=new Map(),ROAD_LOT_GRID=250;
+for(const r of [...metroChunks.values()].flatMap(c=>c.roads).concat(metroArterials)){
+ const [x,z,u,v]=r.line,pad=r.width/2+2;
+ for(let i=Math.floor((Math.min(x,u)-pad)/ROAD_LOT_GRID);i<=Math.floor((Math.max(x,u)+pad)/ROAD_LOT_GRID);i++)for(let j=Math.floor((Math.min(z,v)-pad)/ROAD_LOT_GRID);j<=Math.floor((Math.max(z,v)+pad)/ROAD_LOT_GRID);j++){
+  const key=i+','+j;if(!metroRoadBins.has(key))metroRoadBins.set(key,[]);metroRoadBins.get(key).push(r);
+ }
+}
+function metroRoadIntersects(b,pad=2){
+ const seen=new Set();
+ for(let i=Math.floor(b.x/ROAD_LOT_GRID);i<=Math.floor((b.x+b.w)/ROAD_LOT_GRID);i++)for(let j=Math.floor(b.z/ROAD_LOT_GRID);j<=Math.floor((b.z+b.d)/ROAD_LOT_GRID);j++){
+  for(const r of metroRoadBins.get(i+','+j)||[]){if(seen.has(r))continue;seen.add(r);if(segmentBox(...r.line,b,r.width/2+pad))return true}
+ }
+ return false;
+}
 function metroChunkVisible(c,range=8500){
  if(Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>range)return false;
  const q=trans([c.x+500,100,c.z+500]);return q[2]>-900&&Math.abs(q[0])<Math.max(0,q[2])*W/(2*F)+1100&&Math.abs(q[1])<Math.max(0,q[2])*H/(2*F)+1100;
@@ -126,7 +141,7 @@ function metroBuildingParts(b){
  return parts;
 }
 function metroBuilding(b,x,z,w,d,h,style,n){
- if(!metroLotAllowed(x,z,w,d,h)||metroArterialBounds.some(r=>x<r.x2&&x+w>r.x&&z<r.z2&&z+d>r.z))return;
+ if(!metroLotAllowed(x,z,w,d,h)||metroRoadIntersects({x,z,w,d}))return;
  const i=b.i,j=b.j,col=metroPalettes[style][Math.floor(metroHash(i,j,40+n)*metroPalettes[style].length)];
  const base=Math.min(terrainHeight(x,z),terrainHeight(x+w,z),terrainHeight(x,z+d),terrainHeight(x+w,z+d));
  const q={x,z,w,d,h,col,base,roof:style==='modern'?'#9aa7ad':metroHash(i,j,70+n)>.55?'#8d7766':'#8e8b80',detail:w>80?'hangar':'windows',style,block:b,seed:metroHash(i,j,60+n)};
@@ -157,7 +172,7 @@ for(const b of metroBlocks)if(METRO_ENABLED.includes(b.m.side))generateMetroBloc
 const metroGardenPatches=[];
 for(const b of metroParks){
  const x=b.x+12,z=b.z+12;
- if(!metroLotAllowed(x,z,100,100,0)||metroArterialBounds.some(r=>x<r.x2&&x+100>r.x&&z<r.z2&&z+100>r.z))continue;
+ if(!metroLotAllowed(x,z,100,100,0)||metroRoadIntersects({x,z,w:100,d:100}))continue;
  const patch=(a,c,w,d,color)=>({v:[[a,c],[a+w,c],[a+w,c+d],[a,c+d]].map(([u,v])=>[u,terrainHeight(u,v)+.22,v]),color});
  const garden=[patch(x,z,100,100,'#799565'),patch(x+46,z,8,100,'#c8c1ad'),patch(x,z+46,100,8,'#c8c1ad')];
  metroGardenPatches.push({x,z,garden});
