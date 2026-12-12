@@ -55,12 +55,13 @@ out vec4 vColor;out float vDepth;
 void main(){vec3 d=aPosition-uEye;float z=dot(d,uForward);float x=dot(d,uRight),y=dot(d,uUp);gl_Position=vec4(x*uProjection.x,y*uProjection.y+z*uProjection.z,z-4.0,z);vDepth=z;vColor=aColor;}`);
   const fs=shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;
-uniform float uHaze;in vec4 vColor;in float vDepth;out vec4 frag;
-void main(){if(vDepth<2.0||vDepth>100000.0)discard;gl_FragDepth=log2(max(1.0,vDepth))/log2(100000.0);frag=vec4(mix(vColor.rgb,vec3(.675,.737,.776),1.-exp(-uHaze*vDepth)),vColor.a);}`);
+uniform vec3 uLight;uniform float uHaze;in vec4 vColor;in float vDepth;out vec4 frag;
+void main(){if(vDepth<2.0||vDepth>100000.0)discard;gl_FragDepth=log2(max(1.0,vDepth))/log2(100000.0);vec3 lit=vColor.a>1.5?vColor.rgb:vColor.rgb*uLight;
+frag=vec4(mix(lit,vec3(.675,.737,.776)*uLight,1.-exp(-uHaze*vDepth)),min(1.,vColor.a));}`);
   const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   const pos=gl.getAttribLocation(program,'aPosition'),color=gl.getAttribLocation(program,'aColor');
-  const uniforms=Object.fromEntries(['Eye','Right','Up','Forward','Projection','Haze'].map(k=>[k,gl.getUniformLocation(program,'u'+k)]));
+  const uniforms=Object.fromEntries(['Eye','Right','Up','Forward','Projection','Haze','Light'].map(k=>[k,gl.getUniformLocation(program,'u'+k)]));
   gpu={canvas,gl,program,pos,color,uniforms,stream:gl.createBuffer(),opaque:[],alpha:[],cache:new Map(),cacheBytes:0};
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuDisabled=true;gpuFrame=false;gpu=null});
   canvas.addEventListener('webglcontextrestored',()=>{gpuDisabled=false;gpu=null});
@@ -74,13 +75,13 @@ function gpuBegin(){
  gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.useProgram(g.program);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
  gl.uniform3f(g.uniforms.Eye,cam.x,cam.y,cam.z);gl.uniform3fv(g.uniforms.Right,cam.right);gl.uniform3fv(g.uniforms.Up,cam.up);gl.uniform3fv(g.uniforms.Forward,cam.forward);
- gl.uniform1f(g.uniforms.Haze,haze);gl.uniform4f(g.uniforms.Projection,2*F/W,2*F/H,1-2*cy/H,0);gpuFrame=true;gpuUsed=true;return true;
+ gl.uniform3fv(g.uniforms.Light,lightScale);gl.uniform1f(g.uniforms.Haze,haze);gl.uniform4f(g.uniforms.Projection,2*F/W,2*F/H,1-2*cy/H,0);gpuFrame=true;gpuUsed=true;return true;
 }
 function gpuAppend(out,v,color){
  for(let i=1;i<v.length-1;i++)for(const q of [v[0],v[i],v[i+1]])out.push(q[0],q[1],q[2],color[0],color[1],color[2],color[3]);
 }
 function gpuPoly(v,color){
- const rgba=gpuColor(color);if(!rgba.every(Number.isFinite)||v.length<3)return;
+ const rgba=color[0]==="!"?[...gpuColor(color.slice(1)).slice(0,3),2]:gpuColor(color);if(!rgba.every(Number.isFinite)||v.length<3)return;
  if(rgba[3]<.999){const depth=v.reduce((s,q)=>s+(q[0]-cam.x)*cam.forward[0]+(q[1]-cam.y)*cam.forward[1]+(q[2]-cam.z)*cam.forward[2],0)/v.length;gpu.alpha.push({v,color:rgba,depth})}
  else gpuAppend(gpu.opaque,v,rgba);
 }

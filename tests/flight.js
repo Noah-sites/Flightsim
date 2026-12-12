@@ -56,3 +56,10 @@ for(const preset of Object.keys(climates)){
  if(preset==='Storm')check(precip>.6,'rain');
 }
 showPage('weather');sync();draw();
+
+$('conditions').value='Clear';setClimate();runSteps(2600);reset('landing');$('consoleDeck').hidden=true;
+for(const minute of [360,720,1090,1320]){
+ setTime(minute);draw();check(minute===720?dark===0:dark>0,'sun phase');
+}
+clock.rate=600;runSteps(120);clock.rate=0;check(Math.abs(clock.minutes-1330)<.01,'time advance');
+draw();

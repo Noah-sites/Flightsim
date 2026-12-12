@@ -117,8 +117,8 @@ function aircraftShadowGeometry(){
  let [w,l,b]=d;if(p.wingsFolded)w*=.738;
  const left=p.wingCuts?.[-1]??w,right=p.wingCuts?.[1]??w,tail=floatplane()?.55:.48;
  const outline=[[-b,l*.88],[0,l],[b,l*.88],[b,l*.25],[right,-l*.19],[right,-l*.34],[b,-l*.45],[b,-l*.68],[w*tail,-l*.84],[w*tail,-l*.95],[b*.6,-l],[0,-l],[-b*.6,-l],[-w*tail,-l*.95],[-w*tail,-l*.84],[-b,-l*.68],[-b,-l*.45],[-left,-l*.34],[-left,-l*.19],[-b,l*.25]];
- const project=([x,z])=>{const v=modelWorld([x,0,z]);let ground=shadowSurface(v[0],v[2]),dx=v[0],dz=v[2];for(let i=0;i<2;i++){const h=Math.max(0,v[1]-ground);dx=v[0]+h*.42;dz=v[2]-h*.28;ground=shadowSurface(dx,dz)}return [dx,ground+.18,dz]};
- return {points:outline.map(project),center:project([0,0]),alpha:.25*(1-agl/900)};
+ const project=([x,z])=>{const v=modelWorld([x,0,z]);let ground=shadowSurface(v[0],v[2]),dx=v[0],dz=v[2];for(let i=0;i<2;i++){const h=Math.max(0,v[1]-ground);dx=v[0]-h*sun[0]/Math.max(.25,sun[1]);dz=v[2]-h*sun[2]/Math.max(.25,sun[1]);ground=shadowSurface(dx,dz)}return [dx,ground+.18,dz]};
+ return {points:outline.map(project),center:project([0,0]),alpha:.25*(1-agl/900)*(1-dark)*(1-cloudAmount*.8)};
 }
 function drawAircraftShadow(){
  const s=aircraftShadowGeometry();if(!s.points)return;

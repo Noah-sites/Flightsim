@@ -11,7 +11,7 @@ Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewi
 - [x] 0.10.2 Structures
 - [x] 0.10.3 Replay
 - [x] 0.11.0 Weather
-- [ ] 0.12.0 Lighting
+- [x] 0.12.0 Lighting
 - [ ] Integration audit
 
 ## Baseline
@@ -41,3 +41,5 @@ Replay core recovery commit d357a81 on expansion-checkpoints. Main supersedes it
 **0.10.3** 901 samples at 15 Hz with interpolated attitude and piece transforms, immutable fragment meshes, bounded sparks, time, controls and damage state. Verified ring wrap over 62 s, all cameras, crash debris and exact live state restoration. Silent aircraft replay. Water spray and wakes are omitted. Rockets retain their existing map.
 
 **0.11.0** Five presets and custom direction, speed, turbulence, coverage, rain and fog. Inertial motion with air-relative lift, drag, slip and IAS, wind compensation for direct and final, altitude attenuation, rain audio, lightning and thunder. Verified drift and preset transitions in Chromium, WebGL shader and Canvas haze. Weather applies to aircraft only.
+
+**0.12.0** Adjustable time, sun-driven shadow, twilight gradients, projected moon and stars, atmospheric lighting and world-space lights for runways, aircraft, roads, windows, bridges and landmarks. Tested four phases, time progression, night approach in Canvas and WebGL. Stylized lighting without real-time reflections or cast city shadows.

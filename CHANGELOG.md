@@ -34,3 +34,7 @@ Tail-plane and fin loss affect controls. Wing cuts bend edges and reduce roll co
 ## 0.11.0 — Introduce wind-relative flight and layered weather
 
 Five presets and custom direction, speed, turbulence, coverage, rain and fog. Inertial motion with air-relative lift, drag, slip and IAS, wind compensation for direct and final, altitude attenuation, rain audio, lightning and thunder. Verified drift and preset transitions in Chromium, WebGL shader and Canvas haze. Weather applies to aircraft only.
+
+## 0.12.0 — Light the city and runways from dawn through night
+
+Adjustable time, sun-driven shadow, twilight gradients, projected moon and stars, atmospheric lighting and world-space lights for runways, aircraft, roads, windows, bridges and landmarks. Tested four phases, time progression, night approach in Canvas and WebGL. Stylized lighting without real-time reflections or cast city shadows.

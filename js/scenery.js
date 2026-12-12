@@ -80,6 +80,7 @@ function drawAirportGround(){
  for(let z=-300;z<0;z+=45)for(let x=-12;x<=12;x+=6)airportLight([x,.4,z],1,'#fff3c0');
 }
 function airportLight(point,size,color){
+ if(dark>.08)return;
  if(gpuFrame){gpuBillboard(point,size,color);return}
  const q=trans(point);if(q[2]>5){const a=proj(q);ctx.fillStyle=color;ctx.fillRect(a[0]-size,a[1]-size,2*size,2*size)}
 }

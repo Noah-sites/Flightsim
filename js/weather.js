@@ -23,9 +23,10 @@ $('conditions').onchange=setClimate;
 weatherFields.forEach((_,i)=>$('wx'+i).oninput=()=>{$('conditions').value='Custom';setClimate()});
 $('liteWeather').onchange=e=>weather.reduced=e.target.checked;
 function updateWeather(dt){
+ clock.minutes=(clock.minutes+clock.rate*dt/60)%1440;
  const w=weather;
  w.time+=dt;
- for(const key in wxTarget)w[key]=mix(w[key],wxTarget[key],1-Math.exp(-dt*.34));
+ for(const key in wxTarget)w[key]=Math.abs(w[key]-wxTarget[key])<.0001?wxTarget[key]:mix(w[key],wxTarget[key],1-Math.exp(-dt*.34));
  const t=w.time,h=clamp(1-(p.y-2200)/2800,0,1),r=w.turb*(.3+.7*h);
  const gust=1+r*.24*(Math.sin(t*1.6)+Math.sin(.73*t));
  const wind=p.wind??=[0,0,0];
@@ -67,20 +68,20 @@ function prepareAtmosphere(){
  if(haze<.000001)haze=0;
 }
 function mistColor(color,z){
- if(!haze||z<10)return color;
- const n=Math.round(32*(1-Math.exp(-haze*z)));if(!n)return color;
- const key=color+'|'+n;
+ if(!haze&&!dark&&!dusk)return color;
+ const n=haze?Math.round(32*(1-Math.exp(-haze*z))):0;
+ const key=color+'|'+n+'|'+Math.round(dark*40)+'|'+Math.round(dusk*40);
  if(!mistCache.has(key)){
   if(mistCache.size>4096)mistCache.clear();
   const [r,g,b,a]=gpuColor(color);
-  mistCache.set(key,'rgba('+[r,g,b].map((v,i)=>Math.round(mix(v*255,[172,188,198][i],n/32))).join(',')+','+a+')');
+  mistCache.set(key,'rgba('+[r,g,b].map((v,i)=>Math.round(clamp(lightScale[i]*mix(v*255,[172,188,198][i],n/32),0,255))).join(',')+','+a+')');
  }
  return mistCache.get(key);
 }
 function weatherSky(){
  if(rocket())return;
  const strength=clamp(cloudAmount*.54+precip*.19+Math.min(.65,haze*340),0,.94);
- if(strength>.001){ctx.fillStyle='rgba(148,166,180,'+strength+')';ctx.fillRect(0,0,W,H)}
+ if(strength>.001){ctx.fillStyle=skyColor([148,166,180],[27,43,68],[150,119,113]);ctx.globalAlpha=strength;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
 }
 function weatherOverlay(){
  const w=p.recordedWeather||weather;

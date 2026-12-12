@@ -101,6 +101,6 @@ function syncDesk(){
  $('deskButton').hidden=rocket();
  if(rocket()){$('consoleDeck').hidden=true;return}
  if(deskFlight!==p){deskFlight=p;initPower();startReport();captureFlight()}
- $('windInfo').textContent=windLabel();renderReport();if(p.ap)$('throttle').value=p.th*100;
+ $('windInfo').textContent=windLabel();updateClock();renderReport();if(p.ap)$('throttle').value=p.th*100;
  $('guidance').textContent=p.ap?directorLabel():navTarget?'Waypoint · '+navTarget.name:'Manual flight · '+activeAirport().code;
 }

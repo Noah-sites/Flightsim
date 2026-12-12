@@ -38,7 +38,7 @@ function drawClouds(){
   const [x,y]=screen;ctx.save();ctx.translate(x,y);ctx.scale(1.35,.78);
   const g=ctx.createRadialGradient(0,-size*.18,size*.08,0,0,size);
   const opacity=Math.min(.88,Math.max(.18,depth/650));
-  const light=Math.round(255-cloudAmount*83);
+  const light=Math.round(255-cloudAmount*83-dark*130);
   g.addColorStop(0,'rgba('+light+','+light+','+light+','+opacity+')');
   g.addColorStop(.48,'rgba('+(light-15)+','+(light-9)+','+(light-4)+','+(opacity*.85)+')');
   g.addColorStop(1,'rgba('+(light-45)+','+(light-30)+','+(light-17)+',0)');
@@ -48,15 +48,15 @@ function drawClouds(){
 }
 
 function drawBackground(){
- const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#23669b');sky.addColorStop(1,'#c4deec');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ skyDome();
  const value=q=>cam.forward[1]+cam.right[1]*(q[0]-cx)/F+cam.up[1]*(cy-q[1])/F;
  const corners=[[0,0],[W,0],[W,H],[0,H]],out=[];
  for(let i=0;i<4;i++){const a=corners[i],b=corners[(i+1)%4],av=value(a),bv=value(b);if(av<=0)out.push(a);if((av<=0)!==(bv<=0)){let t=av/(av-bv);out.push([mix(a[0],b[0],t),mix(a[1],b[1],t)])}}
- if(out.length){ctx.beginPath();out.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fillStyle='#78915f';ctx.fill()}
+ if(out.length){ctx.beginPath();out.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fillStyle=skyColor([120,145,95],[16,27,38],[130,104,77]);ctx.fill()}
 }
 let lastHudSync=-Infinity;
 function syncRocketFrame(){if(performance.now()-lastHudSync>=100){lastHudSync=performance.now();syncRocket()}}
-function drawFrame(){gpuUsed=false;if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();prepareAtmosphere();drawBackground();weatherSky();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
+function drawFrame(){gpuUsed=false;if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();prepareAtmosphere();solarLight();drawBackground();weatherSky();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
 gpuBegin();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
@@ -69,7 +69,7 @@ drawArch();drawNaval();
 drawWorldLandmarks();drawLaunchComplex();
 }else sceneBatch=[];
 if(rocket()){if(external)drawRocket();flushScene();drawRocketHUD();if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':'FLIGHT ENDED',cx,H*.34,33,'#fff')}syncRocketFrame();return}
-if(external||p.broken)drawJet();flushScene();drawEngineDamage();drawImpactFX();drawWaterFX();weatherOverlay();
+drawLights();if(external||p.broken)drawJet();flushScene();drawEngineDamage();drawImpactFX();drawWaterFX();weatherOverlay();
 if(!external&&!p.broken)drawCockpitPanel(air);
 if(!external&&!p.broken){ctx.save();ctx.translate(cx,cy);ctx.rotate(-p.roll*rad);for(let deg=-20;deg<=20;deg+=5){let y=(p.pitch-deg)*10;if(Math.abs(y)>190)continue;let l=deg===0?65:deg%10===0?43:23;line(-l,y,-13,y,'#b9fbd9aa');line(13,y,l,y,'#b9fbd9aa');if(deg!==0&&deg%10===0){text(deg,-l-18,y+4,11);text(deg,l+18,y+4,11)}}ctx.restore();line(cx-38,cy,cx-13,cy);line(cx+13,cy,cx+38,cy);line(cx-13,cy,cx-13,cy+7);line(cx+13,cy,cx+13,cy+7);ctx.strokeStyle='#d1ffe3';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.stroke();}
 ctx.fillStyle='#183b3a99';ctx.fillRect(65,cy-20,76,39);ctx.fillRect(W-141,cy-20,76,39);text(Math.round(air.ias*KT),103,cy+7,24);text(Math.round(p.y*3.28084),W-103,cy+7,24);text('KIAS',103,cy-29,11);text('FEET',W-103,cy-29,11);text(String(Math.round(p.hd)||360).padStart(3,'0')+'°',cx,40,23);line(cx-85,49,cx+85,49);for(let i=-4;i<=4;i++)line(cx+i*20,49,cx+i*20,55);
