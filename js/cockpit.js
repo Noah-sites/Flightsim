@@ -48,6 +48,6 @@ function drawCockpitPanel(air){
   cockpitRead(W*.77,y+16,W*.13,fighter()?'MACH':'HEADING',fighter()?d.mach.toFixed(2):String(d.hd||360).padStart(3,'0'));
   cockpitRead(W*.77,y+60,W*.13,fighter()?'G LOAD':'AUTOPILOT',fighter()?d.g.toFixed(1):p.ap?'ON':'OFF');
  }
- text((floatplane()?'FLOATS':p.gear?'GEAR DOWN':'GEAR UP')+'  ·  FLAPS '+p.flaps+'°  ·  '+(p.brake?'BRAKES ON':'BRAKES OFF')+(hornet()?'  ·  '+(p.hook?'HOOK DOWN':'HOOK UP')+(p.wingsFolded?' · FOLDED':''):'')+(p.engineOut?'  ·  ENGINE FAIL':''),cx,H-7,11,p.engineOut?'#ff9b73':'#bde5cc');
+ text((floatplane()?'FLOATS':p.gearLost?'GEAR LOST':p.gear?'GEAR DOWN':'GEAR UP')+'  ·  FLAPS '+p.flaps+'°  ·  '+(p.brake?'BRAKES ON':'BRAKES OFF')+(hornet()?'  ·  '+(p.hook?'HOOK DOWN':'HOOK UP')+(p.wingsFolded?' · FOLDED':''):'')+(p.engineOut?'  ·  ENGINE FAIL':''),cx,H-7,11,p.engineOut?'#ff9b73':'#bde5cc');
  ctx.restore();
 }

@@ -154,7 +154,7 @@ function shearWing(side,hit,point){
 function breakup(impactVelocity){
  if(p.broken)return;
  p.broken=true;p.engineOut=true;p.engineDamage=1;p.engine=0;
- const faces=damagedFaces(aircraftFaces({gear:p.gear||fighter(),effects:false}));
+ const faces=damagedFaces(aircraftFaces({gear:!p.gearLost&&(p.gear||fighter()),effects:false}));
  const groups=new Map(),size=fighter()?1.7:3.8;
  for(const f of faces){const c=f.v.reduce((a,v)=>add(a,mul(v,1/f.v.length)),[0,0,0]);const key=c.map(x=>Math.floor(x/size)).join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
  const chunks=[...groups.values()];const limit=48;
@@ -237,7 +237,7 @@ function collisionStep(previous){
   const a=interpolatePose(previous,next,i/n),b=interpolatePose(previous,next,(i+1)/n),mid=interpolatePose(previous,next,(i+.5)/n);
   mid.center=a.center;
   const move=add(b.center,mul(a.center,-1));
-  if(nearGround&&!p.ground&&!previous.ground&&!p.water){
+  if(nearGround&&!p.ground&&!previous.ground&&!p.water&&!p.bellySkid){
    for(const t of body){
  const contact=t.v.find(v=>[posePoint(v,a),posePoint(v,b)].some(q=>q[1]<-CONTACT&&waterAt(q[0],q[2])===null));
  if(!contact)continue;
@@ -262,7 +262,7 @@ function collisionStep(previous){
    if(first){
     const {obstacle,impact}=first,nearest=obstacleContact(moving,obstacle,move,impact,rotPad);
     const center=add(mid.center,mul(move,impact.time)),local=add(nearest,mul(center,-1)),xs=t.v.map(v=>v[0]);
-    hits.push({side,name:obstacle.name,time:impact.time,contact:[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),dot(local,mid.up),dot(local,mid.forward)]});
+    hits.push({side,gear:t.name==='gear',name:obstacle.name,time:impact.time,contact:[clamp(dot(local,mid.right),Math.min(...xs),Math.max(...xs)),dot(local,mid.up),dot(local,mid.forward)]});
    }
   }
   hits.sort((a,b)=>a.time-b.time);
@@ -272,6 +272,7 @@ function collisionStep(previous){
    const q=interpolatePose(previous,next,(i+hit.time)/n);
    p.x=q.center[0];p.y=q.center[1]-profile().height;p.z=q.center[2];
    p.forward=q.forward;p.right=q.right;p.up=q.up;attitude();
+   if(hit.gear&&!rocket()&&p.gear&&hit.name==='mountain terrain'&&p.velocity[1]<0){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}
    crash(hit.name);return;
   }
  }

@@ -57,7 +57,7 @@ for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','stallr
  $('gread').textContent=(p.g>=0?'+':'')+p.g.toFixed(1)+' G';
  $('afterburner').classList.toggle('active',p.ab);
  $('afterburner').textContent=p.ab?(p.engine>.85?'AFTERBURNER ON':'AFTERBURNER ARMED'):'AFTERBURNER ARM';
- $('gear').textContent='GEAR '+(p.gear?'DOWN':'UP');
+ $('gear').textContent=p.gearLost?'GEAR LOST':'GEAR '+(p.gear?'DOWN':'UP');$('gear').disabled=!!p.gearLost;
  $('gear').classList.toggle('active',p.gear);
  $('flaps').textContent='FLAPS '+p.flaps+'°';
  $('flaps').classList.toggle('active',p.flaps>0);

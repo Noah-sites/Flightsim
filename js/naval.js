@@ -73,13 +73,16 @@ function checkCarrierTouchdown(dt){
  if(p.gear&&fighter())for(const t of wheelTriangles[aircraft])for(const v of t.v){
   lowest=Math.min(lowest,profile().height+p.right[1]*v[0]+p.up[1]*v[1]+p.forward[1]*v[2]);
  }
- const contactY=carrier.deck+(p.gear?Math.max(.18,-lowest+.09):0);
+ const contactY=carrier.deck+(p.gear?Math.max(.18,-lowest+.09):fighter()?bodyContactHeight():0);
  if(p.ground||p.water||p.crashing||p.velocity[1]>=0||p.y<carrier.deck-.1||p.y+p.velocity[1]*dt>contactY)return false;
  const t=clamp((contactY-p.y)/(p.velocity[1]*dt),0,1),q=shipPose(carrier),v=[p.x+p.velocity[0]*dt*t,carrier.deck,p.z+p.velocity[2]*dt*t],local=shipLocal(q,v);
  if(!deckArea(local[0],local[2],3))return false;
  const rel=add(p.velocity,mul(q.velocity,-1)),speed=Math.hypot(rel[0],rel[2]),heading=((p.hd-q.hd+540)%360)-180;
- p.x=v[0];p.y=v[1];p.z=v[2];
- if(!fighter()||!p.gear||-rel[1]>6||Math.abs(p.roll)>12||Math.abs(heading)>12||p.pitch< -6||p.pitch>15||speed>94){crash('hard carrier deck impact');return true}
+ p.x=v[0];p.y=contactY;p.z=v[2];
+ if(!fighter()){crash('carrier deck impact');return true}
+ if(!p.gear)return beginBellySlide(carrier.deck,carrier);
+ if(-rel[1]>6||Math.abs(p.roll)>12||Math.abs(heading)>12||p.pitch< -6||p.pitch>15||speed>94)return hardGearResponse(carrier.deck,rel,Math.sin(heading*rad)*speed+Math.abs(p.roll)*.45+Math.max(0,speed-94)*.5);
+ p.y=carrier.deck;
  p.deck={x:local[0],z:local[2],heading,speed,catapult:false,arrest:false};p.ground=true;p.touch=true;p.v=speed;p.vy=0;orient(q.hd+heading,0);p.th=0;p.engine=0;$('throttle').value=0;msg(p.hook?'DECK CONTACT — hold centerline for arresting wire.':'DECK CONTACT — hook up; brake or go around.');$('flightmode').textContent='CV-01 · DECK CONTACT';return true;
 }
 // Moving-frame sweep retains modeled ship solids, including island and cargo.
@@ -91,7 +94,7 @@ function navalCollisionStep(previous,next,radius){
   const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(a[k],b[k]),-1,1))));
   const pad=CONTACT+radius*Math.sin(change/2)*2;
   const bounds=sweptBounds({lo:a.center.map(x=>x-radius),hi:a.center.map(x=>x+radius)},move,pad);
-  const parts=s.parts.filter(part=>!(s.carrier&&(p.deck||previous.ground&&previous.center[1]>carrier.deck)&&part.base<carrier.deck)).map(part=>part.solid??=convexBridgePart(boxCollisionFaces(part),s.name,'box')).filter(o=>overlaps(o,bounds));
+  const parts=s.parts.filter(part=>!(s.carrier&&(p.deck||p.bellySkid?.deck||p.gearGroundResponse||previous.ground&&previous.center[1]>carrier.deck)&&part.base<carrier.deck)).map(part=>part.solid??=convexBridgePart(boxCollisionFaces(part),s.name,'box')).filter(o=>overlaps(o,bounds));
   if(!parts.length)continue;
   const body=rocket()?rocketStageTriangles[p.stage]:currentAirframeTriangles();
   const tris=p.gear&&!p.deck?body.concat(wheelTriangles[aircraft]):body;

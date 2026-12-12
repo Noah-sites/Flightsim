@@ -173,5 +173,5 @@ const aircraftMeshRegistry={
 };
 function aircraftFaces({gear=false,effects=true}={}){
  const m=aircraftMeshRegistry[aircraft];if(!m)return [];
- return m.body.concat(gear?m.gear:[],m.dynamic?m.dynamic(effects):[]);
+ return m.body.concat(gear&&!p.gearLost?m.gear:[],m.dynamic?m.dynamic(effects):[]);
 }
