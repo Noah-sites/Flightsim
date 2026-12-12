@@ -208,7 +208,7 @@ for(const c of metroChunks.values()){
 const metroRenderCache=new Map();
 function metroTouchRender(c){
  const key=c.i+','+c.j;metroRenderCache.delete(key);metroRenderCache.set(key,c);
- if(metroRenderCache.size>80){const k=metroRenderCache.keys().next().value,old=metroRenderCache.get(k);for(const b of old.buildings)for(const p of b.parts)p.mesh=null;for(const b of old.farBlocks)b.mesh=null;metroRenderCache.delete(k)}
+ if(metroRenderCache.size>180){const k=metroRenderCache.keys().next().value,old=metroRenderCache.get(k);for(const b of old.buildings)for(const p of b.parts)p.mesh=null;for(const b of old.farBlocks)b.mesh=null;metroRenderCache.delete(k)}
 }
 function metroVisibleBuilding(b){
  const q=trans([b.x+b.w/2,b.base+b.h/2,b.z+b.d/2]),r=Math.hypot(b.w,b.h,b.d)/2;
@@ -234,9 +234,10 @@ function drawMetroPart(b,detail=false,detailsOnly=false){
  }
 }
 function drawMetroBuildings(){
+ const cityRange=renderRange('city');
  for(const c of metroChunks.values()){
-  if(!c.buildings.length||!metroChunkVisible(c,renderRange('city')))continue;
-  const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);if(!gpuFrame)metroTouchRender(c);
+  if(!c.buildings.length||!metroChunkVisible(c,cityRange))continue;
+  const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);
   // Do not use distant approximations anywhere near the aircraft or camera.
   const quality=graphicQuality(),far=distance>quality.near&&Math.hypot(p.x-c.x-500,p.z-c.z-500)>quality.near;
   if(gpuFrame){
@@ -245,6 +246,7 @@ function drawMetroBuildings(){
    if(!far&&distance<1500)for(const b of c.buildings)if(Math.hypot(cam.x-b.x-b.w/2,cam.z-b.z-b.d/2)<quality.detail&&metroVisibleBuilding(b))for(const part of b.parts)drawMetroPart(part,true,true);
    continue;
   }
+  if(!far||distance<renderRange('far')||c.towers.length)metroTouchRender(c);
   if(far&&distance<renderRange('far'))for(const b of c.farBlocks)if(metroVisibleBuilding(b))drawMetroPart(b);
   const bs=far?c.towers:c.buildings;
   for(const b of bs){

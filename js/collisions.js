@@ -200,18 +200,24 @@ function impactFX(pos,velocity){
 }
 function updateDebris(dt){
  for(const f of p.impactFX||[]){f.life-=dt;f.pos=add(f.pos,mul(f.vel,dt));f.vel[1]+=(f.spark?-9.81:.8)*dt;f.vel=mul(f.vel,Math.exp(-dt*1.5))}
- if(p.impactFX)p.impactFX=p.impactFX.filter(f=>f.life>0);
+ if(p.impactFX?.length){
+  let n=0;for(const f of p.impactFX)if(f.life>0)p.impactFX[n++]=f;p.impactFX.length=n;
+ }
  for(const d of p.debris||[]){
  if(d.rest)continue;
  const verts=d.contactVerts??=d.faces.flatMap(f=>f.v).filter((v,i)=>i%3===0);
- const floor=terrainHeight(d.center[0],d.center[2])+Math.max(.02,...verts.map(v=>-(d.angles?fragmentRotate(v,d.angles)[1]:v[0]*Math.sin(d.angle)+v[1]*Math.cos(d.angle))));
+ // Rotate only the vertical component for the ground support distance.
+ const [ax,ay,az]=d.angles||[0,0,d.angle];
+ const sx=Math.sin(ax),cx=Math.cos(ax),sy=Math.sin(ay),cy=Math.cos(ay),sz=Math.sin(az),cz=Math.cos(az);
+ const vx=sz*cy,vy=cz*cx+sz*sy*sx,vz=-cz*sx+sz*sy*cx;
+ let support=.02;for(const v of verts)support=Math.max(support,-v[0]*vx-v[1]*vy-v[2]*vz);
  const previous=d.center.slice();
  d.velocity=mul(add(d.velocity,[0,-9.81*dt,0]),Math.exp(-dt*.35));
  const move=mul(d.velocity,dt),radius=Math.min(2,d.radius||.35);
  const envelope=sweptBounds({lo:previous.map(x=>x-radius),hi:previous.map(x=>x+radius)},move);
  let obstacle=null;visitSurfaceWorld(envelope,t=>{const dist=dot(add(previous,mul(t.v[0],-1)),t.n),vn=dot(move,t.n);if(Math.abs(vn)<1e-8)return false;const time=-dist/vn;if(time<0||time>1)return false;const q=add(previous,mul(move,time));if(!t.e.every((e,i)=>dot(cross(e,add(q,mul(t.v[i],-1))),t.n)>=-radius*Math.hypot(...e)))return false;obstacle={t,time};return true});
  if(obstacle){const n=obstacle.t.n;d.center=add(previous,mul(move,Math.max(0,obstacle.time-.02)));impactFX(d.center,d.velocity);d.velocity=mul(add(d.velocity,mul(n,-1.35*dot(d.velocity,n))),.65)}else d.center=add(previous,move);
- const localFloor=floor-terrainHeight(previous[0],previous[2])+terrainHeight(d.center[0],d.center[2]);
+ const localFloor=support+terrainHeight(d.center[0],d.center[2]);
  const water=waterAt(d.center[0],d.center[2]);if(water!==null&&d.center[1]<=water+radius){if(!d.wet){d.wet=true;splashWater([d.center[0],water,d.center[2]],d.velocity,.45)}d.velocity=mul(d.velocity,Math.exp(-dt*4));d.velocity[1]=Math.min(-.25,d.velocity[1]);if(d.center[1]<water-8){d.rest=true;continue}}
  else if(d.center[1]<=localFloor){if(d.velocity[1]<-4)impactFX(d.center,d.velocity);d.center[1]=localFloor;d.velocity[1]=Math.abs(d.velocity[1])*.24;d.velocity[0]*=Math.exp(-dt*5);d.velocity[2]*=Math.exp(-dt*5);if(d.spin)d.spin=mul(d.spin,Math.exp(-dt*4));if(Math.hypot(...d.velocity)<.5){d.rest=true;continue}}
  d.angle+=dt*2.4;if(d.angles)d.angles=add(d.angles,mul(d.spin,dt));

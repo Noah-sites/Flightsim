@@ -327,12 +327,21 @@ function drawTerrain(){
  faces.sort((a,b)=>b.d-a.d);for(const {f,v} of faces)poly(f.v,f.color,v);
 }
 // Limit collision work to cells intersected by the swept aircraft envelope.
+const surfaceCells=new Map();
+function collisionCells(i,j){
+ const key=i+','+j;
+ if(!surfaceCells.has(key)){
+  if(surfaceCells.size>=64)surfaceCells.delete(surfaceCells.keys().next().value);
+  surfaceCells.set(key,terrainSubcells(i,j).map(v=>({v,low:Math.min(...v.map(q=>q[1])),high:Math.max(...v.map(q=>q[1]))})));
+ }
+ return surfaceCells.get(key);
+}
 function terrainTrianglesIn(b){
  const out=[];
  if(b.lo[1]>3200)return out;
  const i0=Math.floor(b.lo[0]/TERRAIN_CELL),i1=Math.floor(b.hi[0]/TERRAIN_CELL),j0=Math.floor(b.lo[2]/TERRAIN_CELL),j1=Math.floor(b.hi[2]/TERRAIN_CELL);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
-  for(const v of terrainSubcells(i,j)){if(v.every(q=>q[1]===0)||v.every(q=>q[1]<b.lo[1])||v.every(q=>q[1]>b.hi[1]))continue;
+  for(const {v,low,high} of collisionCells(i,j)){if((low===0&&high===0)||high<b.lo[1]||low>b.hi[1])continue;
    for(const ids of [[0,2,1],[0,3,2]]){const t=triangle(...ids.map(k=>v[k]),'mountain terrain');if(t&&overlaps(t,b))out.push(t)}
   }
  }

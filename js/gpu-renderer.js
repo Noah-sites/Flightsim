@@ -111,7 +111,14 @@ function gpuStatic(key,makeFaces){
  }
  gpuDraw(entry.buffer,entry.count);return true;
 }
-function gpuBoxFaces(b){return buildingMesh(b).map(f=>({...f,lit:shade(f.color,cross(add(f.v[1],mul(f.v[0],-1)),add(f.v[2],mul(f.v[0],-1))))}))}
+// Axis-aligned boxes share the same two-sided directional light.
+const boxTints=new Map();
+function boxTint(color,roof){
+ const key=color+roof;
+ if(!boxTints.has(key))boxTints.set(key,shade(color,roof?[0,1,0]:[1,0,0]));
+ return boxTints.get(key);
+}
+function gpuBoxFaces(b){return buildingMesh(b).map((f,i)=>({v:f.v,color:f.color,lit:boxTint(f.color,i===4)}))}
 
 function gpuCaptureFaces(draw){
  const previous=gpuCapture,faces=[];gpuCapture=faces;

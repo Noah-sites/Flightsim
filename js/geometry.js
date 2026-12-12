@@ -58,15 +58,19 @@ function poly(v,color,view){
  paintPolygon(a,color);
 }
 function paintPolygon(a,color){
- const out=[];
+ // Clip directly into the path. Most faces need no intersection.
+ ctx.beginPath();
+ let prev=a[a.length-1],count=0;
  for(let i=0;i<a.length;i++){
-  const u=a[i],w=a[(i+1)%a.length],ui=u[2]>=2,wi=w[2]>=2;
-  if(ui)out.push(u);
-  if(ui!==wi){const t=(2-u[2])/(w[2]-u[2]);out.push([mix(u[0],w[0],t),mix(u[1],w[1],t),2])}
+  const q=a[i];
+  if((q[2]>=2)!==(prev[2]>=2)){
+   const t=(2-prev[2])/(q[2]-prev[2]);
+   ctx.lineTo(cx+F*.5*mix(prev[0],q[0],t),cy-F*.5*mix(prev[1],q[1],t));count++;
+  }
+  if(q[2]>=2){const scale=F/q[2];ctx.lineTo(cx+scale*q[0],cy-scale*q[1]);count++}
+  prev=q;
  }
- if(out.length<3)return;
- ctx.beginPath();for(let i=0;i<out.length;i++){const q=proj(out[i]);if(i)ctx.lineTo(...q);else ctx.moveTo(...q)}
- ctx.closePath();ctx.fillStyle=color;ctx.fill();
+ if(count>=3){ctx.closePath();ctx.fillStyle=color;ctx.fill()}
 }
 function rect(x,z,w,d,color,y=0){poly([[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d]],color)}
 function buildingMesh(b){

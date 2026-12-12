@@ -80,7 +80,7 @@ function updateBellySlide(dt){
 function runwayContact(dt){
  if(rocket()||floatplane()||p.velocity[1]>=0)return false;
  const x=p.x+p.velocity[0]*dt,z=p.z+p.velocity[2]*dt,a=airportAt(x,z);
- if(!a)return false;
+ if(!a||p.y+p.velocity[1]*dt>a.elev+40)return false;
  const wheel=p.gear&&!p.gearLost,contact=a.elev+(wheel?wheelContactHeight():bodyContactHeight());
  if(p.y+p.velocity[1]*dt>contact||p.y<a.elev-1)return false;
  const hd=Math.abs(((p.hd-a.hd+540)%360)-180),sink=-p.velocity[1],ias=airData(p.y,p.v).ias;

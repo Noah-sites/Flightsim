@@ -10,3 +10,7 @@ Measures pre-impact speed, attitude, alignment and aim error for runways and dec
 ## 0.9.5 — Add procedural flight sound and category mixer
 
 Shared gesture-unlocked Web Audio, per-vehicle harmonics, filtered wind, rolling and impact noise, configuration cues, cockpit attenuation and alarms. Tested running context, five voices, master preference and cue scheduling. Headless runs cannot assess perceived balance.
+
+## 0.9.6 — Reduce Canvas draw and collision overhead
+
+Profiles on MTR showed repeated city mesh rebuilds and path projection dominating. Cached shared tints and visible chunks, direct path clipping, bounded terrain contact cache, cheaper particle and fragment loops. Same test Auto / 5 / 10 / 15 / 22 / 30 km ms: 63.3 / 11.1 / 49.2 / 70.9 / 83.8 / 89. Free / approach 3.5 / 2.5 ms. Load 1099 ms. Larger bounded mesh cache trades memory for CPU. No long-duration leak determination.
