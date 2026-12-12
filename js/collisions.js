@@ -291,9 +291,14 @@ function collisionStep(previous){
   hits.sort((a,b)=>a.time-b.time);
   for(const hit of hits){
    if(!rocket()&&impactContactSpeed(hit)<.05)continue;
-   if(hit.side&&!rocket()){if(wingImpact(hit))return;continue}
-   // Resolve the earliest body contact at its swept time, not beyond the obstacle.
+   // Resolve a wing fracture at its swept contact pose as well as a body hit.
    const q=interpolatePose(previous,next,(i+hit.time)/n);
+   if(hit.side&&!rocket()){
+    const oldCut=p.wingCuts?.[hit.side];if(oldCut!=null&&Math.abs(hit.contact[0])>=oldCut-.15)continue;
+    p.x=q.center[0];p.y=q.center[1]-profile().height;p.z=q.center[2];p.forward=q.forward;p.right=q.right;p.up=q.up;attitude();
+    if(wingImpact(hit))return;continue
+   }
+   // Resolve the earliest body contact at its swept time, not beyond the obstacle.
    p.x=q.center[0];p.y=q.center[1]-profile().height;p.z=q.center[2];
    p.forward=q.forward;p.right=q.right;p.up=q.up;attitude();
    if(hit.gear&&!rocket()&&p.gear&&hit.name==='mountain terrain'&&p.velocity[1]<0){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}

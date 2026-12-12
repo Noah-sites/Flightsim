@@ -52,7 +52,7 @@ for(const side of [-1,1]){
  const old=p.velocity.slice();check(wingImpact({side,name:'test obstacle',contact:[side*3.7,0,-2],normal:[0,0,-1],outward:true}),'wing impulse');
  check(p.velocity[2]<old[2]&&Math.sign(p.yawRate)===side&&p.debris.length===1,'wing momentum and torque');
 }
-aircraft='737';reset('free');orient(0,0);p.wind=[0,0,0];p.velocity=[4,0,95];p.v=Math.hypot(...p.velocity);check(localImpact({normal:[-1,0,0],outward:true,contact:[1.8,0,6]})&&p.velocity[0]<4&&p.velocity[2]>90&&!p.crashing,'fast shallow scrape');
+aircraft='737';reset('free');orient(0,0);p.wind=[0,0,0];p.velocity=[4,0,95];p.v=Math.hypot(...p.velocity);check(localImpact({normal:[-1,0,0],outward:true,contact:[1.8,0,6]})&&p.velocity[0]<0&&p.velocity[2]>90&&!p.crashing,'fast shallow scrape');
 reset('free');orient(0,0);p.wind=[0,0,0];p.velocity=[0,0,100];p.v=100;const response=impactResponse({normal:[0,0,-1],outward:true,contact:[0,0,18]});check(response.changed&&p.velocity[2]<30&&Math.abs(p.yawRate)<.01,'centered impact');
 reset('free');p.y=18;crash('test');check(p.broken&&p.debris.length<=48&&p.debris[0].velocity[2]>100,'breakup');
 runSteps(210);selectCamera(1);$('consoleDeck').hidden=true;draw();

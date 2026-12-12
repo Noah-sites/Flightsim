@@ -116,8 +116,11 @@ function navalCollisionStep(previous,next,radius){
   for(const hit of hits){
    if(rocket()){crash(hit.name);return true}
    if(impactContactSpeed(hit)<.05)continue;
-   if(hit.side){if(wingImpact(hit))return true;continue}
-   const at=interpolatePose(previous,next,hit.time);p.x=at.center[0];p.y=at.center[1]-profile().height;p.z=at.center[2];p.right=at.right;p.up=at.up;p.forward=at.forward;attitude();
+   const at=interpolatePose(previous,next,hit.time);
+   if(hit.side){const oldCut=p.wingCuts?.[hit.side];if(oldCut!=null&&Math.abs(hit.contact[0])>=oldCut-.15)continue;
+    p.x=at.center[0];p.y=at.center[1]-profile().height;p.z=at.center[2];p.right=at.right;p.up=at.up;p.forward=at.forward;attitude();
+    if(wingImpact(hit))return true;continue
+   }p.x=at.center[0];p.y=at.center[1]-profile().height;p.z=at.center[2];p.right=at.right;p.up=at.up;p.forward=at.forward;attitude();
    if(p.deck){p.deck=null;p.ground=false}
    if(localImpact(hit)){p.x+=hit.normal[0]*.055;p.y+=hit.normal[1]*.055;p.z+=hit.normal[2]*.055;return true}
    collisionCrash(hit);return true;

@@ -62,7 +62,11 @@ function impactResponse(hit,kind='body'){
  const lever=cross(arm,n),effective=1+dot(lever,invI(lever));
  const coupling=kind==='wing'?.58:kind==='tail'?.68:kind==='gear'?.75:1;
  const restitution=kind==='body'?.22:kind==='gear'?.25:.16;
- const normalImpulse=Math.min((1+restitution)*closing/effective*coupling,speed*.85+2);
+ const rigidImpulse=(1+restitution)*closing/effective*coupling;
+ // For a surviving fuselage scrape, prevent the center of mass from
+ // continuing into a wall even when some of the impulse becomes rotation.
+ const separation=kind==='body'?Math.max(0,-dot(rel,n))*1.08:0;
+ const normalImpulse=Math.min(Math.max(rigidImpulse,separation),speed*(kind==='body'?1.25:.85)+2);
  const tangent=add(at,mul(n,-dot(at,n))),tangentSpeed=Math.hypot(...tangent);
  const friction=Math.min(tangentSpeed*.15,normalImpulse*(kind==='body'?.25:.16));
  const impulse=add(mul(n,normalImpulse),tangentSpeed>.001?mul(tangent,-friction/tangentSpeed):[0,0,0]);
