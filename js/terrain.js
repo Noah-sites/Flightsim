@@ -7,7 +7,7 @@ const fields=[],buildings=[],trees=[];
 // and launch complex remain at sea level. No random state is used for the terrain.
 const TERRAIN_CELL=500,TERRAIN_TILE=2000,TERRAIN_VIEW=14500;
 const terrainPads={
- goldenGate:[-8300,1800,850],stonehenge:[-7400,-4400,450],
+ goldenGate:[-8300,1800,1900],stonehenge:[-7400,-4400,450],
  chichen:[7300,-3800,450],empire:[7700,800,450],
  sagrada:[8300,4200,450],washington:[-7100,6800,450],
  brandenburg:[-7800,10300,450],angkor:[7800,9500,600],

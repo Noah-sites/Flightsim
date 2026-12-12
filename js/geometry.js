@@ -153,6 +153,32 @@ function drawJet(){
  for(const d of p.debris||[]){if(Math.hypot(d.center[0]-p.x,d.center[1]-p.y,d.center[2]-p.z)>1800)continue;const c=Math.cos(d.angle),s=Math.sin(d.angle);for(const f of d.faces)poly(f.v.map(v=>add(d.center,d.angles?fragmentRotate(v,d.angles):[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]])),f.color)}
 }
 
+// All sightseeing dimensions use the same meter unit as aircraft and terrain.
+// Optional x/z dimensions override the stylized mesh footprint where known.
+const landmarkDimensions={
+ 'Eiffel Tower':{h:330,x:125,z:125},'Great Pyramid of Giza':{h:138.5,x:230.3,z:230.3},
+ 'Statue of Liberty':{h:93},'Big Ben':{h:96},'Leaning Tower of Pisa':{h:56.7},
+ 'Christ the Redeemer':{h:38,x:28},'Taj Mahal':{h:73,x:95,z:95},
+ 'Sydney Opera House':{h:67,x:183,z:120},'Burj Khalifa':{h:828},
+ 'Tokyo Tower':{h:333},'Colosseum':{h:48,x:189,z:156},'CN Tower':{h:553.3},
+ 'Space Needle':{h:184},'Petronas Towers':{h:451.9},
+ 'Moai of Rapa Nui':{factor:.5},'Golden Gate Bridge':{h:227,x:2737,z:27.4},
+ 'Stonehenge':{h:7.3,x:33,z:33},'Chichen Itza':{h:30,x:55.3,z:55.3},
+ 'Empire State Building':{h:443.2},'Sagrada Familia':{h:172.5},
+ 'Washington Monument':{h:169.05},'Brandenburg Gate':{h:26,x:65.5,z:11},
+ 'Angkor Wat':{h:65},'Tower Bridge':{h:65,x:244},'Mount Rushmore':{factor:18.3/28},
+ 'Louvre Pyramid':{h:21.65},'Shanghai Tower':{h:632}
+};
+function meshDimensions(faces){
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(const f of faces)for(const v of f.v)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
+ return hi.map((v,i)=>v-lo[i]);
+}
+function scaleSiteMesh(faces,x,z,d,originalScale=1){
+ const [w,h,depth]=meshDimensions(faces),sy=d.h?d.h/h:d.factor/originalScale;
+ const sx=d.x?d.x/w:sy,sz=d.z?d.z/depth:sy;
+ for(const f of faces)f.v=f.v.map(v=>[x+(v[0]-x)*sx,v[1]*sy,z+(v[2]-z)*sz]);
+}
 const archFaces=[];
 (function buildArch(){
  const height=760,half=380,k=1.65,centerX=950,centerZ=1250,n=96;
@@ -164,6 +190,7 @@ const archFaces=[];
  };
  for(let i=0;i<n;i++){const a=ring(i),b=ring(i+1);for(let j=0;j<3;j++){let k=(j+1)%3;archFaces.push({v:[a[j],a[k],b[k],b[j]],color:['#e0e6ea','#9aaab5','#c0cbd3'][j]})}}
 })();
+scaleSiteMesh(archFaces,950,1250,{h:192,x:192});
 function drawArch(){
  if(Math.hypot(p.x-950,p.z-1250)>18000)return;
  const visible=archFaces.map(f=>({f,depth:f.v.reduce((s,v)=>s+trans(v)[2],0)/f.v.length})).sort((a,b)=>b.depth-a.depth);
@@ -183,6 +210,7 @@ function landmark(name,x,z,scale,build){
  const dome=(x,y,z,r,h,c)=>tower(x,z,[[y,r*.86],[y+h*.20,r],[y+h*.53,r*.87],[y+h*.80,r*.48],[y+h,0]],c,20);
  const clock=(x,y,z,r,c)=>{let points=Array.from({length:20},(_,i)=>[x+r*Math.cos(i*2*Math.PI/20),y+r*Math.sin(i*2*Math.PI/20),z]);emit(points,c);beam([x,y,z-.2],[x,y+r*.72,z-.2],.55,'#343a3e');beam([x,y,z-.2],[x+r*.51,y+r*.18,z-.2],.55,'#343a3e')};
  build({emit,box,tower,beam,dome,clock});
+ const target=landmarkDimensions[name];if(!target)throw new Error('Missing landmark scale: '+name);scaleSiteMesh(faces,x,z,target,scale);
  let height=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>v[1]))));
  let radius=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>Math.hypot(v[0]-x,v[2]-z)))));
  landmarks.push({name,x,z,height,radius,faces});
@@ -264,18 +292,28 @@ landmark('Moai of Rapa Nui',1050,-4150,7,({box,emit})=>{
 
  // Additional sightseeing meshes. Each uses the existing shared landmark collision geometry.
  const addSite=(key,name,scale,build)=>{const [x,z]=terrainPads[key];landmark(name,x,z,scale,build)};
- addSite('goldenGate','Golden Gate Bridge',.65,({box,beam})=>{
-  const c='#b95340',deck='#737b80',span=1280;
-  box(0,68,0,span+180,8,32,deck);
-  for(const x of [-span*.28,span*.28]){
-   for(const z of [-18,18])box(x,0,z,12,225,12,c);
-   for(const y of [85,145,207])box(x,y,0,12,8,48,c);
+ addSite('goldenGate','Golden Gate Bridge',1,({box,beam,emit})=>{
+  const red='#b74f39',deck='#62696f',length=2737,span=1280,susp=1966,half=length/2,w=27.4,tower=227;
+  // The actual central span is 1280 m, with 343 m side spans on each end.
+  // The deck underside is 67 m above the water; the approaches descend to land.
+  box(0,67,0,susp,6,w,deck);
+  for(const s of [-1,1]){
+   const a=s*susp/2,b=s*half;
+   const low=[a,67],high=[b,1];
+   const verts=(y)=>[[a,low[1]+y,-w/2],[b,high[1]+y,-w/2],[b,high[1]+y,w/2],[a,low[1]+y,w/2]];
+   emit(verts(6),deck);emit(verts(0),'#4b5359');
+   for(const z of [-w/2,w/2])emit([[a,67,z],[b,1,z],[b,7,z],[a,73,z]],'#727c83');
+   for(let i=1;i<=3;i++){const t=i/4,h=67-66*t;box(a+(b-a)*t,0,0,5,h,19,'#888b85')}
+   for(const z of [-11,11])box(s*span/2,0,z,10,tower,5.4,red);
+   for(const y of [84,139,193,218])box(s*span/2,y,0,8,8,27.4,red);
+   box(s*span/2,0,0,19,12,27.4,'#92918b');
   }
-  for(const z of [-18,18])for(let i=0;i<32;i++){
-   const x=-span/2+span*i/32,nx=x+span/32;
-   const cableY=t=>{const u=Math.abs(t)/(span*.28);return u<=1?105+112*u*u:217-(u-1)*126};
-   const y=cableY(x),ny=cableY(nx);
-   beam([x,y,z],[nx,ny,z],2.5,c);beam([x,76,z],[x,y,z],.85,c);
+  const cableY=x=>Math.abs(x)<=span/2?83+(tower-83)*Math.pow(x/(span/2),2):tower-(tower-77)*(Math.abs(x)-span/2)/(susp/2-span/2);
+  for(const z of [-12.6,12.6]){
+   const nodes=[];for(let i=0;i<=40;i++)nodes.push(-susp/2+(susp/2-span/2)*i/40);
+   for(let i=1;i<=64;i++)nodes.push(-span/2+span*i/64);
+   for(let i=1;i<=40;i++)nodes.push(span/2+(susp/2-span/2)*i/40);
+   for(let i=0;i<nodes.length-1;i++){const x=nodes[i],nx=nodes[i+1];beam([x,cableY(x),z],[nx,cableY(nx),z],.46,red);if(i%2===0)beam([x,73,z],[x,cableY(x),z],.15,'#a84636')}
   }
  });
  addSite('stonehenge','Stonehenge',5,({box})=>{

@@ -55,13 +55,18 @@ function drawAirportGround(){
 }
 // A curated landscape for each original landmark, with themed ground,
  // walkways, water, trees and small surrounding buildings.
-for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:420}]){
+for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:100}]){
  const style=siteStyles[l.name]||'park',r=Math.max(100,l.radius+75),x=l.x,z=l.z;
  scenerySites.push({x,z,r:r+140});
  if(style==='bridge'){
-  const width=l.name==='Golden Gate Bridge'?320:180,len=Math.min(1450,r*1.8);
-  groundRect(x-width/2-20,z-len/2,width+40,len,'#8b9b88',1);groundRect(x-width/2,z-len/2,width,len,'#477e95',2);
-  for(const s of [-1,1]){groundRoad(x+s*width/2,z-len*.48,x+s*width/2,z+len*.48,12,'#adb5a5',3);groundRoad(x+s*r*.65,z,x+s*(r+65),z,20)}
+  const golden=l.name==='Golden Gate Bridge',waterWidth=golden?1966:155,waterLength=golden?2200:650,half=golden?1368.5:122;
+  // The water runs north/south and the bridge crosses it east/west.
+  groundRect(x-waterWidth/2-28,z-waterLength/2,waterWidth+56,waterLength,'#8b9b88',1);
+  groundRect(x-waterWidth/2,z-waterLength/2,waterWidth,waterLength,'#477e95',2);
+  for(const s of [-1,1]){
+   groundRoad(x+s*(waterWidth/2+10),z-waterLength*.48,x+s*(waterWidth/2+10),z+waterLength*.48,12,'#adb5a5',3);
+   groundRoad(x+s*half,z,x+s*(half+120),z,golden?27.4:19,'#62696f',3);
+  }
  }else if(style==='island'||style==='harbor'){
   groundRing(x,z,r+110,r*.8+90,'#54869a',1);groundRing(x,z,r*.82,r*.56,'#b2b1a0',2);groundRing(x,z,r*.74,r*.48,style==='harbor'?'#aeb5b6':'#809963',3);
   if(style==='harbor')for(let i=0;i<4;i++)groundRect(x-r*.62+i*r*.3,z+r*.35,18,r*.29,'#b7b8a8',4);
