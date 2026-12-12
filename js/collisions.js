@@ -163,7 +163,8 @@ function updateDebris(dt){
  let obstacle=null;visitBVH(collisionBVH,envelope,t=>{const dist=dot(add(previous,mul(t.v[0],-1)),t.n),vn=dot(move,t.n);if(Math.abs(vn)<1e-8)return false;const time=-dist/vn;if(time<0||time>1)return false;const q=add(previous,mul(move,time));if(!t.e.every((e,i)=>dot(cross(e,add(q,mul(t.v[i],-1))),t.n)>=-radius*Math.hypot(...e)))return false;obstacle={t,time};return true});
  if(obstacle){const n=obstacle.t.n;d.center=add(previous,mul(move,Math.max(0,obstacle.time-.02)));impactFX(d.center,d.velocity);d.velocity=mul(add(d.velocity,mul(n,-1.35*dot(d.velocity,n))),.65)}else d.center=add(previous,move);
  const localFloor=floor-terrainHeight(previous[0],previous[2])+terrainHeight(d.center[0],d.center[2]);
- if(d.center[1]<=localFloor){if(d.velocity[1]<-4)impactFX(d.center,d.velocity);d.center[1]=localFloor;d.velocity[1]=Math.abs(d.velocity[1])*.24;d.velocity[0]*=Math.exp(-dt*5);d.velocity[2]*=Math.exp(-dt*5);if(d.spin)d.spin=mul(d.spin,Math.exp(-dt*4));if(Math.hypot(...d.velocity)<.5){d.rest=true;continue}}
+ const water=waterAt(d.center[0],d.center[2]);if(water!==null&&d.center[1]<=water+radius){if(!d.wet){d.wet=true;splashWater([d.center[0],water,d.center[2]],d.velocity,.45)}d.velocity=mul(d.velocity,Math.exp(-dt*4));d.velocity[1]=Math.min(-.25,d.velocity[1]);if(d.center[1]<water-8){d.rest=true;continue}}
+ else if(d.center[1]<=localFloor){if(d.velocity[1]<-4)impactFX(d.center,d.velocity);d.center[1]=localFloor;d.velocity[1]=Math.abs(d.velocity[1])*.24;d.velocity[0]*=Math.exp(-dt*5);d.velocity[2]*=Math.exp(-dt*5);if(d.spin)d.spin=mul(d.spin,Math.exp(-dt*4));if(Math.hypot(...d.velocity)<.5){d.rest=true;continue}}
  d.angle+=dt*2.4;if(d.angles)d.angles=add(d.angles,mul(d.spin,dt));
  }
 }

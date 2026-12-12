@@ -30,18 +30,65 @@ function checkWaterImpact(dt){
  const impact=p.velocity.slice(),speed=Math.hypot(impact[0],impact[2]),down=Math.max(0,-impact[1]),severity=waterImpactSeverity(speed,down,p.pitch,p.roll,p.gear,hit.kind);
  p.x+=impact[0]*dt*hit.t;p.z+=impact[2]*dt*hit.t;p.y+=impact[1]*dt*hit.t;
  splashWater(hit.q,impact,Math.min(2,severity));p.ap=false;p.ground=false;p.touch=false;
- p.water={level:hit.level,age:0,severity,hard:severity>1.2,side:hit.kind==='left'?-1:hit.kind==='right'?1:0};
+ p.water={level:hit.level,age:0,flood:0,severity,hard:severity>1.2,side:hit.kind==='left'?-1:hit.kind==='right'?1:0};
  if(severity>1.2){crash('water impact');if(!p.broken&&severity>1.5)breakup(impact);p.water.hard=true;msg('HARD WATER IMPACT — structural damage.')}
  else{p.velocity[1]*=.1;p.engineDamage=clamp((p.engineDamage||0)+.2+severity*.3,0,1);msg('WATER CONTACT — ditching.')}
  return true;
 }
+// Arcade buoyancy: five contact points sample immersion independently.
+function waterBuoyancy(){
+ const w=p.water,center=[p.x,p.y+profile().height,p.z],l=concorde()?24:fighter()?5:15,b=concorde()?1.5:fighter()?.85:1.9,span=concorde()?9:fighter()?3:12;
+ const samples=[[0,-b,l],[0,-b,0],[0,-b,-l],[-span,0,0],[span,0,0]];
+ let lift=0,pitchTorque=0,rollTorque=0,wet=0;
+ for(const v of samples){
+  const q=add(center,add(add(mul(p.right,v[0]),mul(p.up,v[1])),mul(p.forward,v[2]))),level=waterAt(q[0],q[2]);
+  if(level===null)continue;wet++;
+  const depth=Math.max(0,level-q[1]);
+  const force=clamp(depth*13-p.velocity[1]*1.8,0,22)*(1-w.flood);
+  lift+=force/3;pitchTorque+=force*v[2]/(l*3);rollTorque-=force*v[0]/(span*3);
+ }
+ return {lift,pitchTorque,rollTorque,wet};
+}
 function updateWaterMotion(dt){
- const w=p.water;w.age+=dt;p.th=0;p.engine*=Math.exp(-dt*2);p.velocity=mul(p.velocity,Math.exp(-dt*(w.hard?3:1.6)));p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;
- p.y=mix(p.y,w.level-profile().height+.6,1-Math.exp(-dt*2));p.v=Math.hypot(...p.velocity);p.vy=0;
- if(w.age>4&&!w.reported){w.reported=true;msg(w.hard?'Wreck in water — restart to fly again.':'Aircraft ditched — restart to fly again.')}
+ const w=p.water;w.age+=dt;const level=waterAt(p.x,p.z);
+ if(level!==null)w.level=level;
+ if(level===null&&w.age>.25){p.water=null;p.y=Math.max(0,p.y);if(!p.crashing)crash('shoreline impact');return}
+ p.th=0;p.engine*=Math.exp(-dt*2);p.engineOut=true;
+ const speed=Math.hypot(p.velocity[0],p.velocity[2]);
+ const rate=(w.hard||p.broken?.2:.013+.035*w.severity+(p.structuralDamage||0)*.035);
+ w.flood=clamp((w.flood||0)+dt*rate,0,1);
+ const force=waterBuoyancy(),drag=(.35+.025*speed)*(w.hard?2.2:1)*(p.gear?1.65:1);
+ p.velocity[0]*=Math.exp(-dt*drag);p.velocity[2]*=Math.exp(-dt*drag);
+ const ay=force.lift-9.81-p.velocity[1]*(w.flood>.85?3.2:1.2);
+ p.velocity[1]=clamp(p.velocity[1]+ay*dt,-5,3);
+ p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;p.y+=p.velocity[1]*dt;
+ const restoring=(1-w.flood),side=w.side*Math.exp(-w.age*.9);
+ if(!p.broken){
+  p.pitchRate=mix(p.pitchRate||0,clamp(force.pitchTorque*1.6-p.pitch*1.5*restoring,-22,22),1-Math.exp(-dt*3));
+  p.rollRate=mix(p.rollRate||0,clamp(force.rollTorque*1.8-p.roll*1.6*restoring+side*35,-40,40),1-Math.exp(-dt*3));
+  rotateLocal(p.pitchRate*dt,p.rollRate*dt,side*8*dt);
+ }
+ p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];
+ w.wakeClock=(w.wakeClock||0)+dt;
+ if(speed>2&&w.wakeClock>.12){w.wakeClock=0;addWaterWake(p.x,p.z,w.level,speed,p.hd);if(speed>12)splashWater([p.x,w.level+.1,p.z],p.velocity,.35)}
+ if(w.flood>.8&&!w.sinkReported){w.sinkReported=true;msg('Aircraft flooding and sinking.')}
+ if(p.y+profile().height<w.level-12){p.velocity=[0,0,0];p.v=0;p.vy=0;finish('Aircraft submerged — restart to fly again.')}
+ else if(speed<1&&!w.reported){w.reported=true;msg(w.hard?'Wreck in water — flooding.':'Aircraft floating temporarily — flooding has begun.')}
+}
+function addWaterWake(x,z,y,speed,heading){
+ const list=p.waterWake??=[];if(list.length>=70)list.shift();list.push({x,z,y,age:0,speed,heading:heading*rad});
 }
 function splashWater(pos,velocity,amount=1){
  const list=p.waterFX??=[];for(let i=0;i<Math.min(25,Math.ceil(10*amount));i++){if(list.length>=120)break;const a=i*2.399963;list.push({pos:pos.slice(),vel:[velocity[0]*.12+Math.cos(a)*6*amount,2+4*amount+((i%4)*1.2),velocity[2]*.12+Math.sin(a)*6*amount],life:1.1,max:1.1})}
 }
-function updateWaterFX(dt){for(const f of p.waterFX||[]){f.life-=dt;f.pos=add(f.pos,mul(f.vel,dt));f.vel[1]-=9.81*dt;f.vel=mul(f.vel,Math.exp(-dt*.8));const h=waterAt(f.pos[0],f.pos[2]);if(h!==null&&f.pos[1]<h)f.life=0}if(p.waterFX)p.waterFX=p.waterFX.filter(f=>f.life>0)}
+function updateWaterFX(dt){for(const w of p.waterWake||[])w.age+=dt;if(p.waterWake)p.waterWake=p.waterWake.filter(w=>w.age<4);for(const f of p.waterFX||[]){f.life-=dt;f.pos=add(f.pos,mul(f.vel,dt));f.vel[1]-=9.81*dt;f.vel=mul(f.vel,Math.exp(-dt*.8));const h=waterAt(f.pos[0],f.pos[2]);if(h!==null&&f.pos[1]<h)f.life=0}if(p.waterFX)p.waterFX=p.waterFX.filter(f=>f.life>0)}
+function drawWaterWakes(){for(const w of p.waterWake||[]){if(waterAt(w.x,w.z)===null)continue;const a=w.heading,spread=2+w.age*3,len=3+w.age*5,dx=Math.cos(a),dz=-Math.sin(a),fx=Math.sin(a),fz=Math.cos(a),alpha=(1-w.age/4)*.45;for(const s of [-1,1]){const x=w.x+s*spread*dx,z=w.z+s*spread*dz;poly([[x,w.y+.045,z],[x+s*len*dx-fx*len,w.y+.045,z+s*len*dz-fz*len],[x+s*(len+.7)*dx-fx*len,w.y+.045,z+s*(len+.7)*dz-fz*len]],'rgba(220,247,255,'+alpha+')')}}}
 function drawWaterFX(){for(const f of p.waterFX||[]){const q=trans(f.pos);if(q[2]<2)continue;const [x,y]=proj(q);ctx.globalAlpha=clamp(f.life/f.max,0,1)*.8;ctx.fillStyle='#d9f4ff';ctx.beginPath();ctx.arc(x,y,clamp(F*.17/q[2],1,7),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
+
+// Clip visible airframe and wreck geometry at the waterline, not at land.
+function clipSubmerged(vertices){
+ if(!p.water&&!p.crashing)return vertices;
+ const center=vertices.reduce((s,v)=>add(s,mul(v,1/vertices.length)),[0,0,0]),level=waterAt(center[0],center[2]);
+ if(level===null)return vertices;const out=[];
+ for(let i=0;i<vertices.length;i++){const a=vertices[i],b=vertices[(i+1)%vertices.length],ai=a[1]>=level,bi=b[1]>=level;if(ai)out.push(a);if(ai!==bi){const t=(level-a[1])/(b[1]-a[1]);out.push(a.map((v,k)=>mix(v,b[k],t)))}}return out;
+}
