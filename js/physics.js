@@ -115,7 +115,7 @@ function update(dt,framePad){
   if(p.ground){
    // On wheels only rudder steers. Bank inputs do not steer the aircraft.
    const heading=p.hd+controls.yaw*settings.yaw*dt*clamp(p.v*.32,0,12);
-   orient(heading,clamp(p.pitch+p.pitchRate*dt,0,12));p.rollRate=0;
+   orient(heading,clamp(p.pitch+p.pitchRate*dt,0,12));if(p.pitch>=11.99&&p.pitchRate>0)p.pitchRate=0;p.rollRate=0;
   }else{
    // Rudder authority is limited by lateral acceleration and falls with speed.
    const yawLimit=(fighter()?1.5:.35)*9.81/Math.max(35,p.v)/rad;
@@ -214,6 +214,7 @@ function update(dt,framePad){
   const side=mul(p.right,-clamp(lateralSpeed*clamp(q*wingArea/mass*.09,.5,4)*(1-.8*p.stallLevel),-15,15));
   const force=add(add(mul(p.forward,thrustAcc),mul(flow,-drag)),add(add(liftForce,side),[0,-9.81,0]));
   p.velocity=add(p.velocity,mul(force,dt));initialGlideForce(dt);
+  if(p.rotationAssist>0){p.rotationAssist=Math.max(0,p.rotationAssist-dt);if(pc<-.12||p.engine<.6||p.pitch<4||p.stallLevel>.2||p.wingCuts)p.rotationAssist=0;else p.velocity[1]+=clamp((3-p.velocity[1])*3,0,3.5)*Math.min(1,p.rotationAssist/1.5)*dt;}
   const speed=Math.hypot(...p.velocity);
   p.v=speed;
   p.travel=speed>.001?mul(p.velocity,1/speed):p.forward.slice();
@@ -230,7 +231,7 @@ function update(dt,framePad){
   if(p.engineDamage>.65&&!p.engineOut){p.engineOut=true;msg('ENGINE FAILURE — reduce speed and prepare to glide.')}
 
  }if(fighter()||concorde()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
-if(p.ground){p.vy=0;p.gearCompression=(p.gearCompression||0)*Math.exp(-dt*5);if(!p.wingsFolded&&!p.touch&&p.v>profile().rotation&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=runwayGround(p).elev+.2;p.groundAirport=null;p.travel=unit([Math.sin(p.hd*rad),.025,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
+if(p.ground){p.vy=0;p.gearCompression=(p.gearCompression||0)*Math.exp(-dt*5);if(!p.wingsFolded&&!p.touch&&p.v>profile().rotation&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=runwayGround(p).elev+runwayRotationClearance();p.groundAirport=null;p.pitchRate=0;p.rotationAssist=4;p.travel=unit([Math.sin(p.hd*rad),.04,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
 else{p.vy=p.velocity[1];if(checkCarrierTouchdown(dt))return;if(runwayContact(dt))return;if(checkWaterImpact(dt))return;p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&airData(p.y,p.v).ias<profile().landingMax&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);const impact=-p.vy;
  if(impact>2.8&&!p.bounced){p.bounced=true;p.gearCompression=.35;p.y=.05;p.velocity[1]=impact*.22;p.vy=p.velocity[1];msg('Firm touchdown — hold a gentle flare.');return}
  p.gearCompression=clamp(impact*.08,0,.45);p.y=0;p.ground=true;p.groundAirport='home';p.touch=true;orient(p.hd,0);p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;crash(!p.gear?'gear-up impact':!runway?'terrain impact':'hard landing')}}}

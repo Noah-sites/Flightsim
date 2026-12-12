@@ -35,7 +35,7 @@ function airportCollisionTerrain(previous,next){
  if(rocket()||floatplane())return false;
  const a=airportAt(next.center[0],next.center[2],2);if(!a||a.id==='home')return false;
  const height=next.center[1]-profile().height-a.elev;
- return (p.ground&&p.groundAirport===a.id)||height>=-.05&&height<1.2&&p.gear&&Math.abs(p.roll)<15&&p.velocity[1]<0&&p.velocity[1]>-5.8;
+ return (p.ground&&p.groundAirport===a.id)||(previous.ground&&!p.ground&&height>=0&&p.velocity[1]>0)||height>=-.05&&height<1.2&&p.gear&&Math.abs(p.roll)<15&&p.velocity[1]<0&&p.velocity[1]>-5.8;
 }
 function drawAdditionalAirports(){
  for(const a of airports.slice(1)){
@@ -50,4 +50,11 @@ function drawAdditionalAirports(){
   if(gpuFrame)gpuStatic(a,()=>gpuCaptureFaces(paint));else paint();
   for(const side of [-1,1])for(let z=0;z<a.length;z+=120)airportLight(airportWorld(a,side*(a.width/2+3),z,a.elev+.3),1.4,'#fffbd2');
  }
+}
+
+// Rotate around the lowest actual wheel/body point rather than the origin.
+function runwayRotationClearance(){
+ const mesh=currentAirframeTriangles().concat(p.gear?wheelTriangles[aircraft]:[]);let lowest=0;
+ for(const t of mesh)for(const v of t.v)lowest=Math.min(lowest,profile().height+dot(v,[p.right[1],p.up[1],p.forward[1]]));
+ return -lowest+.35;
 }
