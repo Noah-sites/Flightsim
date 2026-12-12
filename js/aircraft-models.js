@@ -105,12 +105,27 @@ function beaverPropeller(){
  for(let j=0;j<2;j++){const t=a+j*Math.PI,u=[Math.cos(t),Math.sin(t)],v=[-u[1],u[0]],pt=(r,w)=>[u[0]*r+v[0]*w,u[1]*r+v[1]*w,4.48];face(fs,[pt(.10,-.10),pt(1.18,-.06),pt(1.18,.06),pt(.10,.10)],p.engine>.3?'rgba(68,78,85,.55)':'#49535b')}
  return fs;
 }
+// Heading-aware silhouette follows terrain and carrier deck, not sea level.
+const shadowDimensions={ '737':[18.1,19.05,1.9],concorde:[12.8,30.8,1.5],f16:[4.95,7.48,1.05],hornet:[6.8,9.15,1.55],beaver:[7.3,4.56,.74]};
+function shadowSurface(x,z){
+ const q=shipPose(carrier),l=shipLocal(q,[x,0,z]);
+ return deckArea(l[0],l[2])?carrier.deck:Math.max(terrainHeight(x,z),waterAt(x,z)??-Infinity);
+}
+function aircraftShadowGeometry(){
+ const d=shadowDimensions[aircraft];if(!d)return [];
+ const base=shadowSurface(p.x,p.z),agl=Math.max(0,p.y-base);if(agl>900)return [];
+ let [w,l,b]=d;if(p.wingsFolded)w*=.738;
+ const left=p.wingCuts?.[-1]??w,right=p.wingCuts?.[1]??w,tail=floatplane()?.55:.48;
+ const outline=[[-b,l*.88],[0,l],[b,l*.88],[b,l*.25],[right,-l*.19],[right,-l*.34],[b,-l*.45],[b,-l*.68],[w*tail,-l*.84],[w*tail,-l*.95],[b*.6,-l],[0,-l],[-b*.6,-l],[-w*tail,-l*.95],[-w*tail,-l*.84],[-b,-l*.68],[-b,-l*.45],[-left,-l*.34],[-left,-l*.19],[-b,l*.25]];
+ const project=([x,z])=>{const v=modelWorld([x,0,z]);let ground=shadowSurface(v[0],v[2]),dx=v[0],dz=v[2];for(let i=0;i<2;i++){const h=Math.max(0,v[1]-ground);dx=v[0]+h*.42;dz=v[2]-h*.28;ground=shadowSurface(dx,dz)}return [dx,ground+.18,dz]};
+ return {points:outline.map(project),center:project([0,0]),alpha:.25*(1-agl/900)};
+}
+function drawAircraftShadow(){
+ const s=aircraftShadowGeometry();if(!s.points)return;
+ for(let i=0;i<s.points.length;i++)poly([s.center,s.points[i],s.points[(i+1)%s.points.length]],'rgba(24,35,32,'+s.alpha+')');
+}
 function drawJet(){
- if(!p.broken&&!p.water&&p.y<900){
-  const z=p.z+3,x=p.x+4,alpha=.20*Math.max(0,1-p.y/900);
-  const shadow=Array.from({length:32},(_,i)=>{let a=i*2*Math.PI/32;return [x+Math.cos(a)*(floatplane()?7.3:concorde()?13:fighter()?5:17),.12,z+Math.sin(a)*(floatplane()?4.7:concorde()?30:fighter()?7.5:15)]});
-  poly(shadow,'rgba(24,35,32,'+alpha+')');
- }
+ if(!p.broken&&!p.water)drawAircraftShadow();
  const faces=aircraftFaces({gear:p.gear,effects:true});
  const sorted=(p.broken?[]:damagedFaces(faces)).map(f=>{
   const world=clipSubmerged(f.v.map(modelWorld));if(world.length<3)return null;const view=gpuFrame?null:world.map(trans);

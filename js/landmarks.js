@@ -6,14 +6,14 @@ const landmarkDimensions={
  'Statue of Liberty':{h:93},'Big Ben':{h:96},'Leaning Tower of Pisa':{h:56.7},
  'Christ the Redeemer':{h:38,x:28},'Taj Mahal':{h:73,x:95,z:95},
  'Sydney Opera House':{h:67,x:183,z:120},'Burj Khalifa':{h:828},
- 'Tokyo Tower':{h:333},'Colosseum':{h:48,x:189,z:156},'CN Tower':{h:553.3},
+ 'Tokyo Tower':{h:333,x:80,z:80},'Colosseum':{h:48,x:189,z:156},'CN Tower':{h:553.3},
  'Space Needle':{h:184},'Petronas Towers':{h:451.9},
  'Moai of Rapa Nui':{factor:.5},'Golden Gate Bridge':{h:227,x:2737,z:27.4},
  'Stonehenge':{h:7.3,x:33,z:33},'Chichen Itza':{h:30,x:55.3,z:55.3},
  'Empire State Building':{h:443.2},'Sagrada Familia':{h:172.5},
  'Washington Monument':{h:169.05},'Brandenburg Gate':{h:26,x:65.5,z:11},
  'Angkor Wat':{h:65},'Tower Bridge':{h:65,x:244},'Mount Rushmore':{factor:18.3/28},
- 'Louvre Pyramid':{h:21.65},'Shanghai Tower':{h:632}
+ 'Louvre Pyramid':{h:21.65,x:35,z:35},'Shanghai Tower':{h:632}
 };
 function meshDimensions(faces){
  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -101,7 +101,18 @@ landmark('Leaning Tower of Pisa',-3350,-2200,4.5,({tower,beam})=>{
  for(let j=0;j<12;j++){let a=j*Math.PI/6;beam([dx+6.35*Math.cos(a),y+1.3,6.35*Math.sin(a)],[dx+.45+6.35*Math.cos(a),y+6.4,6.35*Math.sin(a)],.43,'#f5f0df')}}
 });
 landmark('Christ the Redeemer',-1550,3750,5,({box,tower,beam})=>{
- box(0,0,0,11,8,10,'#827f75');tower(0,0,[[8,5],[13,4],[25,3],[29,3]],white,12);beam([-3,27,0],[-14,26,0],1.9,white);beam([3,27,0],[14,26,0],1.9,white);tower(0,0,[[29,1.6],[30,2.2],[34,2],[35,.7]],white,12);
+ // Art Deco pedestal, robe folds, tapered sleeves, hands and sculpted head.
+ box(0,0,0,10.5,.8,9.5,'#797c78');box(0,.8,0,8.4,7.2,7.6,'#a7a49b');
+ box(0,1,-3.86,2.2,4.6,.2,'#666963');
+ tower(0,0,[[8,3.6],[9,4.1],[14,3.35],[21,2.65],[27,2.6],[31,2.9],[32,1.4]],'#e4e1d8',16);
+ for(const s of [-1,1]){
+  for(let k=0;k<4;k++){const z=-1.9+k*1.05;beam([s*(2.5+k*.08),28,z*.70],[s*(3.35-k*.10),8.5,z],.12,'#c9c6bd',5)}
+  beam([s*2,30,0],[s*6,29.8,0],1.85,'#e9e6dd',8);beam([s*6,29.8,0],[s*12.1,29,0],1.25,'#e7e3da',8);
+  box(s*13,28.6,0,2,1.1,1.5,'#dfdcd3');
+  for(let i=0;i<4;i++){const x=s*(12.5+i*.38);box(x,28.38,-.8,.31,.38,.28,'#d7d3c9')}
+ }
+ tower(0,0,[[31.5,1.15],[32.8,1.25],[33.4,1.9],[35.7,2.0],[37.3,1.55],[38,.5]],'#e8e5db',16);
+ box(0,34.1,-1.92,.45,1.05,.48,'#d9d5ca');box(0,33.5,-1.77,1.1,.2,.24,'#bdb9af');
 });
 landmark('Taj Mahal',2600,3150,3.4,({box,tower,dome})=>{
  box(0,0,0,100,4,100,white);box(0,4,0,56,26,56,'#f0eee6');dome(0,30,0,20,24,'#f7f5ee');tower(0,0,[[53,1.2],[59,0]],'#c7a96e',10);
@@ -212,7 +223,7 @@ landmark('Moai of Rapa Nui',1050,-4150,7,({box,emit})=>{
   for(let i=0;i<4;i++){const x=-40+i*26;box(x,22,-15,20,23,14,'#b6b2a8');box(x,32,-23,13,4,3,'#8f8e87');box(x,28,-25,4,7,4,'#bdb9af');box(x,22,-23,11,3,3,'#98968d');box(x,44,-14,22,6,16,'#a6a39a')}
  });
  addSite('louvre','Louvre Pyramid',6,({emit,beam,box})=>{
-  box(0,0,0,42,1,42,'#d5cdbf');const v=[[-17.5,1,-17.5],[17.5,1,-17.5],[17.5,1,17.5],[-17.5,1,17.5]],top=[0,22,0];
+  box(0,0,0,35,.15,35,'#d5cdbf');const v=[[-17.5,.15,-17.5],[17.5,.15,-17.5],[17.5,.15,17.5],[-17.5,.15,17.5]],top=[0,21.65,0];
   for(let i=0;i<4;i++){let a=v[i],b=v[(i+1)%4];emit([a,b,top],i%2?'#88a9b3':'#a4c2c8');for(let j=0;j<6;j++){let t=j/6;beam(a.map((q,k)=>q+(b[k]-q)*t),top,.12,'#d8e3e4')}}
  });
  addSite('shanghai','Shanghai Tower',1.35,({emit})=>{

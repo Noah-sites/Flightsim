@@ -15,7 +15,7 @@ function graphicQuality(){return graphicPresets[graphicsQuality]||graphicPresets
 const renderDistanceOptions=['auto','5000','10000','15000','22000','30000'];
 let renderDistance='auto';
 function renderRange(kind){
- const q=graphicQuality(),auto={terrain:q.terrain,city:q.city,far:q.far,road:q.road,landmark:14000,arch:18000,scenery:15000,building:9000,airport:18000,garden:3800,cloud:24000};
+ const q=graphicQuality(),auto={terrain:q.terrain,city:q.city,far:q.far,road:q.road,landmark:q.terrain+2500,arch:q.terrain+4500,scenery:15000,building:9000,airport:18000,garden:3800,cloud:24000};
  if(renderDistance==='auto'||!renderDistanceOptions.includes(renderDistance))return auto[kind];
  const d=Number(renderDistance);
  // Distant scenery uses cheaper LODs; small features fade sooner than the

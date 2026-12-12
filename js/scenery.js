@@ -86,7 +86,7 @@ function airportLight(point,size,color){
 // A curated landscape for each original landmark, with themed ground,
  // walkways, water, trees and small surrounding buildings.
 for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:425}]){
- const style=siteStyles[l.name]||'park',urban=style==='urban',r=urban?Math.max(70,l.radius+35):Math.max(100,l.radius+75),x=l.x,z=l.z;
+ const style=siteStyles[l.name]||'park',urban=style==='urban',radius=l.name==='Tokyo Tower'?66.95304657786882:l.name==='Louvre Pyramid'?29.12111916882061:l.radius,r=urban?Math.max(70,radius+35):Math.max(100,radius+75),x=l.x,z=l.z;
  scenerySites.push({x,z,r:r+(urban?25:70),name:l.name,style});
  if(style==='bridge'){
   const golden=l.name==='Golden Gate Bridge',waterWidth=golden?1966:155,waterLength=golden?2200:650,half=golden?1368.5:122;
@@ -101,11 +101,11 @@ for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:425}]){
  else{const shore=baySection(z),bank=shore[0]+shore[1];groundRect(bank+8,z-100,x+r-bank-8,200,'#b1b8b6',3);groundRoad(bank+20,z,x+r,z,14,'#777e80',4);}
  }else{
   const palette={desert:'#cfba8e',plaza:'#bcb6a5',urban:'#aab1ad',ruins:'#b8a98d',rock:'#97958a',hill:'#738b5e',jungle:'#587954',garden:'#74955f',grass:'#8ca26b',mall:'#809a65',park:'#819b67'};
-  if(urban)groundRect(x-r,z-r,2*r,2*r,palette[style],1);else groundRing(x,z,r*1.16,r*1.05,palette[style]||palette.park,1);
+  if(style==='hill'){groundRing(x,z,35,30,'#b5afa2',2,24);groundRoad(x-32,z,x+32,z,5,'#d1c8b7',3)}else if(style==='rock'){groundRing(x,z,45,36,'#97958a',1,24)}else if(urban)groundRect(x-r,z-r,2*r,2*r,palette[style],1);else groundRing(x,z,r*1.16,r*1.05,palette[style]||palette.park,1);
   if(['urban','plaza','ruins'].includes(style)){groundRect(x-r*.73,z-r*.73,r*1.46,r*1.46,'#c6c0ae',2);for(const s of [-1,1]){groundRoad(x+s*r,z-r,x+s*r,z+r,15,'#677175',3);groundRoad(x-r,z+s*r,x+r,z+s*r,15,'#677175',3)}}
   if(style==='garden'||style==='mall'||style==='park'){for(const s of [-1,1]){groundRoad(x,z+s*r*.45,x,z+s*r*.96,19,'#d0c7ae',3);groundRoad(x+s*r*.45,z,x+s*r*.96,z,15,'#d0c7ae',3)}if(style==='garden'||style==='mall'){const length=r*.36;groundRect(x-10,z+r*.48,20,length,'#5190a1',4);groundRect(x-15,z-r*.84,30,length,'#5190a1',4)}}
   if(style==='desert'){for(let i=0;i<9;i++){const a=i*2.4;groundRing(x+Math.cos(a)*r*.83,z+Math.sin(a)*r*.83,38,17,'#dbc8a1',3,10)}}
-  if(style==='rock'){for(let i=0;i<10;i++){const a=i*2.4;groundRing(x+Math.cos(a)*r*.8,z+Math.sin(a)*r*.8,34,24,i%2?'#aaa69a':'#777d73',3,9)}}
+  if(style==='rock'){for(let i=0;i<10;i++){const a=i*2.4;groundRing(x+Math.cos(a)*r*.8,z+Math.sin(a)*r*.8,16,12,i%2?'#aaa69a':'#777d73',3,9)}}
  }
  if(!['desert','bridge','rock','island','harbor'].includes(style)){
   const count=style==='jungle'?26:style==='urban'?4:15;
@@ -121,6 +121,12 @@ for(let i=0;i<65;i++){
  const x=-9500+rand()*19000,z=-8000+rand()*21500;
  if(metroProfile(x,z).urban>.3||scenerySites.some(s=>Math.hypot(x-s.x,z-s.z)<s.r+150)||airportExclusion(x,z)||launchExclusion(x,z)||terrainWater(x,z))continue;
  for(let j=0;j<5;j++){const tx=x+(rand()-.5)*190,tz=z+(rand()-.5)*190;if(!scenerySites.some(s=>Math.hypot(tx-s.x,tz-s.z)<s.r))sceneTree(tx,tz,9+rand()*13,'conifer')}
+}
+// Independent deterministic forest; no changes to city random sequence.
+for(let i=0;i<240;i++){
+ const a=i*2.399963229728653,r=140+Math.sqrt((i+.5)/240)*1250;
+ const x=-11700+Math.cos(a)*r,z=8800+Math.sin(a)*r*.85;
+ if(terrainHeight(x,z)>105&&!terrainWater(x,z)&&!metroBay(x,z))sceneTree(x,z,8+terrainHash(i,183)*13,'broad');
 }
 sceneryGround.sort((a,b)=>a.layer-b.layer);
 for(const a of airports.slice(1)){sceneBuilding(a.x+115,a.z+170,65,80,12,'#a0a9ac','hangar');sceneBuilding(a.x+150,a.z+285,45,35,16,'#889ba7')}

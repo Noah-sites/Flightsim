@@ -97,4 +97,9 @@ distanceSelect.value=renderDistance;
 distanceSelect.onchange=()=>{renderDistance=renderDistanceOptions.includes(distanceSelect.value)?distanceSelect.value:'auto';try{localStorage.setItem('flightsim-distance',renderDistance)}catch{}distanceSelect.blur()};
 const qualitySelect=$('graphicsQuality');try{const saved=localStorage.getItem('flightsim-quality');if(saved in graphicPresets)graphicsQuality=saved}catch{}qualitySelect.value=graphicsQuality;qualitySelect.onchange=()=>{graphicsQuality=qualitySelect.value in graphicPresets?qualitySelect.value:'balanced';try{localStorage.setItem('flightsim-quality',graphicsQuality)}catch{}qualitySelect.blur()};
 renderMode.onchange=()=>{gpuMode=renderMode.value==='webgl'?'webgl':'canvas';try{localStorage.setItem('flightsim-renderer',gpuMode)}catch{}if(gpuMode==='webgl'){gpuDisabled=false;gpuError=''}renderMode.blur()};
+const fovInput=$('cameraFov');
+try{const saved=localStorage.getItem('flightsim-fov');if(saved!==null&&Number.isFinite(Number(saved)))cameraFov=clamp(Number(saved),45,90)}catch{}
+function syncFov(){fovInput.value=cameraFov;$('cameraFovRead').textContent=cameraFov+'°';try{localStorage.setItem('flightsim-fov',String(cameraFov))}catch{}}
+fovInput.oninput=()=>{cameraFov=clamp(Number(fovInput.value),45,90);syncFov()};
+$('cameraFovReset').onclick=()=>{cameraFov=66;syncFov();fovInput.blur()};syncFov();
 initNavigation();drawSettings();reset();draw();requestAnimationFrame(loop);

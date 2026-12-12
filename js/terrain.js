@@ -48,7 +48,7 @@ const LANDMARK_SITES={
   -11700,
   8800,
   160,
-  260
+  710
  ],
  "Taj Mahal": [
   2600,
@@ -144,7 +144,7 @@ const LANDMARK_SITES={
   -3800,
   13000,
   250,
-  310
+  690
  ],
  "Louvre Pyramid": [
   4400,
@@ -170,7 +170,26 @@ function terrainNoise(x,z,s){x/=s;z/=s;const i=Math.floor(x),j=Math.floor(z),a=t
 // Inner sightseeing sites and airport have broad level foundations; hills
 // grow gradually between districts. Padding accounts for the 500 m mesh.
 const innerPads=Object.entries(LANDMARK_SITES).filter(([name])=>!["Golden Gate Bridge","Stonehenge","Chichen Itza","Empire State Building","Sagrada Familia","Washington Monument","Brandenburg Gate","Angkor Wat","Tower Bridge","Mount Rushmore","Louvre Pyramid","Shanghai Tower"].includes(name)).map(([,v])=>v).concat([[700,-900,200],[5400,-4400,1500]]);
-const elevatedSites=Object.values(LANDMARK_SITES).filter(v=>v[3]);
+// Local 100 m detail; boundaries align with the 500 m world grid.
+const mountainRegions=[
+ {site:LANDMARK_SITES['Christ the Redeemer'],bounds:[-14500,-10000,6000,11500],ridge:false},
+ {site:LANDMARK_SITES['Mount Rushmore'],bounds:[-6500,-1000,10500,15500],ridge:true}
+];
+function mountainRelief(x,z){
+ let hill=0;
+ for(const m of mountainRegions){
+  const [px,pz,,elevation]=m.site,dx=x-px,dz=z-pz;
+  const d=m.ridge?Math.hypot(dx*.49,dz*1.18):Math.hypot(dx*.88,dz*1.10);
+  if(d>2850)continue;
+  const flat=m.ridge?100:82,fall=m.ridge?1650:1750;
+  let h=elevation*(1-terrainSmooth((d-flat)/fall));
+  h+=(terrainNoise(x+6700,z-2500,330)-.5)*85*terrainSmooth((d-flat)/350)*(1-terrainSmooth((d-900)/1000));
+  hill=Math.max(hill,Math.max(0,h));
+ }
+ return hill;
+}
+function mountainCell(i,j){const x=i*TERRAIN_CELL,z=j*TERRAIN_CELL;return mountainRegions.find(m=>x>=m.bounds[0]&&x<m.bounds[1]&&z>=m.bounds[2]&&z<m.bounds[3])}
+
 const outerPads=Object.values(terrainPads),allTerrainPads=innerPads.concat(outerPads);
 const METRO_CENTERS=[{x:-3750,z:2650,name:'Westport',style:'modern'},{x:3650,z:2900,name:'Eastborough',style:'historic'}];
 function metroProfile(x,z){
@@ -209,8 +228,8 @@ function terrainWater(x,z){
  return !airportReserved(x,z)&&terrainMask(x,z)>.85&&terrainNoise(x+47000,z-12000,7600)<.30&&terrainNoise(x,z,3500)<.65;
 }
 function naturalTerrainVertexHeight(x,z){
- let hill=0;for(const [px,pz,r,elevation] of elevatedSites){const d=Math.hypot(x-px,z-pz);if(d<r+760)return elevation;hill=Math.max(hill,elevation*(1-terrainSmooth((d-r-760)/1800)))}
  const coast=bayDistance(x,z);if(coast<650)return 0;
+ const hill=mountainRelief(x,z)*terrainSmooth((coast-650)/750);
  const mask=terrainMask(x,z),local=districtRelief(x,z);if(mask===0&&local===0)return hill;
  const broad=terrainNoise(x,z,10500),ridge=1-Math.abs(2*terrainNoise(x+21000,z-26000,4600)-1);
  const detail=terrainNoise(x-19000,z+14000,1400),rough=terrainNoise(x,z,600);
@@ -230,19 +249,44 @@ function terrainCellVertices(i,j){
  const v=[cachedTerrainVertex(i,j),cachedTerrainVertex(i+1,j),cachedTerrainVertex(i+1,j+1),cachedTerrainVertex(i,j+1)];
  if(terrainCells.size>=12000)terrainCells.delete(terrainCells.keys().next().value);terrainCells.set(key,v);return v;
 }
-// The same diagonal and linear interpolation are used by the mesh and physics.
-function terrainHeight(x,z){
+// Fine grid shares the coarse edge heights, preventing cracks.
+const MOUNTAIN_STEP=100,mountainVertices=new Map(),mountainCells=new Map();
+function coarseHeight(x,z){
  const i=Math.floor(x/TERRAIN_CELL),j=Math.floor(z/TERRAIN_CELL),u=x/TERRAIN_CELL-i,v=z/TERRAIN_CELL-j;
  const [a,b,c,d]=terrainCellVertices(i,j).map(q=>q[1]);
  return u>=v?a+(b-a)*u+(c-b)*v:a+(c-d)*u+(d-a)*v;
 }
+function mountainVertex(i,j,m){
+ const k=i+','+j;if(mountainVertices.has(k))return mountainVertices.get(k);
+ const x=i*MOUNTAIN_STEP,z=j*MOUNTAIN_STEP,b=m.bounds;
+ const edge=x===b[0]||x===b[1]||z===b[2]||z===b[3];
+ const v=[x,edge?coarseHeight(x,z):terrainVertexHeight(x,z),z];mountainVertices.set(k,v);return v;
+}
+function mountainCellVertices(i,j,m){
+ const k=i+','+j;if(mountainCells.has(k))return mountainCells.get(k);
+ const v=[mountainVertex(i,j,m),mountainVertex(i+1,j,m),mountainVertex(i+1,j+1,m),mountainVertex(i,j+1,m)];mountainCells.set(k,v);return v;
+}
+function terrainSubcells(i,j){
+ const m=mountainCell(i,j);if(!m)return [terrainCellVertices(i,j)];
+ const n=TERRAIN_CELL/MOUNTAIN_STEP,out=[];
+ for(let a=0;a<n;a++)for(let b=0;b<n;b++)out.push(mountainCellVertices(i*n+a,j*n+b,m));
+ return out;
+}
+// Shared mesh and collision interpolation.
+function terrainHeight(x,z){
+ const i=Math.floor(x/TERRAIN_CELL),j=Math.floor(z/TERRAIN_CELL),u=x/TERRAIN_CELL-i,v=z/TERRAIN_CELL-j;
+ const m=mountainCell(i,j);if(!m)return coarseHeight(x,z);
+ const fi=Math.floor(x/MOUNTAIN_STEP),fj=Math.floor(z/MOUNTAIN_STEP),fu=x/MOUNTAIN_STEP-fi,fv=z/MOUNTAIN_STEP-fj;
+ const [a,b,c,d]=mountainCellVertices(fi,fj,m).map(q=>q[1]);
+ return fu>=fv?a+(b-a)*fu+(c-b)*fv:a+(c-d)*fu+(d-a)*fv;
+}
 function terrainColor(v){
  const y=v.reduce((s,q)=>s+q[1],0)/3,x=v.reduce((s,q)=>s+q[0],0)/3,z=v.reduce((s,q)=>s+q[2],0)/3;
- const slope=(Math.max(...v.map(q=>q[1]))-Math.min(...v.map(q=>q[1])))/TERRAIN_CELL;
+ const slope=(Math.max(...v.map(q=>q[1]))-Math.min(...v.map(q=>q[1])))/Math.max(1,Math.hypot(v[1][0]-v[0][0],v[1][2]-v[0][2]));
  if(v.every(q=>q[1]<.5)&&terrainWater(x,z))return '#528c9e';
  if(y>1550)return slope>.6?'#b9c1c0':'#dce5e6';
  if(y>1050||slope>.95)return terrainHash(Math.floor(x/500),Math.floor(z/500))>.5?'#8f8c7d':'#777d75';
- if(y>600||slope>.5)return '#74866a';
+ if(y>600||slope>.5)return terrainNoise(x+9000,z,290)>.53?'#73836b':'#62775f';
  if(y>200)return '#527957';
  const urban=metroProfile(x,z).urban;
  if(urban>.4&&y<55&&slope<.13){const n=terrainNoise(x,z,900);return urban>.72?(n>.5?'#a3a89e':'#929a91'):(n>.5?'#a0a88c':'#919e7d')}
@@ -253,9 +297,10 @@ function terrainTile(i,j){
  const key=i+','+j;if(terrainCache.has(key)){const t=terrainCache.get(key);terrainCache.delete(key);terrainCache.set(key,t);return t}
  const faces=[],n=TERRAIN_TILE/TERRAIN_CELL;let high=0;
  for(let a=0;a<n;a++)for(let b=0;b<n;b++){
-  const v=terrainCellVertices(i*n+a,j*n+b);
-  for(const q of v)high=Math.max(high,q[1]);
-  for(const ids of [[0,2,1],[0,3,2]]){const tri=ids.map(k=>v[k]);faces.push({v:tri,color:terrainColor(tri)})}
+  for(const v of terrainSubcells(i*n+a,j*n+b)){
+   for(const q of v)high=Math.max(high,q[1]);
+   for(const ids of [[0,2,1],[0,3,2]]){const tri=ids.map(k=>v[k]),normal=cross(add(tri[1],mul(tri[0],-1)),add(tri[2],mul(tri[0],-1)));faces.push({v:tri,color:shade(terrainColor(tri),normal)})}
+  }
  }
  const tile={x:(i+.5)*TERRAIN_TILE,z:(j+.5)*TERRAIN_TILE,high,faces};terrainCache.set(key,tile);
  if(terrainCache.size>256)terrainCache.delete(terrainCache.keys().next().value);
@@ -287,8 +332,9 @@ function terrainTrianglesIn(b){
  if(b.lo[1]>3200)return out;
  const i0=Math.floor(b.lo[0]/TERRAIN_CELL),i1=Math.floor(b.hi[0]/TERRAIN_CELL),j0=Math.floor(b.lo[2]/TERRAIN_CELL),j1=Math.floor(b.hi[2]/TERRAIN_CELL);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
-  const v=terrainCellVertices(i,j);if(v.every(q=>q[1]===0)||v.every(q=>q[1]<b.lo[1])||v.every(q=>q[1]>b.hi[1]))continue;
-  for(const ids of [[0,2,1],[0,3,2]]){const t=triangle(...ids.map(k=>v[k]),'mountain terrain');if(t&&overlaps(t,b))out.push(t)}
+  for(const v of terrainSubcells(i,j)){if(v.every(q=>q[1]===0)||v.every(q=>q[1]<b.lo[1])||v.every(q=>q[1]>b.hi[1]))continue;
+   for(const ids of [[0,2,1],[0,3,2]]){const t=triangle(...ids.map(k=>v[k]),'mountain terrain');if(t&&overlaps(t,b))out.push(t)}
+  }
  }
  return out;
 }
