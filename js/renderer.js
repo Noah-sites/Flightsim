@@ -4,7 +4,7 @@
 const landmarkRenderMeshes=landmarks.map(l=>({...l,faces:l.faces.map(f=>({...f,lit:shade(f.color,cross(add(f.v[1],mul(f.v[0],-1)),add(f.v[2],mul(f.v[0],-1))))}))}));
 function drawWorldLandmarks(){
  for(const l of landmarkRenderMeshes){
-  if(Math.hypot(p.x-l.x,p.z-l.z)>14000)continue;
+  if(Math.hypot(cam.x-l.x,cam.z-l.z)>renderRange('landmark')+l.radius)continue;
   const q=trans([l.x,(l.base||0)+l.height*.5,l.z]),r=Math.hypot(l.radius,l.height*.5);
   if(q[2]+r<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+r*1.5||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+r*1.5)continue;
   if(gpuFrame)gpuStatic(l,()=>l.faces);else for(const f of l.faces)poly(f.v,f.lit);
@@ -14,13 +14,13 @@ function drawWorldLandmarks(){
 const cloudHash=(x,z,k)=>{const n=Math.sin(x*127.1+z*311.7+k*74.7)*43758.5453;return n-Math.floor(n)};
 function drawClouds(){
  const cell=3400,ix=Math.floor(cam.x/cell),iz=Math.floor(cam.z/cell),visible=[];
- const cloudRange=graphicQuality().cloud;
+ const cloudRange=renderCloudRange();
  for(let x=ix-cloudRange;x<=ix+cloudRange;x++)for(let z=iz-cloudRange;z<=iz+cloudRange;z++)for(let layer=0;layer<3;layer++){
   const k=layer*20;if(cloudHash(x,z,k)<.34)continue;
   const px=(x+.15+.7*cloudHash(x,z,k+1))*cell,pz=(z+.15+.7*cloudHash(x,z,k+2))*cell;
   const py=[2100,5100,10500][layer]+cloudHash(x,z,k+3)*900;
   const scale=180+cloudHash(x,z,k+4)*260;
-  const center=trans([px,py,pz]);if(center[2]<-scale*3||center[2]>24000)continue;
+  const center=trans([px,py,pz]);if(center[2]<-scale*3||center[2]>renderRange('cloud'))continue;
   if(Math.abs(center[0])>Math.max(0,center[2])*W/(2*F)+scale*4||Math.abs(center[1])>Math.max(0,center[2])*H/(2*F)+scale*4)continue;
   for(let i=0;i<7;i++){
    const angle=cloudHash(x,z,k+5+i)*Math.PI*2,dist=scale*cloudHash(x,z,k+12+i)*1.6;
@@ -87,8 +87,8 @@ function drawImpactFX(){for(const f of p.impactFX||[]){const q=trans(f.pos);if(q
 const gpuTreeChunks=new Map();
 for(const t of trees){const i=Math.floor(t.x/500),j=Math.floor(t.z/500),key=i+','+j;if(!gpuTreeChunks.has(key))gpuTreeChunks.set(key,{x:i*500+250,z:j*500+250,trees:[]});gpuTreeChunks.get(key).trees.push(t)}
 function drawWorldScenery(){
- if(!gpuFrame){buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){const d=Math.hypot(t.x-cam.x,t.z-cam.z);if(d>graphicQuality().tree)continue;const q=trans([t.x,(t.base||0)+t.h*.5,t.z]);if(q[2]+t.h<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+t.h||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+t.h)continue;drawSceneryTree(t)};return}
- for(const b of buildings){if(Math.hypot(b.x-p.x,b.z-p.z)>9000)continue;gpuStatic(b,()=>gpuBoxFaces(b));if(Math.hypot(b.x-p.x,b.z-p.z)<graphicQuality().detail)drawMetroPart(b,true,true)}
+ if(!gpuFrame){buildings.filter(b=>Math.hypot(b.x-cam.x,b.z-cam.z)<renderRange('building')).forEach(box);for(const t of trees){const d=Math.hypot(t.x-cam.x,t.z-cam.z);if(d>graphicQuality().tree)continue;const q=trans([t.x,(t.base||0)+t.h*.5,t.z]);if(q[2]+t.h<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+t.h||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+t.h)continue;drawSceneryTree(t)};return}
+ for(const b of buildings){if(Math.hypot(b.x-cam.x,b.z-cam.z)>renderRange('building'))continue;gpuStatic(b,()=>gpuBoxFaces(b));if(Math.hypot(b.x-p.x,b.z-p.z)<graphicQuality().detail)drawMetroPart(b,true,true)}
  for(const c of gpuTreeChunks.values()){
   if(Math.hypot(c.x-cam.x,c.z-cam.z)>graphicQuality().tree+350)continue;
   const q=trans([c.x,15,c.z]);if(q[2]<-400||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+500||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+500)continue;

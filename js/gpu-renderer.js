@@ -10,6 +10,26 @@ const graphicPresets={
 };
 let graphicsQuality='balanced';
 function graphicQuality(){return graphicPresets[graphicsQuality]||graphicPresets.balanced}
+// Render distance is a visual setting only. Auto preserves the previous
+// quality-based distances; explicit ranges do not modify local mesh detail.
+const renderDistanceOptions=['auto','5000','10000','15000','22000','30000'];
+let renderDistance='auto';
+function renderRange(kind){
+ const q=graphicQuality(),auto={terrain:q.terrain,city:q.city,far:q.far,road:q.road,landmark:14000,arch:18000,scenery:15000,building:9000,airport:18000,garden:3800,cloud:24000};
+ if(renderDistance==='auto'||!renderDistanceOptions.includes(renderDistance))return auto[kind];
+ const d=Number(renderDistance);
+ // Distant scenery uses cheaper LODs; small features fade sooner than the
+ // terrain and skyline. Never reduce any physical collision range.
+ switch(kind){
+  case 'far':return d*.78;
+  case 'road':return Math.min(d,d*.60);
+  case 'building':return d*.8;
+  case 'garden':return Math.min(5000,d*.36);
+  default:return d;
+ }
+}
+function renderCloudRange(){return renderDistance==='auto'?graphicQuality().cloud:Math.ceil(renderRange('cloud')/3400)}
+
 const gpuColors=new Map();
 function gpuColor(value){
  if(gpuColors.has(value))return gpuColors.get(value);

@@ -110,9 +110,19 @@ function metroChunkVisible(c,range=8500){
  if(Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>range)return false;
  const q=trans([c.x+500,100,c.z+500]);return q[2]>-900&&Math.abs(q[0])<Math.max(0,q[2])*W/(2*F)+1100&&Math.abs(q[1])<Math.max(0,q[2])*H/(2*F)+1100;
 }
+const metroArterialChunks=new Map();
+for(const r of metroArterials){
+ const [x,z,u,v]=r.line,i=Math.floor((x+u)/2/METRO_CHUNK),j=Math.floor((z+v)/2/METRO_CHUNK),key=i+','+j;
+ if(!metroArterialChunks.has(key))metroArterialChunks.set(key,{x:i*METRO_CHUNK,z:j*METRO_CHUNK,roads:[]});
+ metroArterialChunks.get(key).roads.push(r);
+}
 function drawMetroGround(){
- for(const c of metroChunks.values()){if(!metroChunkVisible(c,graphicQuality().road))continue;const far=Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>graphicQuality().roadDetail;if(gpuFrame){const key=(far?c.gpuRoadFar??={}:c.gpuRoadNear??={});gpuStatic(key,()=>far?c.roads.filter(r=>r.width>=17):c.roads)}else for(const r of c.roads)if(!far||r.width>=17)poly(r.v,r.color)}
- if(gpuFrame)gpuStatic(metroArterials,()=>metroArterials);else for(const r of metroArterials)poly(r.v,r.color);
+ for(const c of metroChunks.values()){if(!metroChunkVisible(c,renderRange('road')))continue;const far=Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>graphicQuality().roadDetail;if(gpuFrame){const key=(far?c.gpuRoadFar??={}:c.gpuRoadNear??={});gpuStatic(key,()=>far?c.roads.filter(r=>r.width>=17):c.roads)}else for(const r of c.roads)if(!far||r.width>=17)poly(r.v,r.color)}
+ if(renderDistance==='auto'){if(gpuFrame)gpuStatic(metroArterials,()=>metroArterials);else for(const r of metroArterials)poly(r.v,r.color)}
+ else for(const c of metroArterialChunks.values()){
+  if(!metroChunkVisible(c,renderRange('road')))continue;
+  if(gpuFrame)gpuStatic(c,()=>c.roads);else for(const r of c.roads)poly(r.v,r.color);
+ }
  drawMetroGarden();
 }
 
@@ -179,7 +189,7 @@ for(const b of metroParks){
  for(const [dx,dz] of [[23,24],[76,24],[24,76],[76,76]])sceneTree(x+dx,z+dz,8+metroHash(b.i,b.j,dx+dz)*6,'broad');
 }
 function drawMetroGarden(){
- for(const g of metroGardenPatches){if(Math.hypot(cam.x-g.x,cam.z-g.z)>3800)continue;for(const f of g.garden)poly(f.v,f.color)}
+ for(const g of metroGardenPatches){if(Math.hypot(cam.x-g.x,cam.z-g.z)>renderRange('garden'))continue;for(const f of g.garden)poly(f.v,f.color)}
 }
 // A distant low-rise block has a small aggregate visual silhouette. Tall
 // buildings retain their individual forms; exact collisions always use parts.
@@ -225,17 +235,17 @@ function drawMetroPart(b,detail=false,detailsOnly=false){
 }
 function drawMetroBuildings(){
  for(const c of metroChunks.values()){
-  if(!c.buildings.length||!metroChunkVisible(c,graphicQuality().city))continue;
+  if(!c.buildings.length||!metroChunkVisible(c,renderRange('city')))continue;
   const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);if(!gpuFrame)metroTouchRender(c);
   // Do not use distant approximations anywhere near the aircraft or camera.
   const quality=graphicQuality(),far=distance>quality.near&&Math.hypot(p.x-c.x-500,p.z-c.z-500)>quality.near;
   if(gpuFrame){
-   const key=far?(distance<quality.far?c.gpuFar??={}:c.gpuSkyline??={}):c.gpuNear??={};
-   gpuStatic(key,()=>{const bs=far?c.towers:c.buildings,faces=bs.flatMap(b=>b.parts.flatMap(gpuBoxFaces));if(far&&distance<quality.far)for(const b of c.farBlocks)faces.push(...gpuBoxFaces(b));return faces});
+   const key=far?(distance<renderRange('far')?c.gpuFar??={}:c.gpuSkyline??={}):c.gpuNear??={};
+   gpuStatic(key,()=>{const bs=far?c.towers:c.buildings,faces=bs.flatMap(b=>b.parts.flatMap(gpuBoxFaces));if(far&&distance<renderRange('far'))for(const b of c.farBlocks)faces.push(...gpuBoxFaces(b));return faces});
    if(!far&&distance<1500)for(const b of c.buildings)if(Math.hypot(cam.x-b.x-b.w/2,cam.z-b.z-b.d/2)<quality.detail&&metroVisibleBuilding(b))for(const part of b.parts)drawMetroPart(part,true,true);
    continue;
   }
-  if(far&&distance<quality.far)for(const b of c.farBlocks)if(metroVisibleBuilding(b))drawMetroPart(b);
+  if(far&&distance<renderRange('far'))for(const b of c.farBlocks)if(metroVisibleBuilding(b))drawMetroPart(b);
   const bs=far?c.towers:c.buildings;
   for(const b of bs){
    if(!metroVisibleBuilding(b))continue;

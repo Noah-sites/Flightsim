@@ -74,7 +74,7 @@ function airportGroundPolygons(){
  for(let z=-300;z<0;z+=45)rect(-13,z,26,.8,'#b8c6c6',.09);
 }
 function drawAirportGround(){
- if(Math.hypot(p.x,p.z-1400)>18000)return;
+ if(Math.hypot(cam.x,cam.z-1400)>renderRange('airport')+1800)return;
  if(gpuFrame)gpuStatic(airportGroundKey,()=>gpuCaptureFaces(airportGroundPolygons));else airportGroundPolygons();
  for(let z=0;z<2800;z+=90)for(const s of [-1,1])airportLight([s*35,.3,z],1.5,'#fffbd2');
  for(let z=-300;z<0;z+=45)for(let x=-12;x<=12;x+=6)airportLight([x,.4,z],1,'#fff3c0');
@@ -124,7 +124,7 @@ for(let i=0;i<65;i++){
 }
 sceneryGround.sort((a,b)=>a.layer-b.layer);
 function drawSceneryGround(){
- for(const g of sceneryGround){if(Math.hypot(g.x-p.x,g.z-p.z)>15000+g.r)continue;const q=trans([g.x,g.centerY??=(terrainHeight(g.x,g.z)),g.z]);if(q[2]+g.r<2)continue;poly(g.v,g.color)}
+ for(const g of sceneryGround){if(Math.hypot(g.x-cam.x,g.z-cam.z)>renderRange('scenery')+g.r)continue;const q=trans([g.x,g.centerY??=(terrainHeight(g.x,g.z)),g.z]);if(q[2]+g.r<2)continue;poly(g.v,g.color)}
 }
 function drawSceneryTree(t){
  const {x,z,h}=t,y=t.base||0,r=h*.22;

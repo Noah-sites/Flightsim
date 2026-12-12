@@ -262,7 +262,7 @@ function terrainTile(i,j){
 }
 function drawTerrain(){
  if(cam.y>40000)return;
- const r=graphicQuality().terrain,tiles=[],ix=Math.floor(cam.x/TERRAIN_TILE),iz=Math.floor(cam.z/TERRAIN_TILE),n=Math.ceil(r/TERRAIN_TILE);
+ const r=renderRange('terrain'),tiles=[],ix=Math.floor(cam.x/TERRAIN_TILE),iz=Math.floor(cam.z/TERRAIN_TILE),n=Math.ceil(r/TERRAIN_TILE);
  for(let i=ix-n;i<=ix+n;i++)for(let j=iz-n;j<=iz+n;j++){
   const x=(i+.5)*TERRAIN_TILE,z=(j+.5)*TERRAIN_TILE;
   if(Math.hypot(x-cam.x,z-cam.z)>r+1500)continue;
