@@ -69,6 +69,9 @@ document.addEventListener('keydown',e=>{
  if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
+ if(code==='Escape'&&flightExpanded&&!nativeFullscreen()){e.preventDefault();exitFlightFullscreen();return}
+ if(!getAction(code)&&code==='KeyN'&&!rocket()){e.preventDefault();if(!e.repeat)toggleMinimap();return}
+ if(!getAction(code)&&code==='KeyU'){e.preventDefault();if(!e.repeat)toggleFlightFullscreen();return}
  if(rocket()&&code==='KeyM'){e.preventDefault();if(!e.repeat)toggleOrbitMap();return}
  if(rocket()&&(code==='KeyJ'||code==='KeyK')){e.preventDefault();if(!e.repeat)(code==='KeyJ'?separateRocket:cycleRocketWarp)();return}
  if(code==='Space'&&rocket()){e.preventDefault();if(!e.repeat)igniteRocket();return}if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
@@ -102,4 +105,40 @@ try{const saved=localStorage.getItem('flightsim-fov');if(saved!==null&&Number.is
 function syncFov(){fovInput.value=cameraFov;$('cameraFovRead').textContent=cameraFov+'°';try{localStorage.setItem('flightsim-fov',String(cameraFov))}catch{}}
 fovInput.oninput=()=>{cameraFov=clamp(Number(fovInput.value),45,90);syncFov()};
 $('cameraFovReset').onclick=()=>{cameraFov=66;syncFov();fovInput.blur()};syncFov();
+// Fullscreen is a user-initiated view change, not a flight reset.
+let flightExpanded=false,enteredNative=false,fullscreenAttempt=0;
+const fsRoot=$('fsim'),stage=$('flightStage'),flightScreen=c.parentElement;
+function nativeFullscreen(){return document.fullscreenElement||document.webkitFullscreenElement||null}
+function fitFlightScreen(){
+ if(!flightExpanded){flightScreen.style.width='';return}
+ const w=stage.clientWidth,h=stage.clientHeight;
+ if(w>0&&h>0)flightScreen.style.width=Math.min(w,h*W/H)+'px';
+}
+function setFlightExpanded(on){
+ flightExpanded=on;fsRoot.classList.toggle('expanded',on);document.body.classList.toggle('flight-expanded',on);
+ $('fullscreenToggle').textContent=on?'Exit fullscreen':'Fullscreen';$('fullscreenToggle').setAttribute('aria-pressed',String(on));$('fullscreenToggle').classList.toggle('active',on);
+ $('fullControls').hidden=!on;if(on)fsRoot.classList.toggle('hide-flight-controls',!mobilePad);
+ syncFullscreenControls();fitFlightScreen();neutral();
+}
+function syncFullscreenControls(){const visible=!fsRoot.classList.contains('hide-flight-controls');$('fullControls').textContent=visible?'Hide controls':'Show controls';$('fullControls').setAttribute('aria-pressed',String(visible))}
+function exitFlightFullscreen(){
+ fullscreenAttempt++;const native=nativeFullscreen()===fsRoot;enteredNative=false;setFlightExpanded(false);
+ if(native){const exit=document.exitFullscreen||document.webkitExitFullscreen;try{const result=exit?.call(document);result?.catch?.(()=>{})}catch{}}
+}
+async function toggleFlightFullscreen(){
+ if(flightExpanded){exitFlightFullscreen();return}
+ const attempt=++fullscreenAttempt;setFlightExpanded(true);$('fullscreenToggle').blur();
+ const request=fsRoot.requestFullscreen||fsRoot.webkitRequestFullscreen;
+ if(!request)return; // CSS fallback, e.g. iPad browsers without element fullscreen.
+ try{await request.call(fsRoot);if(attempt!==fullscreenAttempt){if(nativeFullscreen()===fsRoot)(document.exitFullscreen||document.webkitExitFullscreen)?.call(document);return}enteredNative=nativeFullscreen()===fsRoot;}catch{}fitFlightScreen()
+}
+function fullscreenChanged(){
+ if(nativeFullscreen()===fsRoot){enteredNative=true;if(!flightExpanded)setFlightExpanded(true)}
+ else if(enteredNative){enteredNative=false;setFlightExpanded(false)}
+ fitFlightScreen();
+}
+$('fullscreenToggle').onclick=toggleFlightFullscreen;
+$('fullControls').onclick=()=>{fsRoot.classList.toggle('hide-flight-controls');syncFullscreenControls();fitFlightScreen();$('fullControls').blur()};
+document.addEventListener('fullscreenchange',fullscreenChanged);document.addEventListener('webkitfullscreenchange',fullscreenChanged);
+window.addEventListener('resize',fitFlightScreen);if(typeof ResizeObserver==='function')new ResizeObserver(fitFlightScreen).observe(stage);
 initNavigation();drawSettings();reset();draw();requestAnimationFrame(loop);
