@@ -33,11 +33,25 @@ function terrainNoise(x,z,s){x/=s;z/=s;const i=Math.floor(x),j=Math.floor(z),a=t
 // grow gradually between districts. Padding accounts for the 500 m mesh.
 const innerPads=[[-1450,1250,300],[-2650,2550,420],[-8250,-2250,250],[-1050,-1450,130],[-3350,-2200,140],[-1550,3750,160],[2600,3150,300],[-3500,650,300],[3950,4500,160],[1900,-2450,180],[3500,-750,310],[-4100,4300,150],[-4350,-850,180],[4950,2000,180],[1050,-4150,140],[950,1250,450],[700,-900,200],[5400,-4400,1500]];
 const outerPads=Object.values(terrainPads),allTerrainPads=innerPads.concat(outerPads);
+const METRO_CENTERS=[{x:-3750,z:2650,name:'Westport',style:'modern'},{x:3650,z:2900,name:'Eastborough',style:'historic'}];
+function metroProfile(x,z){
+ const a=METRO_CENTERS[0],b=METRO_CENTERS[1],dA=Math.hypot(x-a.x,(z-a.z)*1.10),dB=Math.hypot(x-b.x,(z-b.z)*1.12);
+ const d=Math.min(dA,dB),corridor=Math.hypot(Math.max(0,Math.abs(x)-3700),(z-4300)*1.6);
+ const urban=Math.max(1-terrainSmooth((d-900)/5100),.78*(1-terrainSmooth((corridor-350)/1900)));
+ const peak=Math.max(1-terrainSmooth(dA/1900),.82*(1-terrainSmooth(dB/1550)));
+ return {d,dA,dB,urban,peak,side:dA<=dB?'modern':'historic',district:peak>.42?'core':urban>.72?'inner':urban>.38?'neighborhood':urban>.10?'suburb':'rural',corridor};
+}
+function metroAirportClear(x,z,h=0){
+ if(Math.abs(x)<560&&z>-500&&z<3450)return false;
+ const distance=z<0?-z:z>2800?z-2800:0;
+ if(Math.abs(x)<Math.min(700,100+distance*.10)&&distance<6000&&h>Math.max(0,distance*.035-8))return false;
+ return true;
+}
 function districtRelief(x,z){
  const airportDistance=Math.hypot(Math.max(0,Math.abs(x)-520),Math.max(0,-650-z,z-3500));
  let m=terrainSmooth((airportDistance-730)/1250);
  for(const [px,pz,r] of allTerrainPads)m=Math.min(m,terrainSmooth((Math.hypot(x-px,z-pz)-r-730)/950));
- return m;
+ return m*(1-metroProfile(x,z).urban*.94);
 }
 function terrainMask(x,z){
  const dx=Math.max(0,Math.abs(x)-6250),dz=Math.max(0,-7500-z,z-11500);
