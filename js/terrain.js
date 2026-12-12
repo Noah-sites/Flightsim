@@ -237,6 +237,8 @@ function terrainColor(v){
  if(y>1050||slope>.95)return terrainHash(Math.floor(x/500),Math.floor(z/500))>.5?'#8f8c7d':'#777d75';
  if(y>600||slope>.5)return '#74866a';
  if(y>200)return '#527957';
+ const urban=metroProfile(x,z).urban;
+ if(urban>.4&&y<55&&slope<.13){const n=terrainNoise(x,z,900);return urban>.72?(n>.5?'#a3a89e':'#929a91'):(n>.5?'#a0a88c':'#919e7d')}
  const n=terrainNoise(x,z,1500);return n<.27?'#71885b':n<.48?'#819761':n<.7?'#789461':'#698654';
 }
 const terrainCache=new Map();

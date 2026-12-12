@@ -21,7 +21,7 @@ function metroRoad(x,z,x2,z2,w,color='#626b70'){
  const v=[[x+dx,z+dz],[x2+dx,z2+dz],[x2-dx,z2-dz],[x-dx,z-dz]];
  const samples=[...v,[(x+x2)/2,(z+z2)/2]];
  if(!samples.every(([a,b])=>metroLand(a,b)&&waterAt(a,b)===null&&!scenerySites.some(s=>s.name&&s.style!=='bridge'&&s.style!=='harbor'&&Math.hypot(a-s.x,b-s.z)<s.r*.82)))return null;
- return {v:v.map(([a,b])=>[a,terrainHeight(a,b)+.17,b]),color};
+ return {v:v.map(([a,b])=>[a,terrainHeight(a,b)+.17,b]),color,width:w};
 }
 const metroRoadKeys=new Set();
 function addMetroRoad(c,x,z,x2,z2,w,color){
@@ -42,7 +42,7 @@ function metroChunkVisible(c,range=8500){
  const q=trans([c.x+500,100,c.z+500]);return q[2]>-900&&Math.abs(q[0])<Math.max(0,q[2])*W/(2*F)+1100&&Math.abs(q[1])<Math.max(0,q[2])*H/(2*F)+1100;
 }
 function drawMetroGround(){
- for(const c of metroChunks.values()){if(!metroChunkVisible(c))continue;for(const r of c.roads)poly(r.v,r.color)}
+ for(const c of metroChunks.values()){if(!metroChunkVisible(c,6500))continue;const far=Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>2600;for(const r of c.roads)if(!far||r.width>=17)poly(r.v,r.color)}
  for(const r of metroArterials)poly(r.v,r.color);
  drawMetroGarden();
 }
@@ -107,15 +107,61 @@ for(const b of metroParks){
 function drawMetroGarden(){
  for(const g of metroGardenPatches){if(Math.hypot(cam.x-g.x,cam.z-g.z)>3800)continue;for(const f of g.garden)poly(f.v,f.color)}
 }
+// A distant low-rise block has a small aggregate visual silhouette. Tall
+// buildings retain their individual forms; exact collisions always use parts.
+for(const c of metroChunks.values()){
+ const groups=new Map();c.towers=[];c.farBlocks=[];
+ for(const b of c.buildings){
+  if(b.h>=65){c.towers.push(b);continue}
+  if(!groups.has(b.block))groups.set(b.block,[]);groups.get(b.block).push(b);
+ }
+ for(const bs of groups.values()){
+  const x=Math.min(...bs.map(b=>b.x)),z=Math.min(...bs.map(b=>b.z)),x2=Math.max(...bs.map(b=>b.x+b.w)),z2=Math.max(...bs.map(b=>b.z+b.d)),base=Math.min(...bs.map(b=>b.base));
+  const h=bs.reduce((n,b)=>n+b.h,0)/bs.length;
+  c.farBlocks.push({x,z,w:x2-x,d:z2-z,base,h,col:bs[0].col,roof:bs[0].roof});
+ }
+}
+const metroRenderCache=new Map();
+function metroTouchRender(c){
+ const key=c.i+','+c.j;metroRenderCache.delete(key);metroRenderCache.set(key,c);
+ if(metroRenderCache.size>80){const k=metroRenderCache.keys().next().value,old=metroRenderCache.get(k);for(const b of old.buildings)for(const p of b.parts)p.mesh=null;for(const b of old.farBlocks)b.mesh=null;metroRenderCache.delete(k)}
+}
+function metroVisibleBuilding(b){
+ const q=trans([b.x+b.w/2,b.base+b.h/2,b.z+b.d/2]),r=Math.hypot(b.w,b.h,b.d)/2;
+ return q[2]+r>=2&&Math.abs(q[0])<=Math.max(0,q[2])*W/(2*F)+r&&Math.abs(q[1])<=Math.max(0,q[2])*H/(2*F)+r;
+}
+function drawMetroPart(b,detail=false){
+ const {x,z,w,d,h,base:y}=b;
+ const visible=[cam.z<z,cam.x>x+w,cam.z>z+d,cam.x<x,cam.y>y+h];
+ if(!visible.some(Boolean))return;
+ const mesh=b.mesh??=buildingMesh(b).map(f=>({...f,lit:shade(f.color,cross(add(f.v[1],mul(f.v[0],-1)),add(f.v[2],mul(f.v[0],-1))))}));
+ for(let i=0;i<5;i++)if(visible[i])poly(mesh[i].v,mesh[i].lit);
+ if(!detail||!b.detail)return;
+ // Close facade detail on the two visible sides; distant window bands would
+ // alias into noise and are deliberately omitted.
+ if(b.detail==='hangar'){if(visible[0])poly([[x+w*.13,y+1,z-.08],[x+w*.87,y+1,z-.08],[x+w*.87,y+h*.75,z-.08],[x+w*.13,y+h*.75,z-.08]],'#354a57');return}
+ const step=b.style==='historic'?4.6:5.2,n=Math.min(16,Math.floor(h/step));
+ for(let k=0;k<n;k++){
+  const low=y+2+k*step,top=Math.min(y+h-.2,low+1.7);if(top<=low)break;
+  const c=b.style==='historic'?'#676d70':'#456778';
+  if(visible[0])poly([[x+w*.09,low,z-.08],[x+w*.91,low,z-.08],[x+w*.91,top,z-.08],[x+w*.09,top,z-.08]],c);
+  if(visible[1])poly([[x+w+.08,low,z+d*.09],[x+w+.08,low,z+d*.91],[x+w+.08,top,z+d*.91],[x+w+.08,top,z+d*.09]],c);
+  if(visible[2])poly([[x+w*.09,low,z+d+.08],[x+w*.91,low,z+d+.08],[x+w*.91,top,z+d+.08],[x+w*.09,top,z+d+.08]],c);
+  if(visible[3])poly([[x-.08,low,z+d*.09],[x-.08,low,z+d*.91],[x-.08,top,z+d*.91],[x-.08,top,z+d*.09]],c);
+ }
+}
 function drawMetroBuildings(){
  for(const c of metroChunks.values()){
-  if(!c.buildings.length||!metroChunkVisible(c,12000))continue;
-  const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);
-  for(const b of c.buildings){
-   if(distance>7500&&b.h<65||distance>4200&&b.h<18)continue;
-   const q=trans([b.x+b.w/2,b.base+b.h/2,b.z+b.d/2]),r=Math.hypot(b.w,b.h,b.d)/2;
-   if(q[2]+r<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+r||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+r)continue;
-   for(const part of b.parts){if(distance<900&&part.detail)box(part);else for(const f of (part.mesh??=buildingMesh(part)))poly(f.v,f.color);}
+  if(!c.buildings.length||!metroChunkVisible(c,11000))continue;
+  const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);metroTouchRender(c);
+  // Do not use distant approximations anywhere near the aircraft or camera.
+  const far=distance>3300&&Math.hypot(p.x-c.x-500,p.z-c.z-500)>3300;
+  if(far&&distance<8500)for(const b of c.farBlocks)if(metroVisibleBuilding(b))drawMetroPart(b);
+  const bs=far?c.towers:c.buildings;
+  for(const b of bs){
+   if(!metroVisibleBuilding(b))continue;
+   const close=Math.hypot(cam.x-b.x-b.w/2,cam.z-b.z-b.d/2)<520;
+   for(const part of b.parts)drawMetroPart(part,close);
   }
  }
 }

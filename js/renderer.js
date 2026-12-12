@@ -66,7 +66,7 @@ drawSceneryGround();drawMetroGround();drawWaterSurface();drawAirportGround();if(
 for(let i=0;i<4;i++){let q=trans([-43-i*4,.7,280]);if(q[2]>4){let a=proj(q);let glide=Math.atan2(p.y,Math.max(1,280-p.z))/rad;ctx.fillStyle=glide>3.7?'#fff':glide<2.5?'#ff4945':i<2?'#fff':'#ff4945';ctx.beginPath();ctx.arc(...a,3.4,0,Math.PI*2);ctx.fill()}}
 sceneBatch=[];
 drawMetroBuildings();
-buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){if(Math.hypot(t.x-p.x,t.z-p.z)>3500)continue;drawSceneryTree(t)}
+buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){const d=Math.hypot(t.x-cam.x,t.z-cam.z);if(d>2200)continue;const q=trans([t.x,(t.base||0)+t.h*.5,t.z]);if(q[2]+t.h<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+t.h||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+t.h)continue;drawSceneryTree(t)}
 drawArch();
 drawWorldLandmarks();drawLaunchComplex();
 }else sceneBatch=[];
