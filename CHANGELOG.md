@@ -1,4 +1,10 @@
 
+## 0.12.6 — Localized visual and audio effects
+
+- Added bounded world-space engine smoke and fire particles with escalating engine/airframe damage.
+- Added persistent bounded skid and scrape marks, touchdown tire smoke and localized tire debris.
+- Effects render at contact/component positions with distance culling; scraping, skidding and fire now drive the effects audio channel.
+
 ## 0.12.5 — Advanced flight dynamics
 
 - Added aircraft-specific inertia, stability, rudder, critical-angle, wing-drop and spin characteristics.

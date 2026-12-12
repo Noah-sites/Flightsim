@@ -103,7 +103,19 @@ function rollTires(dt,brake){
  const imbalance=(tires[2].tires.filter(t=>t.blown).length-tires[0].tires.filter(t=>t.blown).length)/2;
  p.groundYawRate=mix(p.groundYawRate||0,imbalance*p.v*.16+p.tireSlip*p.v*.006,1-Math.exp(-dt*(surfaceGrip<.5?1.4:3.5)));
  if(p.skidding&&p.v>18){const side=p.tireSlip>0?2:0,which=Math.floor((p.log?.time||0)*7)%2;damageTire(side,which,dt*Math.abs(p.tireSlip)*.006,'skid')}
+ if((p.skidding||brake&&p.v>12)&&p.ground){p.markClock=(p.markClock||0)+dt;if(p.markClock>.045){p.markClock=0;addGroundMark('skid',[p.x,p.y+.03,p.z],p.hd,clamp(Math.abs(p.tireSlip)/8+(brake?.25:0),.16,.78));}}
  const rolling=surface.type==='asphalt'?.12:surface.type==='grass'?.78:1.05;
  const braking=brake?(p.skidding?2:3.2)*surfaceGrip*intact:0;
  return rolling+Math.min(1.1,Math.abs(p.tireSlip)*.09)+braking+(p.reverse?1.5:0);
+}
+function addGroundMark(type,pos,heading,intensity=.4){
+ const marks=p.groundMarks??=[];marks.push({type,pos:pos.slice(),heading,intensity,age:0});if(marks.length>180)marks.splice(0,marks.length-180);
+}
+function updateGroundEffects(dt){for(const m of p.groundMarks||[])m.age+=dt;if(p.groundMarks?.length>180)p.groundMarks.splice(0,p.groundMarks.length-180)}
+function drawGroundMarks(){
+ for(const m of p.groundMarks||[]){if(Math.hypot(m.pos[0]-cam.x,m.pos[2]-cam.z)>1800)continue;const a=m.heading*rad,r=[Math.cos(a),0,-Math.sin(a)],f=[Math.sin(a),0,Math.cos(a)],w=m.type==='scrape'?.16:.09,l=m.type==='scrape'?.7:.48;
+  const color=m.type==='scrape'?'rgba(55,57,58,'+m.intensity*.72+')':'rgba(24,27,29,'+m.intensity*.62+')';poly([add(m.pos,add(mul(r,w),mul(f,l))),add(m.pos,add(mul(r,-w),mul(f,l))),add(m.pos,add(mul(r,-w),mul(f,-l))),add(m.pos,add(mul(r,w),mul(f,-l)))],color)}
+}
+function touchdownSmoke(){
+ for(const [i,part] of gearLayout().entries()){if(struts()[i].lost)continue;const pos=modelWorld(part.point||[part.side,-profile().height,0]);for(let n=0;n<4;n++)(p.impactFX??=[]).push({pos:pos.slice(),vel:add(mul(p.velocity,.08),[part.side*(n-1.5)*.3,.7+n*.18,-.8+n*.3]),life:1.1+n*.12,max:1.1+n*.12,spark:false,tireSmoke:true});}
 }

@@ -88,3 +88,6 @@ Each strut now owns two independently damageable tires. Tire loss, surface moist
 
 ## v0.12.5 — advanced flight dynamics
 Per-aircraft tuning now controls angular inertia, static stability, rudder authority, critical angle, post-stall lift, wing drop and spin rates. Lift decays after the critical angle instead of remaining clamped; opposite rudder plus forward stick accelerates spin recovery. Wing health/loss produces asymmetric roll, yaw and drag. Engine-out yaw accounts for engine station, airspeed and the different multi-engine layouts. Translational velocity remains inertial while attitude changes, preventing orientation changes from rotating momentum.
+
+## v0.12.6 — effects
+Damaged engines emit persistent world-space smoke and localized fire, with burning engines gradually worsening instead of producing a camera-relative decoration. Touchdown smoke, tire fragments, sparks, bounded skid marks and belly/airframe scrape marks originate at the physical wheel or support point. Particle pools are capped, old ground marks are evicted, and render distance culling keeps distant effects cheap. The effects channel now distinguishes rolling, scraping/skidding and engine-fire texture.

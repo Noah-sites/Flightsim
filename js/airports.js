@@ -147,7 +147,7 @@ function updateBellySlide(dt,framePad){
    p.velocity[0]=(p.velocity[0]-vx)*loss+vx;p.velocity[2]=(p.velocity[2]-vz)*loss+vz;
    const lateral=dot(p.velocity,p.right);p.yawRate=clamp(p.yawRate+lateral*dt*.15,-12,12);
    p.structuralDamage=clamp(p.structuralDamage+speed*dt*.000065,0,1);
-   s.spark+=dt;if((!was||s.spark>.065)&&speed>3){s.spark=0;scrapeSparks(modelWorld(support.point),p.velocity)}
+   s.spark+=dt;if((!was||s.spark>.065)&&speed>3){s.spark=0;const at=modelWorld(support.point);scrapeSparks(at,p.velocity);addGroundMark('scrape',[at[0],floor+.025,at[2]],p.hd,clamp(speed/70,.2,.9))}
    if(speed<.65&&Math.abs(p.pitchRate)+Math.abs(p.rollRate)<1.8){s.stopped=true;p.velocity=[vx,0,vz];p.v=0;p.vy=0;finish('Aircraft stopped after emergency belly landing.');return}
   }
  }else s.contact=false;
@@ -189,7 +189,7 @@ function runwayContact(dt){
  if(sink>2.8||ias>=profile().landingMax||Math.abs(p.roll)>12||hd>15){
   return hardGearResponse(a.elev,p.velocity,Math.sin(hd*rad)*p.v+Math.abs(p.roll)*.45+Math.max(0,ias-profile().landingMax)*.5);
  }
- loadStruts(sink);p.tireSlip=dot(p.velocity,p.right);
+ loadStruts(sink);p.tireSlip=dot(p.velocity,p.right);touchdownSmoke();
  p.y=a.elev;p.groundAirport=a.id;p.ap=false;p.ground=true;p.touch=true;p.initialGlide=null;p.gearCompression=clamp(sink*.08,0,.45);orient(p.hd,0);p.vy=0;p.velocity=mul(p.forward,p.v);p.th=p.engine=0;$('throttle').value=0;msg('Touchdown — '+a.name+' · '+Math.round(sink*196.85)+' ft/min. Brake to stop.');return true;
 }
 function airportCollisionTerrain(previous,next){
