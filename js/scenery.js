@@ -78,32 +78,32 @@ function drawAirportGround(){
 // A curated landscape for each original landmark, with themed ground,
  // walkways, water, trees and small surrounding buildings.
 for(const l of [...landmarks,{name:'Gateway Arch',x:950,z:1250,radius:100}]){
- const style=siteStyles[l.name]||'park',r=Math.max(100,l.radius+75),x=l.x,z=l.z;
- scenerySites.push({x,z,r:r+140});
+ const style=siteStyles[l.name]||'park',urban=style==='urban',r=urban?Math.max(70,l.radius+35):Math.max(100,l.radius+75),x=l.x,z=l.z;
+ scenerySites.push({x,z,r:r+(urban?25:70),name:l.name,style});
  if(style==='bridge'){
   const golden=l.name==='Golden Gate Bridge',waterWidth=golden?1966:155,waterLength=golden?2200:650,half=golden?1368.5:122;
   // The water runs north/south and the bridge crosses it east/west.
-  if(!golden){groundRect(x-waterWidth/2-28,z-waterLength/2,waterWidth+56,waterLength,'#8b9b88',1);groundRect(x-waterWidth/2,z-waterLength/2,waterWidth,waterLength,'#477e95',2);}
+  // Both bridges cross existing geographic waterways.
   for(const s of [-1,1]){
-   if(!golden)groundRoad(x+s*(waterWidth/2+10),z-waterLength*.48,x+s*(waterWidth/2+10),z+waterLength*.48,12,'#adb5a5',3);
+   // Bank roads are supplied by the regional network.
    groundRoad(x+s*half,z,x+s*(half+120),z,golden?27.4:19,'#62696f',3);
   }
  }else if(style==='island'||style==='harbor'){
-  if(style!=='island')groundRing(x,z,r+110,r*.8+90,'#54869a',1);if(style!=='island'){groundRing(x,z,r*.82,r*.56,'#b2b1a0',2);groundRing(x,z,r*.74,r*.48,'#aeb5b6',3);}else{groundRoad(x-80,z,x+80,z,5,'#d0c7ae',5);groundRoad(x,z-80,x,z+80,5,'#d0c7ae',5);}
-  if(style==='harbor')for(let i=0;i<4;i++)groundRect(x-r*.62+i*r*.3,z+r*.35,18,r*.29,'#b7b8a8',4);
+ if(style==='island'){groundRoad(x-80,z,x+80,z,5,'#d0c7ae',5);groundRoad(x,z-80,x,z+80,5,'#d0c7ae',5);}
+ else{const shore=baySection(z),bank=shore[0]+shore[1];groundRect(bank+8,z-100,x+r-bank-8,200,'#b1b8b6',3);groundRoad(bank+20,z,x+r,z,14,'#777e80',4);}
  }else{
   const palette={desert:'#cfba8e',plaza:'#bcb6a5',urban:'#aab1ad',ruins:'#b8a98d',rock:'#97958a',hill:'#738b5e',jungle:'#587954',garden:'#74955f',grass:'#8ca26b',mall:'#809a65',park:'#819b67'};
-  groundRing(x,z,r*1.16,r*1.05,palette[style]||palette.park,1);
+  if(urban)groundRect(x-r,z-r,2*r,2*r,palette[style],1);else groundRing(x,z,r*1.16,r*1.05,palette[style]||palette.park,1);
   if(['urban','plaza','ruins'].includes(style)){groundRect(x-r*.73,z-r*.73,r*1.46,r*1.46,'#c6c0ae',2);for(const s of [-1,1]){groundRoad(x+s*r,z-r,x+s*r,z+r,15,'#677175',3);groundRoad(x-r,z+s*r,x+r,z+s*r,15,'#677175',3)}}
   if(style==='garden'||style==='mall'||style==='park'){for(const s of [-1,1]){groundRoad(x,z+s*r*.45,x,z+s*r*.96,19,'#d0c7ae',3);groundRoad(x+s*r*.45,z,x+s*r*.96,z,15,'#d0c7ae',3)}if(style==='garden'||style==='mall'){const length=r*.36;groundRect(x-10,z+r*.48,20,length,'#5190a1',4);groundRect(x-15,z-r*.84,30,length,'#5190a1',4)}}
   if(style==='desert'){for(let i=0;i<9;i++){const a=i*2.4;groundRing(x+Math.cos(a)*r*.83,z+Math.sin(a)*r*.83,38,17,'#dbc8a1',3,10)}}
   if(style==='rock'){for(let i=0;i<10;i++){const a=i*2.4;groundRing(x+Math.cos(a)*r*.8,z+Math.sin(a)*r*.8,34,24,i%2?'#aaa69a':'#777d73',3,9)}}
  }
  if(!['desert','bridge','rock','island','harbor'].includes(style)){
-  const count=style==='jungle'?26:style==='urban'?9:15;
+  const count=style==='jungle'?26:style==='urban'?4:15;
   for(let i=0;i<count;i++){const a=i*Math.PI*2/count+.1,rr=r*(.96+.18*rand());sceneTree(x+rr*Math.cos(a),z+rr*Math.sin(a),9+rand()*11,style==='jungle'?'palm':'broad')}
  }
- if(style==='urban')for(let i=0;i<5;i++){const a=i*2*Math.PI/5+.35,rr=r+65,bx=x+Math.cos(a)*rr,bz=z+Math.sin(a)*rr;if(scenerySites.some(s=>s.x!==x&&Math.hypot(bx-s.x,bz-s.z)<s.r))continue;sceneBuilding(bx-18,bz-20,36,40,18+rand()*42,'#a2adb1','windows','#85949b')}
+ if(style==='urban'&&metroProfile(x,z).urban<.25)for(let i=0;i<5;i++){const a=i*2*Math.PI/5+.35,rr=r+65,bx=x+Math.cos(a)*rr,bz=z+Math.sin(a)*rr;if(scenerySites.some(s=>s.x!==x&&Math.hypot(bx-s.x,bz-s.z)<s.r))continue;sceneBuilding(bx-18,bz-20,36,40,18+rand()*42,'#a2adb1','windows','#85949b')}
 }
 // A dedicated long, flat lake for water approaches and later floatplanes.
 groundRing(5400,-4400,1420,780,'#8e9c78',1,64);groundRing(5400,-4400,1320,690,'#477e95',2,64);

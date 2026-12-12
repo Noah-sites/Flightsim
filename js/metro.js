@@ -19,7 +19,8 @@ for(let i=-75;i<76;i++)for(let j=-65;j<93;j++){const b=metroBlock(i,j);if(b)metr
 function metroRoad(x,z,x2,z2,w,color='#626b70'){
  const len=Math.hypot(x2-x,z2-z)||1,dx=-(z2-z)/len*w/2,dz=(x2-x)/len*w/2;
  const v=[[x+dx,z+dz],[x2+dx,z2+dz],[x2-dx,z2-dz],[x-dx,z-dz]];
- if(!v.every(([a,b])=>metroLand(a,b)&&waterAt(a,b)===null))return null;
+ const samples=[...v,[(x+x2)/2,(z+z2)/2]];
+ if(!samples.every(([a,b])=>metroLand(a,b)&&waterAt(a,b)===null&&!scenerySites.some(s=>s.name&&s.style!=='bridge'&&s.style!=='harbor'&&Math.hypot(a-s.x,b-s.z)<s.r*.82)))return null;
  return {v:v.map(([a,b])=>[a,terrainHeight(a,b)+.17,b]),color};
 }
 const metroRoadKeys=new Set();
@@ -33,7 +34,7 @@ for(const b of metroBlocks){
  addMetroRoad(chunk,x,z+s,x+s,z+s,(j+1)%4===0?17:9);
 }
 const metroArterials=[];
-for(const route of [[[-10900,1800],[-9668,1800]],[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
+for(const route of [[[6322,4200],[6700,4200],[6700,4500]],[[6078,4200],[5750,4200]],[[-10900,1800],[-9668,1800]],[[-6900,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],[[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]],[[600,0],[600,3300],[600,4250]],[[-600,0],[-600,3300],[-600,4250]]]){
  for(let i=1;i<route.length;i++){const [x,z]=route[i-1],[a,b]=route[i],len=Math.hypot(a-x,b-z),n=Math.ceil(len/125);for(let j=0;j<n;j++){const u=j/n,v=(j+1)/n,r=metroRoad(mix(x,a,u),mix(z,b,u),mix(x,a,v),mix(z,b,v),24,'#525e66');if(r)metroArterials.push(r)}}
 }
 function metroChunkVisible(c,range=8500){

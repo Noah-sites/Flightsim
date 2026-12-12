@@ -18,21 +18,159 @@ function baySection(z,sections=BAY_SECTIONS){
 function bayDistance(x,z){const s=baySection(z),r=baySection(z,RIVER_SECTIONS);return Math.min(s?Math.abs(x-s[0])-s[1]:Infinity,r?Math.abs(x-r[0])-r[1]:Infinity)}
 function libertyLand(x,z){return ((x-LIBERTY_ISLAND.x)/LIBERTY_ISLAND.rx)**2+((z-LIBERTY_ISLAND.z)/LIBERTY_ISLAND.rz)**2<=1}
 function metroBay(x,z){return bayDistance(x,z)<0&&!libertyLand(x,z)}
-const terrainPads={
- goldenGate:[-8300,1800,1900],stonehenge:[-7400,-4400,450],
- chichen:[7300,-3800,450],empire:[7700,800,450],
- sagrada:[8300,4200,450],washington:[-5500,6800,450],
- brandenburg:[-5700,9600,450],angkor:[7800,9500,600],
- towerBridge:[2500,12700,650],rushmore:[-3800,13000,650],
- louvre:[3800,-8500,450],shanghai:[-300,-10400,450]
+const LANDMARK_SITES={
+ "Eiffel Tower": [
+  -2350,
+  1300,
+  200
+ ],
+ "Great Pyramid of Giza": [
+  -12500,
+  4800,
+  300
+ ],
+ "Statue of Liberty": [
+  -8250,
+  -2250,
+  250
+ ],
+ "Big Ben": [
+  2600,
+  1100,
+  100
+ ],
+ "Leaning Tower of Pisa": [
+  2000,
+  5100,
+  100
+ ],
+ "Christ the Redeemer": [
+  -11700,
+  8800,
+  160,
+  260
+ ],
+ "Taj Mahal": [
+  2600,
+  5500,
+  200
+ ],
+ "Sydney Opera House": [
+  -6410,
+  -1200,
+  200
+ ],
+ "Burj Khalifa": [
+  -3850,
+  2600,
+  160
+ ],
+ "Tokyo Tower": [
+  4300,
+  3400,
+  130
+ ],
+ "Colosseum": [
+  4900,
+  4200,
+  180
+ ],
+ "CN Tower": [
+  -3050,
+  3500,
+  120
+ ],
+ "Space Needle": [
+  2900,
+  2100,
+  100
+ ],
+ "Petronas Towers": [
+  -4200,
+  3100,
+  150
+ ],
+ "Moai of Rapa Nui": [
+  -11800,
+  -7500,
+  120
+ ],
+ "Golden Gate Bridge": [
+  -8300,
+  1800,
+  1900
+ ],
+ "Stonehenge": [
+  -12000,
+  -3500,
+  120
+ ],
+ "Chichen Itza": [
+  10800,
+  -5900,
+  180
+ ],
+ "Empire State Building": [
+  -3250,
+  2300,
+  130
+ ],
+ "Sagrada Familia": [
+  4600,
+  1500,
+  140
+ ],
+ "Washington Monument": [
+  -2000,
+  4400,
+  200
+ ],
+ "Brandenburg Gate": [
+  2500,
+  4000,
+  120
+ ],
+ "Angkor Wat": [
+  12000,
+  9800,
+  200
+ ],
+ "Tower Bridge": [
+  6200,
+  4200,
+  200
+ ],
+ "Mount Rushmore": [
+  -3800,
+  13000,
+  250,
+  310
+ ],
+ "Louvre Pyramid": [
+  4400,
+  4800,
+  120
+ ],
+ "Shanghai Tower": [
+  3700,
+  2800,
+  150
+ ],
+ "Gateway Arch": [
+  950,
+  1250,
+  130
+ ]
 };
+const terrainPads={goldenGate:LANDMARK_SITES["Golden Gate Bridge"],stonehenge:LANDMARK_SITES["Stonehenge"],chichen:LANDMARK_SITES["Chichen Itza"],empire:LANDMARK_SITES["Empire State Building"],sagrada:LANDMARK_SITES["Sagrada Familia"],washington:LANDMARK_SITES["Washington Monument"],brandenburg:LANDMARK_SITES["Brandenburg Gate"],angkor:LANDMARK_SITES["Angkor Wat"],towerBridge:LANDMARK_SITES["Tower Bridge"],rushmore:LANDMARK_SITES["Mount Rushmore"],louvre:LANDMARK_SITES["Louvre Pyramid"],shanghai:LANDMARK_SITES["Shanghai Tower"]};
 function terrainClamp(t){return Math.max(0,Math.min(1,t))}
 function terrainSmooth(t){t=terrainClamp(t);return t*t*(3-2*t)}
 function terrainHash(x,z){let n=Math.imul(x|0,374761393)+Math.imul(z|0,668265263)|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295}
 function terrainNoise(x,z,s){x/=s;z/=s;const i=Math.floor(x),j=Math.floor(z),a=terrainSmooth(x-i),b=terrainSmooth(z-j);const u=terrainHash(i,j)*(1-a)+terrainHash(i+1,j)*a,v=terrainHash(i,j+1)*(1-a)+terrainHash(i+1,j+1)*a;return u*(1-b)+v*b}
 // Inner sightseeing sites and airport have broad level foundations; hills
 // grow gradually between districts. Padding accounts for the 500 m mesh.
-const innerPads=[[-1450,1250,300],[-2650,2550,420],[-8250,-2250,250],[-1050,-1450,130],[-3350,-2200,140],[-1550,3750,160],[2600,3150,300],[-3500,650,300],[3950,4500,160],[1900,-2450,180],[3500,-750,310],[-4100,4300,150],[-4350,-850,180],[4950,2000,180],[1050,-4150,140],[950,1250,450],[700,-900,200],[5400,-4400,1500]];
+const innerPads=Object.entries(LANDMARK_SITES).filter(([name])=>!["Golden Gate Bridge","Stonehenge","Chichen Itza","Empire State Building","Sagrada Familia","Washington Monument","Brandenburg Gate","Angkor Wat","Tower Bridge","Mount Rushmore","Louvre Pyramid","Shanghai Tower"].includes(name)).map(([,v])=>v).concat([[700,-900,200],[5400,-4400,1500]]);
+const elevatedSites=Object.values(LANDMARK_SITES).filter(v=>v[3]);
 const outerPads=Object.values(terrainPads),allTerrainPads=innerPads.concat(outerPads);
 const METRO_CENTERS=[{x:-3750,z:2650,name:'Westport',style:'modern'},{x:3650,z:2900,name:'Eastborough',style:'historic'}];
 function metroProfile(x,z){
@@ -57,7 +195,7 @@ function districtRelief(x,z){
 function terrainMask(x,z){
  const dx=Math.max(0,Math.abs(x)-6250),dz=Math.max(0,-7500-z,z-11500);
  let m=terrainSmooth(Math.hypot(dx,dz)/2200);
- for(const [px,pz,r] of outerPads){const d=Math.hypot(x-px,z-pz);m=Math.min(m,terrainSmooth((d-r-710)/1000))}
+ for(const [px,pz,r] of allTerrainPads){const d=Math.hypot(x-px,z-pz);m=Math.min(m,terrainSmooth((d-r-710)/1000))}
  return m;
 }
 function terrainWater(x,z){
@@ -65,13 +203,14 @@ function terrainWater(x,z){
  return terrainMask(x,z)>.85&&terrainNoise(x+47000,z-12000,7600)<.30&&terrainNoise(x,z,3500)<.65;
 }
 function terrainVertexHeight(x,z){
+ let hill=0;for(const [px,pz,r,elevation] of elevatedSites){const d=Math.hypot(x-px,z-pz);if(d<r+760)return elevation;hill=Math.max(hill,elevation*(1-terrainSmooth((d-r-760)/1800)))}
  const coast=bayDistance(x,z);if(coast<650)return 0;
- const mask=terrainMask(x,z),local=districtRelief(x,z);if(mask===0&&local===0)return 0;
+ const mask=terrainMask(x,z),local=districtRelief(x,z);if(mask===0&&local===0)return hill;
  const broad=terrainNoise(x,z,10500),ridge=1-Math.abs(2*terrainNoise(x+21000,z-26000,4600)-1);
  const detail=terrainNoise(x-19000,z+14000,1400),rough=terrainNoise(x,z,600);
  const relief=Math.max(0,broad-.25)*1800+Math.pow(ridge,3)*Math.max(0,broad-.35)*2850+detail*220+rough*90;
  const basin=terrainSmooth((terrainNoise(x+47000,z-12000,7600)-.25)/.19);
- return Math.max(relief*mask*basin,local*(25+85*terrainNoise(x+8500,z-7000,3900)+28*terrainNoise(x,z,1200))*(1-mask))*terrainSmooth((coast-650)/1700);
+ return Math.max(hill,Math.max(relief*mask*basin,local*(25+85*terrainNoise(x+8500,z-7000,3900)+28*terrainNoise(x,z,1200))*(1-mask))*terrainSmooth((coast-650)/1700));
 }
 const terrainVertices=new Map(),terrainCells=new Map();
 function cachedTerrainVertex(i,j){

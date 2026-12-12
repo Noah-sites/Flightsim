@@ -49,6 +49,7 @@ function drawArch(){
    and depth-sorted as a single mesh batch rather than per individual structure. */
 const landmarks=[];
 function landmark(name,x,z,scale,build){
+ const site=LANDMARK_SITES[name];if(site){x=site[0];z=site[1]}
  const faces=[],collisionParts=[];const emit=(v,color)=>faces.push({v:v.map(q=>[x+q[0]*scale,q[1]*scale,z+q[2]*scale]),color});
  const box=(x,y,z,w,h,d,c)=>{const first=faces.length;const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],e=[x+w/2,y,z+d/2],g=[x-w/2,y,z+d/2],top=v=>[v[0],v[1]+h,v[2]];for(const [u,v] of [[a,b],[b,e],[e,g],[g,a]])emit([u,v,top(v),top(u)],c);emit([a,b,e,g].map(top),c);if(name==='Golden Gate Bridge')collisionParts.push({kind:'box',first,end:faces.length})};
  const tower=(x,z,rings,c,n=12)=>{const rr=rings.map(([y,r,dx=0,dz=0])=>Array.from({length:n},(_,i)=>{let a=i*Math.PI*2/n;return[x+dx+r*Math.cos(a),y,z+dz+r*Math.sin(a)]}));for(let j=0;j<rr.length-1;j++)for(let i=0;i<n;i++)emit([rr[j][i],rr[j][(i+1)%n],rr[j+1][(i+1)%n],rr[j+1][i]],c);emit(rr[rr.length-1],c)};
@@ -57,9 +58,11 @@ function landmark(name,x,z,scale,build){
  const clock=(x,y,z,r,c)=>{let points=Array.from({length:20},(_,i)=>[x+r*Math.cos(i*2*Math.PI/20),y+r*Math.sin(i*2*Math.PI/20),z]);emit(points,c);beam([x,y,z-.2],[x,y+r*.72,z-.2],.55,'#343a3e');beam([x,y,z-.2],[x+r*.51,y+r*.18,z-.2],.55,'#343a3e')};
  build({emit,box,tower,beam,dome,clock});
  const target=landmarkDimensions[name];if(!target)throw new Error('Missing landmark scale: '+name);scaleSiteMesh(faces,x,z,target,scale);
- let height=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>v[1]))));
+ const base=site?.[3]||0;
+ if(base)for(const f of faces)f.v=f.v.map(v=>[v[0],v[1]+base,v[2]]);
+ let height=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>v[1]))))-base;
  let radius=Math.max(...faces.map(f=>Math.max(...f.v.map(v=>Math.hypot(v[0]-x,v[2]-z)))));
- landmarks.push({name,x,z,height,radius,faces,collisionParts});
+ landmarks.push({name,x,z,height,radius,base,faces,collisionParts});
 }
 const stone='#d3b991',white='#e8e5db',steel='#b8c8d3',green='#79a690';
 function lattice({beam,box},h,b,c,accent=c){
@@ -195,8 +198,9 @@ landmark('Moai of Rapa Nui',1050,-4150,7,({box,emit})=>{
   tower(0,0,[[12,18],[25,15],[36,12],[50,8],[64,4],[72,0]],'#b9a68b',8);
   for(let i=0;i<10;i++)box(-40+i*8,12,-38,2.4,12,3,'#a4977d');
  });
- addSite('towerBridge','Tower Bridge',2.5,({box,tower,beam})=>{
-  box(0,18,0,180,4,15,'#6e7780');
+ addSite('towerBridge','Tower Bridge',2.5,({box,tower,beam,emit})=>{
+  box(0,18,0,128,4,15,'#6e7780');
+  for(const s of [-1,1]){const a=s*64,b=s*90,verts=y=>[[a,18+y,-7.5],[b,1+y,-7.5],[b,1+y,7.5],[a,18+y,7.5]];emit(verts(4),'#6e7780');emit(verts(0),'#555f66');for(const z of [-7.5,7.5])emit([[a,18,z],[b,1,z],[b,5,z],[a,22,z]],'#70777b')}
   for(const x of [-32,32]){box(x,0,0,18,62,24,'#b6b4aa');for(const z of [-9,9])for(const s of [-1,1])tower(x+s*6,z,[[58,3],[67,3],[76,0]],'#75899b',4)}
   box(0,51,0,64,5,13,'#9aaebc');for(const s of [-1,1])for(const z of [-8,8]){beam([s*32,52,z],[s*89,22,z],1.5,'#83a7bf');for(let i=1;i<6;i++)beam([s*(32+i*9),22,z],[s*(32+i*9),52-i*4.75,z],.4,'#83a7bf')}
  });
