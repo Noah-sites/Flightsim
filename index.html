@@ -9,13 +9,13 @@
 <body>
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.8.0</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.8.1</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div>
 </div>
 <div>
-<button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button> <button id="freeflight">Free flight</button>
+<button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button> <button id="freeflight">Free flight</button> <button id="carrierLaunch" hidden>Carrier launch</button> <button id="carrierApproach" hidden>Carrier approach</button>
 </div>
 </div>
 <div id="renderControls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 12px;font-size:11px;color:#a9c5d9"><label>Renderer <select id="renderMode"><option value="canvas">Canvas (stable)</option><option value="webgl">WebGL 2 (experimental)</option></select></label><label>Quality <select id="graphicsQuality"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select></label><label>Render distance <select id="renderDistance" title="Terrain and skyline viewing range; small details fade earlier"><option value="auto" selected>Auto</option><option value="5000">5 km</option><option value="10000">10 km</option><option value="15000">15 km</option><option value="22000">22 km</option><option value="30000">30 km</option></select></label><span id="renderStatus" aria-live="off">Canvas</span></div>
@@ -96,7 +96,7 @@
 <button id="autopilot">AP OFF</button>
 <button id="spoilers">SPEEDBRAKES</button>
 <button id="reverse">REVERSE</button>
-<button id="afterburner" hidden>AFTERBURNER ARM</button>
+<button id="afterburner" hidden>AFTERBURNER ARM</button><button id="hook" hidden>HOOK UP</button><button id="catapult" hidden>CATAPULT</button>
 <button id="launch" hidden>IGNITE / LAUNCH</button>
 <button id="stage" hidden>SEPARATE</button>
 <button id="warp" hidden>WARP 1×</button>
@@ -156,9 +156,9 @@
 </main>
 <script src="js/core.js?v=0.5.1">
 </script>
-<script src="js/flight-state.js?v=0.5.1">
+<script src="js/flight-state.js?v=0.8.1">
 </script>
-<script src="js/physics.js?v=0.5.1">
+<script src="js/physics.js?v=0.8.1">
 </script>
 <script src="js/terrain.js?v=0.7.4">
 </script>
@@ -178,12 +178,13 @@
 <script src="js/water.js?v=0.7.3">
 </script>
 <script src="js/metro.js?v=0.7.4"></script>
-<script src="js/collisions.js?v=0.6.3">
+<script src="js/collisions.js?v=0.8.1">
 </script>
+<script src="js/naval.js?v=0.8.1"></script>
 <script src="js/cockpit.js?v=0.8.0"></script>
-<script src="js/renderer.js?v=0.8.0">
+<script src="js/renderer.js?v=0.8.1">
 </script>
-<script src="js/main.js?v=0.7.4">
+<script src="js/main.js?v=0.8.1">
 </script>
 </body>
 </html>

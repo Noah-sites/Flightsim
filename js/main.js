@@ -34,6 +34,7 @@ $('autopilot').onclick=()=>{p.ap=!p.ap;sync()};
 $('level').onclick=()=>{orient(p.hd,rocket()?90:0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
 $('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
 $('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');$('freeflight').onclick=()=>reset('free');
+$('carrierLaunch').onclick=()=>reset('carrierLaunch');$('carrierApproach').onclick=()=>reset('carrierApproach');$('hook').onclick=toggleHook;$('catapult').onclick=launchCatapult;
 const cameraNames=['Cockpit','Chase','Free Orbit','Cinematic'];function selectCamera(i){cameraMode=i;external=i!==0;recenter();$('camera').textContent='Camera: '+cameraNames[i]}
 $('camera').onclick=()=>selectCamera((cameraMode+1)%cameraNames.length);
 $('rollFollow').onclick=()=>{followRoll=!followRoll;const b=$('rollFollow');b.textContent='Follow roll: '+(followRoll?'On':'Off');b.setAttribute('aria-pressed',String(followRoll));b.classList.toggle('active',followRoll);b.blur()};

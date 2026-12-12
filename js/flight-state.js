@@ -22,6 +22,7 @@ function rotateLocal(pitch,roll,yaw){
  p.forward=unit(f);p.right=unit(cross(u,p.forward));p.up=cross(p.forward,p.right);attitude();
 }
 function reset(m=mode){
+ if(m==='carrierLaunch'||m==='carrierApproach'){if(fighter()){navalReset(m);return}m='free'}
  if(rocket()){resetRocket();return}if(floatplane()&&m==='takeoff')m='water';
 resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls.roll=controls.yaw=0;p={
  x:0,z:m==='landing'?-3400:m==='free'?100:90,y:m==='landing'?180:m==='free'?1800:0,v:m==='landing'?profile().approach:m==='free'?profile().free:0,hd:0,pitch:m==='landing'?-2.8:0,roll:0,vy:m==='landing'?-3.3:0,th:m==='landing'?profile().landingPower:m==='free'?.9:0,gear:m!=='free',flaps:m==='free'?0:20,brake:false,spoilers:false,reverse:false,trim:0,engine:m==='landing'?profile().landingPower:m==='free'?.9:0,pitchRate:0,rollRate:0,yawRate:0,
@@ -40,7 +41,7 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  if(floatplane()){ $('flightmode').textContent=m==='water'?'BEAVER · LAKE TAKEOFF':m==='landing'?'BEAVER · LAKE APPROACH':'BEAVER · FREE FLIGHT';msg(m==='water'?'Advance throttle, accelerate, then gently pull back above 35 m/s (68 kt).':m==='landing'?'Approach the lake heading east, flare gently and touch down on the floats.':'Explore the waterways. Select Water takeoff to start at the lake.')}sync()}
 function msg(t){$('message').textContent=t}
 function sync(){
- if(rocket()){syncRocket();return}
+ syncNaval();if(rocket()){syncRocket();return}
 for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','stallread','trimread','approach','freeflight'])$(id).hidden=false;
  $('departure').textContent=floatplane()?'Water takeoff':'Takeoff';
  if(floatplane())for(const id of ['gear','spoilers','reverse','autopilot'])$(id).hidden=true;

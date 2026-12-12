@@ -21,8 +21,9 @@ function angularStep(rate,target,dt,axis,authority){
  return rate+clamp((target-rate)*response*3,-180,180)*dt;
 }
 function update(dt,framePad){
+ if(!paused&&!p.ended)advanceNaval(dt);
  if(rocket()){updateRocket(dt,framePad);return}
- updateDebris(dt);updateWaterFX(dt);if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}
+ updateDebris(dt);updateWaterFX(dt);if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
  const gp=framePad||gamepad();
  if(paused||p.ended)return;
  const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);
@@ -178,7 +179,7 @@ function update(dt,framePad){
 
  }if(fighter()||concorde()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
 if(p.ground){p.vy=0;p.gearCompression=(p.gearCompression||0)*Math.exp(-dt*5);if(!p.touch&&p.v>profile().rotation&&p.pitch>5&&p.engine>.4&&!brake){p.ground=false;p.y=.2;p.travel=unit([Math.sin(p.hd*rad),.025,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
-else{p.vy=p.velocity[1];if(checkWaterImpact(dt))return;p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&airData(p.y,p.v).ias<profile().landingMax&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);const impact=-p.vy;
+else{p.vy=p.velocity[1];if(checkCarrierTouchdown(dt))return;if(checkWaterImpact(dt))return;p.y+=p.vy*dt;if(p.y<=0){let runway=Math.abs(p.x)<32&&p.z>=0&&p.z<=2800;let hd=Math.min(p.hd,360-p.hd);if(runway&&p.gear&&Math.abs(p.vy)<5.8&&airData(p.y,p.v).ias<profile().landingMax&&Math.abs(p.roll)<15&&hd<15){let rate=Math.abs(p.vy*196.85);const impact=-p.vy;
  if(impact>2.8&&!p.bounced){p.bounced=true;p.gearCompression=.35;p.y=.05;p.velocity[1]=impact*.22;p.vy=p.velocity[1];msg('Firm touchdown — hold a gentle flare.');return}
  p.gearCompression=clamp(impact*.08,0,.45);p.y=0;p.ground=true;p.touch=true;orient(p.hd,0);p.vy=0;p.th=0;p.engine=0;$('throttle').value=0;msg('Touchdown! '+Math.round(rate)+' ft/min. Apply brakes and stop on the runway.')}else{p.y=0;crash(!p.gear?'gear-up impact':!runway?'terrain impact':'hard landing')}}}
 if(p.ground){p.x+=Math.sin(p.hd*rad)*p.v*dt;p.z+=Math.cos(p.hd*rad)*p.v*dt}else{p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt}if(p.ground&&Math.abs(p.x)>38&&p.v>15)crash('runway excursion');if(p.ground&&p.z>2800&&p.v>8)crash('runway overrun');if(!p.crashing&&p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
