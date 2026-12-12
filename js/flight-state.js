@@ -31,13 +31,14 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  if(floatplane()){
  p.gear=false;p.x=m==='landing'?3500:m==='water'?4400:4000;p.z=-4400;p.y=m==='landing'?85:m==='water'?.29:550;p.hd=90;p.pitch=m==='landing'?-2:0;p.v=m==='water'?0:m==='landing'?30:43;p.th=m==='water'?0:m==='landing'?.4:.7;p.engine=p.th;p.ground=false;p.flaps=m==='landing'?20:0;if(m==='water')p.water={level:.29,age:0,flood:0,severity:0,hard:false,side:0,seaplane:true};}
  orient(p.hd,p.pitch);p.travel=p.forward.slice();p.velocity=mul(p.travel,p.v);
+ if(m==='landing'){p.v=floatplane()?32:concorde()?90:fighter()?82:74;trimLandingApproach(3)}
  $('throttle').value=p.th*100;
  $('approach').classList.toggle('active',m==='landing');
  $('departure').classList.toggle('active',m==='takeoff'||m==='water');
  $('freeflight').classList.toggle('active',m==='free');
  $('pause').textContent='Ⅱ';
  $('flightmode').textContent=m==='landing'?'FINAL APPROACH · RWY 36':m==='free'?'FREE FLIGHT · AEROBATICS':'DEPARTURE · RWY 36';
- msg(fighter()?(m==='landing'?'Maintain about 145–165 knots, lower the gear and flare gently.':m==='takeoff'?'Advance throttle, rotate around 145 knots and retract gear after liftoff.':'F-16 free flight: arm afterburner with X, then advance throttle above 85%.'):(m==='landing'?'Maintain 125–145 knots. Keep the runway centered and flare just before landing.':m==='free'?'Free flight: S pulls up, W pushes down, A/D roll, Q/E yaw. Try full loops and rolls.':'Set throttle to 100%. At 140 knots, gently pull the nose up.'));
+ msg(fighter()?(m==='landing'?'Maintain about 145–165 knots, lower the gear and flare gently.':m==='takeoff'?'Advance throttle, rotate around 145 knots and retract gear after liftoff.':'F-16 free flight: arm afterburner with X, then advance throttle above 85%.'):(m==='landing'?'Maintain approach speed. Keep the runway centered and flare just before landing.':m==='free'?'Free flight: S pulls up, W pushes down, A/D roll, Q/E yaw. Try full loops and rolls.':'Set throttle to 100%. At 140 knots, gently pull the nose up.'));
  if(floatplane()){ $('flightmode').textContent=m==='water'?'BEAVER · LAKE TAKEOFF':m==='landing'?'BEAVER · LAKE APPROACH':'BEAVER · FREE FLIGHT';msg(m==='water'?'Advance throttle, accelerate, then gently pull back above 35 m/s (68 kt).':m==='landing'?'Approach the lake heading east, flare gently and touch down on the floats.':'Explore the waterways. Select Water takeoff to start at the lake.')}sync()}
 function msg(t){$('message').textContent=t}
 function sync(){

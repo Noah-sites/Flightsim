@@ -15,6 +15,20 @@ function airData(h,v){
 // Calibrated clean drag polar: peak L/D approximately 17 (737), 9 (F-16).
 function aeroPolar(){return floatplane()?{cd0:.043,k:.065,cl0:.30,slope:4.8,area:23.2,mass:2000,span:14.6}:concorde()?{cd0:.014,k:.13,cl0:.12,slope:3.1,area:358.25,mass:135000,span:25.6}:fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
 // Angular acceleration with aircraft-specific response and aerodynamic damping.
+// Solve steady descending flight in the same force model used by update().
+function trimLandingApproach(pathAngle=3){
+ const polar=aeroPolar(),gamma=-pathAngle*rad,air=airData(p.y,p.v),q=.5*1.225*air.density*p.v*p.v*polar.area/polar.mass;
+ const cl0=floatplane()?.30+p.flaps*.015:concorde()?.12:fighter()?.10:.24+p.flaps*.018;
+ const ge=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
+ const dragFor=cl=>q*(polar.cd0+polar.k*cl*cl*ge+.012*p.flaps/10+(p.gear?.025:0)+((fighter()||concorde())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0));
+ const clFor=a=>clamp(cl0+polar.slope*a,-1.1,fighter()?1.65:1.65+p.flaps*.025);
+ const thrustFor=a=>(dragFor(clFor(a))+9.81*Math.sin(gamma))/Math.cos(a);
+ let lo=0,hi=18*rad;
+ for(let i=0;i<36;i++){const a=(lo+hi)/2;if(q*clFor(a)+thrustFor(a)*Math.sin(a)<9.81*Math.cos(gamma))lo=a;else hi=a}
+ const alpha=(lo+hi)/2,thrustMax=floatplane()?3.6*Math.pow(air.density,.55):concorde()?5.8*Math.pow(air.density,.32):fighter()?7.2*Math.pow(air.density,.32):3.8*Math.pow(air.density,.35);
+ const hd=p.hd*rad;
+ orient(p.hd,(gamma+alpha)/rad);p.travel=[Math.sin(hd)*Math.cos(gamma),Math.sin(gamma),Math.cos(hd)*Math.cos(gamma)];p.velocity=mul(p.travel,p.v);p.vy=p.velocity[1];p.th=p.engine=clamp(thrustFor(alpha)/thrustMax,0,1);p.aoa=alpha/rad;p.approachPitch=p.pitch;p.g=q*clFor(alpha)/9.81;
+}
 function angularStep(rate,target,dt,axis,authority){
  const inertia=fighter()?{pitch:1.1,roll:.65,yaw:1.2}:{pitch:2.4,roll:2.1,yaw:3};
  const response=clamp(authority,.15,1.35)/inertia[axis];
@@ -42,7 +56,7 @@ function update(dt,framePad){
  const effectivePower=p.engine*engineFactor;
  if(p.ap&&!p.ground){
   const hd=((p.hd+540)%360)-180;
-  const goalPitch=mode==='landing'&&!p.touch?-2.8:5;
+  const goalPitch=mode==='landing'&&!p.touch?(p.approachPitch??-2.8):5;
   const goalHeading=clamp(-hd*.8-p.x*.018,-12,12);
   // AP may level wings and steer explicitly; manual roll never induces yaw.
   const bankCorrection=clamp(-p.roll*1.8,-35,35);
@@ -54,7 +68,7 @@ function update(dt,framePad){
   const polar=aeroPolar();
   const glideAlpha=(Math.sqrt(polar.cd0/polar.k)-polar.cl0)/polar.slope/rad;
   const currentAlpha=Math.atan2(-dot(p.travel||p.forward,p.up),dot(p.travel||p.forward,p.forward))/rad;
-  const glideWeight=!p.ground?clamp((.35-p.engine)/.3,0,1)*clamp(1-Math.abs(controls.pitch)*3,0,1)*(1-p.stallLevel)*(1-p.departure):0;
+  const glideWeight=!p.ground&&!(p.approachPitch!=null&&p.flaps>0&&(p.gear||floatplane())&&p.engine>.06&&!p.engineOut)?clamp((.35-p.engine)/.3,0,1)*clamp(1-Math.abs(controls.pitch)*3,0,1)*(1-p.stallLevel)*(1-p.departure):0;
   const stabilityPitch=clamp((glideAlpha+p.trim*.6-currentAlpha)*1.4,-12,12)*glideWeight;
   const pitchTarget=stabilityPitch+controls.pitch*profile().pitch*settings.pitch*authority*(controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1)+p.trim*.32*(1-p.stallLevel);
   const rollTarget=controls.roll*profile().roll*settings.roll*authority;
