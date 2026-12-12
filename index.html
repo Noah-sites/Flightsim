@@ -9,13 +9,13 @@
 <body>
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.9.0</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.9.1</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div>
 </div>
 <div>
-<button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button> <button id="freeflight">Free flight</button> <button id="carrierLaunch" hidden>Carrier launch</button> <button id="carrierApproach" hidden>Carrier approach</button>
+<button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button> <button id="freeflight">Free flight</button> <button id="navToggle">Navigation map</button> <button id="carrierLaunch" hidden>Carrier launch</button> <button id="carrierApproach" hidden>Carrier approach</button>
 </div>
 </div>
 <div id="renderControls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 12px;font-size:11px;color:#a9c5d9"><label>Renderer <select id="renderMode"><option value="canvas">Canvas (stable)</option><option value="webgl">WebGL 2 (experimental)</option></select></label><label>Quality <select id="graphicsQuality"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select></label><label>Render distance <select id="renderDistance" title="Terrain and skyline viewing range; small details fade earlier"><option value="auto" selected>Auto</option><option value="5000">5 km</option><option value="10000">10 km</option><option value="15000">15 km</option><option value="22000">22 km</option><option value="30000">30 km</option></select></label><span id="renderStatus" aria-live="off">Canvas</span></div>
@@ -44,6 +44,7 @@
 </div>
 <button class="pause" id="pause" aria-label="Pause">Ⅱ</button>
 </div>
+<section id="navPanel" hidden style="padding:10px;background:#172631"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><strong>Navigation chart</strong><button id="navZoomOut">−</button><button id="navZoomIn">+</button><button id="navFollow">Follow</button><select id="navDestination"><option value="">Destination</option><option value="home">MTR · Metro</option><option value="east">EFI · Eastfield</option><option value="coast">WCR · West Coast</option><option value="ridge">HRA · Highridge</option></select><button id="navClear">Clear waypoint</button></div><canvas id="navCanvas" width="990" height="480" style="width:100%;height:auto;aspect-ratio:990/480;cursor:crosshair"></canvas><div id="navReadout" style="padding:8px;color:#b8d3df;font-size:12px"></div></section>
 <div class="readings">
 <div class="read">
 <small>INDICATED AIRSPEED</small>
@@ -156,7 +157,7 @@
 </main>
 <script src="js/core.js?v=0.5.1">
 </script>
-<script src="js/flight-state.js?v=0.9.0">
+<script src="js/flight-state.js?v=0.9.1">
 </script>
 <script src="js/physics.js?v=0.9.0">
 </script>
@@ -170,7 +171,7 @@
 </script>
 <script src="js/landmarks.js?v=0.7.4">
 </script>
-<script src="js/rocket.js?v=0.8.2">
+<script src="js/rocket.js?v=0.9.1">
 </script>
 <script src="js/orbit-map.js?v=0.5.1">
 </script>
@@ -183,9 +184,10 @@
 </script>
 <script src="js/naval.js?v=0.8.4"></script>
 <script src="js/cockpit.js?v=0.8.0"></script>
-<script src="js/renderer.js?v=0.9.0">
+<script src="js/navigation.js?v=0.9.1"></script>
+<script src="js/renderer.js?v=0.9.1">
 </script>
-<script src="js/main.js?v=0.8.1">
+<script src="js/main.js?v=0.9.1">
 </script>
 </body>
 </html>

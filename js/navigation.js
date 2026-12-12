@@ -1,0 +1,55 @@
+'use strict';
+// Separate chart canvas; does not replace flight view or pause flight.
+let navOpen=false,navFollow=false,navScale=1,navTarget=null,navLast=-Infinity;
+const navView={x:0,z:3000,range:22500},navMapCache={key:'',canvas:null};
+function navigationInfo(){
+ if(!navTarget)return null;
+ const dx=navTarget.x-p.x,dz=navTarget.z-p.z;
+ const distance=Math.hypot(dx,dz),bearing=(Math.atan2(dx,dz)/rad+360)%360;
+ return {distance,bearing,eta:p.v>5?distance/p.v:Infinity};
+}
+function setNavigationTarget(target){navTarget=target;navLast=-Infinity}
+function toggleNavigation(){navOpen=!navOpen&&!rocket();$('navPanel').hidden=!navOpen;$('navToggle').classList.toggle('active',navOpen);navLast=-Infinity;drawNavigation()}
+function syncNavigation(){if(rocket()){navOpen=false;$('navPanel').hidden=true}$('navToggle').hidden=rocket();$('airportSelect').disabled=rocket()||floatplane()}
+function navProjection(w,h){
+ const range=navView.range/navScale,ox=navFollow?Math.round(p.x/500)*500:navView.x,oz=navFollow?Math.round(p.z/500)*500:navView.z,scale=Math.min(w,h)/(range*2);
+ return {ox,oz,scale,point:(x,z)=>[w/2+(x-ox)*scale,h/2-(z-oz)*scale],world:(x,y)=>[ox+(x-w/2)/scale,oz-(y-h/2)/scale]};
+}
+function navBackground(w,h,t){
+ const key=[w,h,t.ox,t.oz,navScale].join(',');if(navMapCache.key===key)return navMapCache.canvas;
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),step=12;
+ for(let x=0;x<w;x+=step)for(let y=0;y<h;y+=step){const [wx,wz]=t.world(x+step/2,y+step/2),alt=terrainHeight(wx,wz),m=metroProfile(wx,wz);g.fillStyle=metroBay(wx,wz)||terrainWater(wx,wz)?'#31566b':alt>1000?'#84918e':alt>400?'#677a69':m.urban>.25?'#68777d':'#455d4e';g.fillRect(x,y,step,step)}
+ g.strokeStyle='#a5b5bd35';g.lineWidth=1;
+ const interval=5000;const [left,top]=t.world(0,0),[right,bottom]=t.world(w,h);
+ for(let x=Math.ceil(left/interval)*interval;x<=right;x+=interval){const q=t.point(x,0)[0];g.beginPath();g.moveTo(q,0);g.lineTo(q,h);g.stroke()}
+ for(let z=Math.ceil(bottom/interval)*interval;z<=top;z+=interval){const q=t.point(0,z)[1];g.beginPath();g.moveTo(0,q);g.lineTo(w,q);g.stroke()}
+ navMapCache.key=key;navMapCache.canvas=c;return c;
+}
+function drawNavigation(){
+ if(!navOpen||rocket())return;const now=performance.now();if(now-navLast<180)return;navLast=now;
+ const c=$('navCanvas'),g=c.getContext('2d'),w=c.width,h=c.height,t=navProjection(w,h),point=t.point;
+ g.drawImage(navBackground(w,h,t),0,0);g.font='12px system-ui';g.textBaseline='middle';g.lineWidth=1.5;
+ const label=(name,x,y,color)=>{g.fillStyle=color;g.fillText(name,x+8,y-7)};
+ for(const l of landmarks){const [x,y]=point(l.x,l.z);g.fillStyle='#bcc8c5';g.fillRect(x-2,y-2,4,4);if(navScale>1.3)label(l.name,x,y,'#c9d4d5')}
+ for(const a of airports){const [x,y]=point(a.x,a.z),[u,v]=point(a.x,a.z+a.length);g.strokeStyle='#fff4d0';g.lineWidth=3;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();g.fillStyle='#163444';g.fillRect(x-5,y-5,10,10);g.strokeRect(x-5,y-5,10,10);label(a.code,x,y,'#fff4d0')}
+ for(const s of ships){const q=shipPose(s),[x,y]=point(q.x,q.z);g.fillStyle='#76d3ef';g.fillRect(x-3,y-3,6,6);if(s.carrier)label('CV-01',x,y,'#8ce5ff')}
+ const [px,py]=point(p.x,p.z);
+ if(navTarget){const [x,y]=point(navTarget.x,navTarget.z);g.strokeStyle='#f0bb62';g.setLineDash([6,4]);g.beginPath();g.moveTo(px,py);g.lineTo(x,y);g.stroke();g.setLineDash([]);g.strokeRect(x-5,y-5,10,10);label(navTarget.name,x,y,'#ffe0a4')}
+ g.save();g.translate(px,py);g.rotate(p.hd*rad);g.fillStyle='#c8fff2';g.beginPath();g.moveTo(0,-10);g.lineTo(7,8);g.lineTo(0,4);g.lineTo(-7,8);g.closePath();g.fill();g.restore();
+ g.fillStyle='#e2ecef';g.fillText('N ↑',12,14);g.fillText('5 km',12,h-20);g.fillRect(12,h-10,5000*t.scale,2);
+ const d=navigationInfo();$('navReadout').textContent=d?navTarget.name+' · BRG '+String(Math.round(d.bearing)%360).padStart(3,'0')+'° · '+(d.distance/1852).toFixed(1)+' NM · '+(Number.isFinite(d.eta)?Math.ceil(d.eta/60)+' min':'—'):'Tap the map or select an airport to set a waypoint.';
+}
+function navClick(e){
+ const c=$('navCanvas'),r=c.getBoundingClientRect(),sx=(e.clientX-r.left)*c.width/r.width,sy=(e.clientY-r.top)*c.height/r.height,t=navProjection(c.width,c.height),[x,z]=t.world(sx,sy);
+ const a=airports.find(a=>Math.hypot(a.x-x,a.z-z)*t.scale<14);
+ setNavigationTarget(a?{name:a.code,x:a.x,z:a.z}:{name:'Waypoint',x,z});drawNavigation();
+}
+function initNavigation(){
+ $('navToggle').onclick=toggleNavigation;
+ $('navZoomIn').onclick=()=>{navScale=clamp(navScale*1.5,.65,5);navLast=-Infinity;drawNavigation()};
+ $('navZoomOut').onclick=()=>{navScale=clamp(navScale/1.5,.65,5);navLast=-Infinity;drawNavigation()};
+ $('navFollow').onclick=()=>{navFollow=!navFollow;$('navFollow').classList.toggle('active',navFollow);navLast=-Infinity;drawNavigation()};
+ $('navClear').onclick=()=>{setNavigationTarget(null);$('navDestination').value='';drawNavigation()};
+ $('navDestination').onchange=e=>{const a=airports.find(a=>a.id===e.target.value);setNavigationTarget(a?{name:a.code,x:a.x,z:a.z}:null);drawNavigation()};
+ $('navCanvas').addEventListener('click',navClick);
+}
