@@ -6,10 +6,17 @@ function insideGround(g,x,z){
  if(Math.hypot(x-g.x,z-g.z)>g.r+.001)return false;
  let inside=false;for(let i=0,j=g.v.length-1;i<g.v.length;j=i++){const a=g.v[i],b=g.v[j];if((a[2]>z)!==(b[2]>z)&&x<(b[0]-a[0])*(z-a[2])/(b[2]-a[2])+a[0])inside=!inside}return inside;
 }
+const naturalWaterCache=new Map();
+function naturalWaterCell(i,j){
+ const key=i+','+j;if(naturalWaterCache.has(key))return naturalWaterCache.get(key);
+ const cell=terrainCellVertices(i,j),wet=[[0,2,1],[0,3,2]].map(ids=>terrainColor(ids.map(k=>cell[k]))==='#528c9e');
+ const entry={cell,wet};if(naturalWaterCache.size>=1024)naturalWaterCache.delete(naturalWaterCache.keys().next().value);naturalWaterCache.set(key,entry);return entry;
+}
 function waterAt(x,z){
  for(const g of waterPatches)if(insideGround(g,x,z))return g.water?g.v[0][1]:null;
- const i=Math.floor(x/TERRAIN_CELL),j=Math.floor(z/TERRAIN_CELL),u=x/TERRAIN_CELL-i,v=z/TERRAIN_CELL-j,cell=terrainCellVertices(i,j),tri=(u>=v?[0,2,1]:[0,3,2]).map(k=>cell[k]);
- return terrainColor(tri)==='#528c9e'?terrainHeight(x,z):null;
+ const i=Math.floor(x/TERRAIN_CELL),j=Math.floor(z/TERRAIN_CELL),u=x/TERRAIN_CELL-i,v=z/TERRAIN_CELL-j,{cell,wet}=naturalWaterCell(i,j);
+ if(!wet[u>=v?0:1])return null;
+ const [a,b,c,d]=cell.map(q=>q[1]);return u>=v?a+(b-a)*u+(c-b)*v:a+(c-d)*u+(d-a)*v;
 }
 function waterContactPoints(){
  const l=concorde()?30:fighter()?7:18,w=concorde()?12:fighter()?4.9:17,b=concorde()?1.5:fighter()?.85:1.9;
@@ -78,10 +85,11 @@ function updateWaterMotion(dt){
 function addWaterWake(x,z,y,speed,heading){
  const list=p.waterWake??=[];if(list.length>=70)list.shift();list.push({x,z,y,age:0,speed,heading:heading*rad});
 }
-function splashWater(pos,velocity,amount=1){
+function splashWater(pos,velocity,amount=1){if(amount>=.7)addWaterRipple(pos,amount);
  const list=p.waterFX??=[];for(let i=0;i<Math.min(25,Math.ceil(10*amount));i++){if(list.length>=120)break;const a=i*2.399963;list.push({pos:pos.slice(),vel:[velocity[0]*.12+Math.cos(a)*6*amount,2+4*amount+((i%4)*1.2),velocity[2]*.12+Math.sin(a)*6*amount],life:1.1,max:1.1})}
 }
-function updateWaterFX(dt){for(const w of p.waterWake||[])w.age+=dt;if(p.waterWake)p.waterWake=p.waterWake.filter(w=>w.age<4);for(const f of p.waterFX||[]){f.life-=dt;f.pos=add(f.pos,mul(f.vel,dt));f.vel[1]-=9.81*dt;f.vel=mul(f.vel,Math.exp(-dt*.8));const h=waterAt(f.pos[0],f.pos[2]);if(h!==null&&f.pos[1]<h)f.life=0}if(p.waterFX)p.waterFX=p.waterFX.filter(f=>f.life>0)}
+let waterClock=0;
+function updateWaterFX(dt){waterClock+=dt;for(const r of p.waterRipples||[])r.age+=dt;if(p.waterRipples)p.waterRipples=p.waterRipples.filter(r=>r.age<2.5);for(const w of p.waterWake||[])w.age+=dt;if(p.waterWake)p.waterWake=p.waterWake.filter(w=>w.age<4);for(const f of p.waterFX||[]){f.life-=dt;f.pos=add(f.pos,mul(f.vel,dt));f.vel[1]-=9.81*dt;f.vel=mul(f.vel,Math.exp(-dt*.8));const h=waterAt(f.pos[0],f.pos[2]);if(h!==null&&f.pos[1]<h)f.life=0}if(p.waterFX)p.waterFX=p.waterFX.filter(f=>f.life>0)}
 function drawWaterWakes(){for(const w of p.waterWake||[]){if(waterAt(w.x,w.z)===null)continue;const a=w.heading,spread=2+w.age*3,len=3+w.age*5,dx=Math.cos(a),dz=-Math.sin(a),fx=Math.sin(a),fz=Math.cos(a),alpha=(1-w.age/4)*.45;for(const s of [-1,1]){const x=w.x+s*spread*dx,z=w.z+s*spread*dz;poly([[x,w.y+.045,z],[x+s*len*dx-fx*len,w.y+.045,z+s*len*dz-fz*len],[x+s*(len+.7)*dx-fx*len,w.y+.045,z+s*(len+.7)*dz-fz*len]],'rgba(220,247,255,'+alpha+')')}}}
 function drawWaterFX(){for(const f of p.waterFX||[]){const q=trans(f.pos);if(q[2]<2)continue;const [x,y]=proj(q);ctx.globalAlpha=clamp(f.life/f.max,0,1)*.8;ctx.fillStyle='#d9f4ff';ctx.beginPath();ctx.arc(x,y,clamp(F*.17/q[2],1,7),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
 
@@ -92,3 +100,35 @@ function clipSubmerged(vertices){
  if(level===null)return vertices;const out=[];
  for(let i=0;i<vertices.length;i++){const a=vertices[i],b=vertices[(i+1)%vertices.length],ai=a[1]>=level,bi=b[1]>=level;if(ai)out.push(a);if(ai!==bi){const t=(level-a[1])/(b[1]-a[1]);out.push(a.map((v,k)=>mix(v,b[k],t)))}}return out;
 }
+
+// Visual ripples only: no per-pixel fluid simulation and no changes to the
+// physical contact plane. Sample actual water masks, including islands.
+function waterHighlightSegments(x,z,phase,step=44){
+ const offset=Math.sin(x*.003+z*.007+phase*.9)*step*.21;
+ const cx=x+offset,cz=z+Math.cos(x*.007-z*.005+phase*.75)*step*.23;
+ const h=waterAt(cx,cz);if(h===null)return null;
+ const len=step*(.24+.13*Math.sin(x*.13+z*.27+phase*1.4)),width=Math.min(1.6,step*.032);
+ const a=[cx-len,h+.035,cz],b=[cx+len,h+.035,cz+len*.16],c=[cx+len,h+.035,cz+len*.16+width],d=[cx-len,h+.035,cz+width];
+ if([a,b,c,d].some(q=>waterAt(q[0],q[2])===null))return null;
+ return [a,b,c,d];
+}
+function drawWaterSurface(){
+ if(cam.y>9000)return;
+ const distance=clamp(cam.y*3+900,1000,4200),step=cam.y>1100?105:cam.y>300?72:44;
+ const minX=Math.floor((cam.x-distance)/step)*step,minZ=Math.floor((cam.z-distance)/step)*step;
+ // Bounded local grid; far water retains its static base tint.
+ let count=0;for(let x=minX;x<=cam.x+distance&&count<600;x+=step)for(let z=minZ;z<=cam.z+distance&&count<600;z+=step){
+  if(Math.hypot(x-cam.x,z-cam.z)>distance)continue;
+  const q=trans([x,0,z]);if(q[2]<10||Math.abs(q[0])>q[2]*W/(2*F)+step)continue;
+  // Most of the world is land. Skip points outside known lake bounds
+  // unless their cached terrain cell contains natural water.
+  const candidate=waterPatches.some(g=>g.water&&Math.abs(x-g.x)<g.r+step&&Math.abs(z-g.z)<g.r+step);
+  if(!candidate&&!naturalWaterCell(Math.floor(x/TERRAIN_CELL),Math.floor(z/TERRAIN_CELL)).wet.some(Boolean))continue;
+  if(Math.sin(x*12.9898+z*78.233)<-.35)continue;
+  const verts=waterHighlightSegments(x,z,waterClock,step);if(!verts)continue;
+  const alpha=.10+.15*(.5+.5*Math.sin(x*.013+z*.019+waterClock*1.7));poly(verts,'rgba(185,231,245,'+alpha+')');count++;
+ }
+}
+// Expanding rings at splash locations are capped, like spray and wake trails.
+function addWaterRipple(pos,amount){const ripples=p.waterRipples??=[];if(ripples.length>=24)ripples.shift();ripples.push({x:pos[0],z:pos[2],age:0,amount})}
+function drawWaterRipples(){for(const r of p.waterRipples||[]){const h=waterAt(r.x,r.z);if(h===null)continue;const radius=1+r.age*7*r.amount,col='rgba(211,242,250,'+(.42*(1-r.age/2.5))+')';for(let i=0;i<16;i++){const a=i*Math.PI/8,b=(i+1)*Math.PI/8,point=(angle,d)=>[r.x+Math.cos(angle)*d,h+.045,r.z+Math.sin(angle)*d];const v=[point(a,radius),point(b,radius),point(b,radius+.27),point(a,radius+.27)];if(v.every(q=>waterAt(q[0],q[2])!==null))poly(v,col)}}}

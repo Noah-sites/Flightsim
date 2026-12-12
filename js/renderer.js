@@ -62,7 +62,7 @@ let lastHudSync=-Infinity;
 function draw(){if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocket();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
-drawSceneryGround();drawAirportGround();if(!rocket())drawWaterWakes();
+drawSceneryGround();drawWaterSurface();drawAirportGround();if(!rocket()){drawWaterWakes();drawWaterRipples()}
 for(let i=0;i<4;i++){let q=trans([-43-i*4,.7,280]);if(q[2]>4){let a=proj(q);let glide=Math.atan2(p.y,Math.max(1,280-p.z))/rad;ctx.fillStyle=glide>3.7?'#fff':glide<2.5?'#ff4945':i<2?'#fff':'#ff4945';ctx.beginPath();ctx.arc(...a,3.4,0,Math.PI*2);ctx.fill()}}
 sceneBatch=[];
 buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){if(Math.hypot(t.x-p.x,t.z-p.z)>3500)continue;drawSceneryTree(t)}
