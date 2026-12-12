@@ -135,10 +135,40 @@ concordeFaces.push(...concordeWingFaces);
 for(const [x,z] of [[0,22],[-4,-10],[4,-10]]){slab(concordeGear,[[x-.13,-2.4,z-.13],[x+.13,-2.4,z-.13],[x+.13,-2.4,z+.13],[x-.13,-2.4,z+.13]],2.4,'#b9c3cb','#818b94','#909aa2');for(const dz of (x?[0,1]:[0]))tube(concordeGear,[[x,-3.65,z+dz-.25,.45,.55],[x,-3.65,z+dz+.25,.45,.55]],14,'#30363a')}
 
 // Single source for visible and damaged aircraft meshes.
+// F/A-18E-inspired twin-engine carrier fighter: 18.3 m long, 13.6 m span.
+const hornetBody=[],hornetWingFaces=[],hornetTips=[],hornetFoldedTips=[],hornetGear=[];
+tube(hornetBody,[[0,0,-9.15,.85,.63],[0,0,-7.5,1.34,.78],[0,0,-3.8,1.55,.90],[0,0,1.2,1.37,.85],[0,.05,3.7,.85,.76],[0,.03,6,.49,.48],[0,0,8.3,.19,.20],[0,0,9.15,.025,.025]],20,(j,i)=>i>10?'#82909a':'#aab4bb');
+for(const s of [-1,1]){
+ tube(hornetBody,[[s*.88,-.08,-9.15,.59,.6],[s*.88,-.08,-7.2,.74,.68],[s*.88,-.08,-3.8,.8,.78]],16,'#788690');disc(hornetBody,s*.88,-.08,-9.16,.51,.52,'#293138',16);
+ tube(hornetBody,[[s*1.07,-.49,-4,.65,.45],[s*1.19,-.53,1.1,.74,.47],[s*1.26,-.48,2.5,.65,.42]],14,'#87949b');disc(hornetBody,s*1.26,-.48,2.51,.57,.35,'#1e2b32',14);
+ slab(hornetWingFaces,[[s*1.0,.06,3.8],[s*2.7,.06,1.8],[s*4.75,.07,-1.3],[s*4.75,.07,-3.65],[s*1.25,.06,-4.5]],.18,'#a8b3bb','#798993','#88969e');
+ const tip=[];slab(tip,[[s*4.75,.07,-1.3],[s*6.8,.10,-2.45],[s*6.8,.10,-3.65],[s*4.75,.07,-3.65]],.12,'#a8b3bb','#798993','#88969e');
+ hornetTips.push(...tip);hornetFoldedTips.push(...tip.map(f=>({...f,v:f.v.map(([x,y,z])=>[s*(4.75+(Math.abs(x)-4.75)*.13),.07+(Math.abs(x)-4.75)*.991+(y-.07),z])})));
+ slab(hornetBody,[[s*.8,.12,-5.1],[s*3.6,.18,-6.9],[s*3.6,.18,-8.05],[s*.8,.12,-8.5]],.14,'#a4adb5','#78868e','#77848c');
+ const fin=[[s*1.20,.45,-4.8],[s*2.1,3.45,-6.65],[s*2.25,3.45,-7.95],[s*1.25,.45,-8.45]];
+ for(const off of [-.07,.07])face(hornetBody,fin.map(v=>[v[0]+off,v[1],v[2]]),'#a1adb5');
+}
+tube(hornetBody,[[0,.72,1.0,.54,.08],[0,.84,2.2,.68,.48],[0,.84,3.5,.62,.47],[0,.72,4.6,.41,.23],[0,.70,5.2,.10,.03]],16,'rgba(54,110,139,.78)');
+for(const [x,z] of [[0,5.0],[-1.26,-1.9],[1.26,-1.9]]){
+ slab(hornetGear,[[x-.09,-.9,z-.09],[x+.09,-.9,z-.09],[x+.09,-.9,z+.09],[x-.09,-.9,z+.09]],1.25,'#c5cbd0','#929fa6','#a0aab0');
+ for(const dz of x?[0]:[-.17,.17]){tube(hornetGear,[[x,-1.99,z+dz-.16,.28,.36],[x,-1.99,z+dz+.16,.28,.36]],12,'#30363a');disc(hornetGear,x,-1.99,z+dz+.17,.28,.36,'#252b2f',12)}
+}
+function hornetDynamic(effects=true){
+ const dst=(p.wingsFolded?hornetFoldedTips:hornetTips).slice();
+ if(p.hook){slab(dst,[[-.085,-.38,-6.4],[.085,-.38,-6.4],[.085,-2.2,-9.4],[-.085,-2.2,-9.4]],.09,'#b1bbc1','#74818a','#919da4')}
+ if(effects&&p.ab&&p.engine>.85)for(const x of [-.88,.88]){const len=3+6*clamp((p.engine-.85)/.15,0,1);tube(dst,[[x,-.08,-9.2-len,.02,.02],[x,-.08,-9.2-len*.5,.34,.36],[x,-.08,-9.2,.48,.5]],12,'rgba(255,139,53,.72)')}
+ return dst;
+}
+function toggleWingFold(){
+ if(!hornet()||!p.ground||p.v>2||p.wingCuts||p.deck?.catapult){msg('WING FOLD — stop on the ground or carrier deck.');return false}
+ p.wingsFolded=!p.wingsFolded;syncNaval();msg(p.wingsFolded?'WINGS FOLDED — taxi only.':'WINGS EXTENDED — ready for flight.');return true;
+}
+
 const aircraftMeshRegistry={
  '737':{body:jetFaces,gear:gearFaces},
  concorde:{body:concordeFaces,gear:concordeGear},
  f16:{body:f16Faces,gear:f16Gear,dynamic:fighterDynamic},
+ hornet:{body:hornetBody.concat(hornetWingFaces),gear:hornetGear,dynamic:hornetDynamic},
  beaver:{body:beaverFaces,gear:[],dynamic:effects=>effects?beaverPropeller():[]}
 };
 function aircraftFaces({gear=false,effects=true}={}){

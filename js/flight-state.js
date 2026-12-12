@@ -31,7 +31,7 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  if(floatplane()){
  p.gear=false;p.x=m==='landing'?3500:m==='water'?4400:4000;p.z=-4400;p.y=m==='landing'?85:m==='water'?.29:550;p.hd=90;p.pitch=m==='landing'?-2:0;p.v=m==='water'?0:m==='landing'?30:43;p.th=m==='water'?0:m==='landing'?.4:.7;p.engine=p.th;p.ground=false;p.flaps=m==='landing'?20:0;if(m==='water')p.water={level:.29,age:0,flood:0,severity:0,hard:false,side:0,seaplane:true};}
  spawnAirport(m);orient(p.hd,p.pitch);p.travel=p.forward.slice();p.velocity=mul(p.travel,p.v);
- if(m==='landing'){p.v=floatplane()?32:concorde()?90:fighter()?82:74;startLandingGlide()}
+ if(m==='landing'){p.v=floatplane()?32:concorde()?90:hornet()?76:fighter()?82:74;startLandingGlide()}
  $('throttle').value=p.th*100;
  $('approach').classList.toggle('active',m==='landing');
  $('departure').classList.toggle('active',m==='takeoff'||m==='water');

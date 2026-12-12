@@ -31,14 +31,15 @@ function spawnDeck(q){
 }
 function spawnCarrierApproach(q){
  // Aim at the predicted moving deck rather than the ship's initial heading.
- q=shipPose(carrier,navalTime+20);const v=shipWorld(q,[-8,carrier.deck+1540*Math.tan(3*rad),-1650]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,-3);p.v=78;p.velocity=mul(p.forward,p.v);p.travel=p.forward.slice();p.vy=p.velocity[1];p.ground=false;p.gear=true;p.flaps=20;p.th=.4;p.engine=.4;p.hook=true;p.deck=null;p.touch=false;p.v=82;startLandingGlide();$('throttle').value=p.th*100;msg('CARRIER APPROACH — hook down, keep deck centerline aligned.');$('flightmode').textContent='CV-01 · FINAL';
+ q=shipPose(carrier,navalTime+(hornet()?22:20));const v=shipWorld(q,[-8,carrier.deck+1540*Math.tan(3*rad),-1650]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,-3);p.v=78;p.velocity=mul(p.forward,p.v);p.travel=p.forward.slice();p.vy=p.velocity[1];p.ground=false;p.gear=true;p.flaps=20;p.th=.4;p.engine=.4;p.hook=true;p.deck=null;p.touch=false;p.v=hornet()?76:82;startLandingGlide();$('throttle').value=p.th*100;msg('CARRIER APPROACH — hook down, keep deck centerline aligned.');$('flightmode').textContent='CV-01 · FINAL';
 }
 function toggleHook(){if(!fighter())return;p.hook=!p.hook;syncNaval();msg(p.hook?'TAILHOOK DOWN':'TAILHOOK UP')}
 function launchCatapult(){
- if(!fighter()||!p.deck||p.deck.catapult||p.deck.speed>2||Math.abs(p.deck.x+8)>3||p.deck.z>-95||p.engine<.65){msg('CATAPULT — stop on the launch track and spool engine above 65%.');return false}
+ if(!fighter()||!p.deck||p.wingsFolded||p.deck.catapult||p.deck.speed>2||Math.abs(p.deck.x+8)>3||p.deck.z>-95||p.engine<.65){msg('CATAPULT — stop on the launch track and spool engine above 65%.');return false}
  p.deck.catapult=true;p.deck.parked=false;p.hook=false;p.brake=false;p.deck.heading=0;msg('CATAPULT LAUNCH');syncNaval();return true;
 }
 function syncNaval(){
+ $('wingFold').hidden=!hornet();if(hornet()){$('wingFold').textContent=p.wingsFolded?'WINGS FOLDED':'WINGS EXTENDED';$('wingFold').disabled=!p.ground||p.v>2||!!p.deck?.catapult}
  for(const id of ['carrierLaunch','carrierApproach','hook','catapult'])$(id).hidden=!fighter();
  if(!fighter())return;
  $('hook').textContent='HOOK '+(p.hook?'DOWN':'UP');$('hook').classList.toggle('active',!!p.hook);$('catapult').disabled=!p.deck||!!p.deck.catapult;
@@ -55,11 +56,12 @@ function updateCarrierDeck(dt,gp){
  else if(d.parked)d.speed=0;
  else if(d.arrest)d.speed=Math.max(0,d.speed-24*dt);
  else{const yaw=strongest(axis('yawRight','yawLeft'),gp.yaw);d.heading+=yaw*dt*clamp(d.speed*.4,0,12);d.speed=Math.max(0,d.speed+(p.engine*7-.13-(brake?4:0))*dt)}
+ if(p.wingsFolded)d.speed=Math.min(d.speed,12);
  const a=d.heading*rad;d.x+=Math.sin(a)*d.speed*dt;d.z+=Math.cos(a)*d.speed*dt;
  if(!d.catapult&&!d.arrest&&p.hook&&d.speed>10&&Math.abs(d.x)<24&&[-88,-74,-60,-46].some(w=>old-7<=w&&d.z-7>=w)){d.arrest=true;p.th=0;p.engine=0;$('throttle').value=0;msg('WIRE CAUGHT — arresting aircraft.')}
  const v=shipWorld(q,[d.x,carrier.deck,d.z]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd+d.heading,0);p.v=d.speed;p.vy=0;p.velocity=add(mul(p.forward,d.speed),q.velocity);p.travel=p.forward.slice();
  if(d.catapult&&d.speed>=80){deckLift(q,d);return}
- const pitch=strongest(axis('pitchUp','pitchDown')+axis('up','down'),gp.pitch);if(!d.arrest&&!d.catapult&&d.speed>=profile().rotation&&pitch>.4){deckLift(q,d);return}
+ const pitch=strongest(axis('pitchUp','pitchDown')+axis('up','down'),gp.pitch);if(!p.wingsFolded&&!d.arrest&&!d.catapult&&d.speed>=profile().rotation&&pitch>.4){deckLift(q,d);return}
  if(!deckArea(d.x,d.z,3)){p.deck=null;p.ground=false;crash('carrier deck excursion');return}
  if(d.arrest&&d.speed<.5&&!d.stopped){d.stopped=true;d.speed=0;msg('SUCCESS — arrested landing. Aircraft stopped on carrier.');$('flightmode').textContent='CV-01 · RECOVERED'}
 }
@@ -91,7 +93,7 @@ function navalCollisionStep(previous,next,radius){
   const bounds=sweptBounds({lo:a.center.map(x=>x-radius),hi:a.center.map(x=>x+radius)},move,pad);
   const parts=s.parts.filter(part=>!(s.carrier&&(p.deck||previous.ground&&previous.center[1]>carrier.deck)&&part.base<carrier.deck)).map(part=>part.solid??=convexBridgePart(boxCollisionFaces(part),s.name,'box')).filter(o=>overlaps(o,bounds));
   if(!parts.length)continue;
-  const body=rocket()?rocketStageTriangles[p.stage]:airframeTriangles[aircraft];
+  const body=rocket()?rocketStageTriangles[p.stage]:currentAirframeTriangles();
   const tris=p.gear&&!p.deck?body.concat(wheelTriangles[aircraft]):body;
   for(const t of tris){const moving=triangle(...t.v.map(v=>posePoint(v,a)),t.name);if(!moving)continue;const sweep=sweptBounds(moving,move,pad);for(const o of parts){if(!overlaps(o,sweep)||!sweptSAT(moving,o,move,pad))continue;const side=componentSide(t);if(side&&!rocket()){shearWing(side,s.name,t.v[0]);continue}p.deck=null;p.ground=false;crash(s.name+' collision');return true}}
  }
