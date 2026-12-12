@@ -1,0 +1,75 @@
+'use strict';
+// Sample every 8 fixed steps. Share immutable meshes, pack debris transforms.
+const tape={frames:new Array(901),head:0,count:0,steps:0,active:false};
+function clearTape(){
+ tape.frames.fill(null);tape.head=tape.count=tape.steps=0;
+}
+function recordFrame(){
+ if(++tape.steps%8&&!p.ended)return;
+ const frame={};
+ for(const k of Object.keys(p))if(p[k]===null||typeof p[k]!=='object')frame[k]=p[k];
+ for(const k of ['forward','right','up','velocity','travel','wingLoss'])if(p[k])frame[k]=p[k].slice();
+ for(const k of ['wingCuts','lostTail','director','water','deck','initialGlide','bellySkid','log','dent'])if(p[k])frame[k]={...p[k]};
+ for(const k of ['legs','engines'])if(p[k])frame[k]=p[k].map(v=>({...v}));
+ const bits=p.debris||[],poses=new Float32Array(bits.length*6);
+ bits.forEach((d,i)=>{poses.set(d.center,i*6);poses.set(d.angles||[0,0,d.angle],i*6+3)});
+ const fx=(p.impactFX||[]).slice(-18).map(f=>({pos:f.pos.slice(),life:f.life,max:f.max,spark:f.spark}));
+ const sample={frame,poses,fx,meshes:bits.map(d=>d.faces),controls:{...controls},navalTime,waterClock,navTarget};
+ tape.frames[tape.head]=sample;tape.head=(tape.head+1)%tape.frames.length;tape.count=Math.min(tape.count+1,tape.frames.length);
+}
+function tapeAt(i){return tape.frames[(tape.head+tape.frames.length-tape.count+i)%tape.frames.length]}
+function playbackPose(cursor){
+ const i=Math.floor(cursor),a=tapeAt(i),b=tapeAt(Math.min(i+1,tape.count-1)),t=cursor-i;
+ const state={...a.frame,ended:false,impactFX:a.fx};
+ for(const key of ['x','y','z','v','vy'])state[key]=mix(a.frame[key],b.frame[key],t);
+ for(const key of ['forward','up','right'])state[key]=unit(a.frame[key].map((v,j)=>mix(v,b.frame[key][j],t)));
+ state.debris=a.meshes.map((faces,j)=>{
+  const values=Array.from(a.poses.subarray(j*6,j*6+6),(v,k)=>mix(v,b.poses[j*6+k]??v,t));
+  return {faces,fragment:true,center:values.slice(0,3),angles:values.slice(3),angle:0};
+ });
+ return state;
+}
+deskPage('replay','Replay','<p>Review up to 60 seconds of this flight. Live simulation freezes during review.</p><button class="primary" id="review">Review flight</button><output id="reviewHint"></output>');
+function enterReplay(){
+ if(tape.count<2){$('reviewHint').textContent='Fly a little longer to begin recording.';return}
+ Object.assign(tape,{active:true,playing:true,cursor:Math.max(0,tape.count-151),saved:{cameraMode,orbitYaw,orbitElev,zoom,chase}});
+ neutral();$('consoleDeck').hidden=true;$('transport').hidden=false;$('timeline').max=tape.count-1;
+ $('playbackCamera').value=cameraMode;$('fsim').classList.add('reviewing');chase=null;
+ for(const el of document.querySelectorAll('#fsim > :not(#flightStage),#flightViewTools,#miniPanel'))el.inert=true;
+ if(mixer)mixer.bus.Master.gain.setTargetAtTime(0,boomAudio.currentTime,.02);
+}
+function leaveReplay(){
+ tape.active=false;neutral();last=0;physicsAccumulator=0;
+ const saved=tape.saved;selectCamera(saved.cameraMode);
+ ({orbitYaw,orbitElev,zoom,chase}=saved);
+ $('transport').hidden=true;$('fsim').classList.remove('reviewing');
+ for(const el of document.querySelectorAll('#fsim > :not(#flightStage),#flightViewTools,#miniPanel'))el.inert=false;
+ miniLast=navLast=-Infinity;lastHudSync=-Infinity;sync();
+}
+function chooseFrame(n){tape.cursor=clamp(n,0,tape.count-1);chase=null;tape.playing=false}
+$('review').onclick=enterReplay;$('returnLive').onclick=leaveReplay;
+$('timeline').oninput=e=>chooseFrame(+e.target.value);
+$('backFive').onclick=()=>chooseFrame(tape.cursor-75);
+$('aheadFive').onclick=()=>chooseFrame(tape.cursor+75);
+$('playbackCamera').onchange=e=>selectCamera(+e.target.value);
+$('playTape').onclick=()=>{
+ if(tape.cursor>=tape.count-1&&+$('playRate').value>0)chooseFrame(0);
+ if(tape.cursor<=0&&+$('playRate').value<0)chooseFrame(tape.count-1);
+ tape.playing=!tape.playing;
+};
+function drawReplay(dt){
+ if(tape.playing){
+  tape.cursor=clamp(tape.cursor+dt*15*Number($('playRate').value),0,tape.count-1);
+  if(tape.cursor===0||tape.cursor===tape.count-1)tape.playing=false;
+ }
+ const sample=tapeAt(Math.floor(tape.cursor)),live={p,controls:{...controls},navalTime,waterClock,navTarget,paused};
+ try{
+  p=playbackPose(tape.cursor);attitude();Object.assign(controls,sample.controls);
+  ({waterClock,navalTime,navTarget}=sample);paused=false;
+  draw();$('timeline').value=tape.cursor;
+  $('playTape').textContent=tape.playing?'Pause':'Play';
+  $('timeAgo').textContent=((tape.cursor-tape.count+1)/15).toFixed(1)+' s'+(p.broken?' · Breakup':p.crashing?' · Impact':p.touch?' · Touchdown':p.gearLost?' · Gear loss':p.wingCuts?' · Fracture':'');
+ }finally{
+  ({p,waterClock,navalTime,navTarget,paused}=live);Object.assign(controls,live.controls);
+ }
+}

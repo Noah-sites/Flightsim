@@ -26,3 +26,7 @@ Per-engine health, stress, localized strikes, smoke, audio, directional yaw and 
 ## 0.10.2 — Model local deformation and fragment momentum
 
 Tail-plane and fin loss affect controls. Wing cuts bend edges and reduce roll control. Coherent fragments inherit translation and spin. Low-speed dents and glancing contacts, friction, nearest debris strike, wreck HUD fixes. Tested 737 tip and fin loss, glancing contact and 48-piece cap in Chromium. Coarse collision proxies and cosmetic dents remain approximations.
+
+## 0.10.3 — Add 60-second flight replay with four cameras
+
+901 samples at 15 Hz with interpolated attitude and piece transforms, immutable fragment meshes, bounded sparks, time, controls and damage state. Verified ring wrap over 62 s, all cameras, crash debris and exact live state restoration. Silent aircraft replay. Water spray and wakes are omitted. Rockets retain their existing map.

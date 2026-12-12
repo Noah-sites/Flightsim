@@ -108,3 +108,10 @@ body.flight-expanded{overflow:hidden}
 #consoleDeck output{display:block;color:#89e3ce;line-height:1.55;white-space:pre-line;font-variant-numeric:tabular-nums}
 #consoleDeck p{line-height:1.45;color:#9fb5c5;margin:7px 0}
 @media(max-width:600px){.mode{max-width:24%}#flightViewTools{max-width:74%}#consoleDeck{top:32px;max-height:calc(100% - 36px)}}
+
+#transport{position:absolute;bottom:2%;left:4%;width:92%;background:#0d1f2ef2;border:1px solid #668b9f;border-radius:9px;padding:8px;display:flex;align-items:center;gap:5px;justify-content:center;flex-wrap:wrap;z-index:8;font-size:12px}
+#timeline{width:99%;accent-color:#66dccf;touch-action:none}
+#transport button,#transport select{padding:6px;font-size:12px}
+#timeAgo{color:#87eaca;font-variant-numeric:tabular-nums}
+#returnLive{background:#16595d}
+#fsim.reviewing #flightViewTools,#fsim.reviewing #miniPanel,#fsim.reviewing .mode{display:none}

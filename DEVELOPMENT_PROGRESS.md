@@ -9,7 +9,7 @@ Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewi
 - [x] 0.10.0 Suspension
 - [x] 0.10.1 Engines
 - [x] 0.10.2 Structures
-- [ ] 0.10.3 Replay
+- [x] 0.10.3 Replay
 - [ ] 0.11.0 Weather
 - [ ] 0.12.0 Lighting
 - [ ] Integration audit
@@ -20,6 +20,8 @@ Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewi
 Headless Chromium 158, 990×600 Canvas balanced, MTR 737 landing, median of 7 synchronous draws after 3 warmups. Auto / 5 / 10 / 15 / 22 / 30 km in ms: 107.4 / 18 / 58.2 / 102 / 108.9 / 114.8. Median 120 steps including reset and collisions: free 3.6 ms, approach 2.6 ms. Load 1061 ms. Timing varies with host, excludes GPU completion. Tracked files 1,266,447 bytes including textures.
 
 ## Checkpoints
+
+Replay core recovery commit d357a81 on expansion-checkpoints. Main supersedes it once 0.10.3 is checked.
 
 
 **0.9.3** Flight desk inside fullscreen. Z captures current values, direct routing uses existing map selection, runway guidance hands off at 12 m. Tested 25 s hold and override on all five aircraft, 737 direct turn and 30 s glide capture in Chromium. No terrain avoidance or automatic flare.
@@ -35,3 +37,5 @@ Headless Chromium 158, 990×600 Canvas balanced, MTR 737 landing, median of 7 sy
 **0.10.1** Per-engine health, stress, localized strikes, smoke, audio, directional yaw and remaining thrust. Engine practice controls in Flight desk, no random failures. Chromium partial and total failure checks on each type plus both yaw directions. Shared throttle, simplified moments.
 
 **0.10.2** Tail-plane and fin loss affect controls. Wing cuts bend edges and reduce roll control. Coherent fragments inherit translation and spin. Low-speed dents and glancing contacts, friction, nearest debris strike, wreck HUD fixes. Tested 737 tip and fin loss, glancing contact and 48-piece cap in Chromium. Coarse collision proxies and cosmetic dents remain approximations.
+
+**0.10.3** 901 samples at 15 Hz with interpolated attitude and piece transforms, immutable fragment meshes, bounded sparks, time, controls and damage state. Verified ring wrap over 62 s, all cameras, crash debris and exact live state restoration. Silent aircraft replay. Water spray and wakes are omitted. Rockets retain their existing map.

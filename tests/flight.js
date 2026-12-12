@@ -37,3 +37,13 @@ reset('free');p.v=25;p.velocity=[1,0,25];
 check(localImpact({normal:[1,0,0],contact:[1.8,0,5]})&&p.velocity[0]<0&&p.velocity[2]>20,'glancing normal');
 reset('free');p.y=18;crash('test');check(p.broken&&p.debris.length<=48&&p.debris[0].velocity[2]>100,'breakup');
 runSteps(210);selectCamera(1);$('consoleDeck').hidden=true;draw();
+
+const wreck=JSON.stringify(p);enterReplay();chooseFrame(tape.count-2);
+check(playbackPose(tape.cursor).debris.length===p.debris.length,'recorded debris');
+drawReplay(0);leaveReplay();check(wreck===JSON.stringify(p),'wreck restored');
+reset('free');toggleDirector();runSteps(7520);
+check(tape.count===901&&tapeAt(900).frame.log.time-tapeAt(0).frame.log.time>59.99,'60s buffer');
+const original=JSON.stringify(p);enterReplay();
+for(let i=0;i<4;i++){selectCamera(i);chooseFrame(120.5+i);drawReplay(0)}
+leaveReplay();check(original===JSON.stringify(p),'flight intact');
+enterReplay();drawReplay(0);

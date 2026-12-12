@@ -2,7 +2,7 @@
 // Flightsim — main
 let physicsAccumulator=0;
 const PHYSICS_STEP=1/120;
-function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);afterStep(PHYSICS_STEP);physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}mixFlight();draw();requestAnimationFrame(loop)}
+function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(tape.active){drawReplay(dt);requestAnimationFrame(loop);return}if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);afterStep(PHYSICS_STEP);physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}mixFlight();draw();requestAnimationFrame(loop)}
 // Touchscreen pitch follows conventional flight-stick directions:
 // push forward (upper arrow) to lower the nose; pull back to raise it.
 function touchControlKey(key,touch){return touch?(key==='up'?'down':key==='down'?'up':key):key}
@@ -65,6 +65,11 @@ const canonical=code=>code==='ShiftRight'?'ShiftLeft':code==='ControlRight'?'Con
 function getAction(code){return Object.keys(settings.bindings).find(a=>settings.bindings[a]===canonical(code))||arrows[code]}
 document.addEventListener('keydown',e=>{
  const code=canonical(e.code);
+ if(tape.active){
+  if(code==='Escape'){e.preventDefault();leaveReplay()}
+  else if(code==='Space'&&!e.target.matches('button,select,input')){e.preventDefault();$('playTape').click()}
+  return;
+ }
  if(rebinding){e.preventDefault();if(code==='Escape'){rebinding=null;drawBindings();return}const old=settings.bindings[rebinding],other=Object.keys(settings.bindings).find(a=>a!==rebinding&&settings.bindings[a]===code);if(other)settings.bindings[other]=old;settings.bindings[rebinding]=code;rebinding=null;saveControls();drawBindings();return}
  if(e.target.closest?.('#consoleDeck')&&e.target.matches('input,select')){if(code==='Enter'||code==='Escape')e.target.blur();return}
  if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}

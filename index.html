@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FlightSim | Aircraft & Spaceflight</title>
-<link rel="stylesheet" href="styles.css?v=0.10.2">
+<link rel="stylesheet" href="styles.css?v=0.10.3">
 </head>
 <body>
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.10.2</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.10.3</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div>
@@ -43,7 +43,13 @@
 <button id="mapFollow" aria-pressed="false" title="Center the camera on the spacecraft">SHIP</button>
 <button id="mapIn" aria-label="Zoom in">+</button>
 </div>
-<aside id="consoleDeck" hidden>
+<section hidden id="transport" aria-label="Replay controls">
+<input type="range" id="timeline" min="0" step="0.1" aria-label="Replay position">
+<output id="timeAgo"></output><button id="backFive">−5 s</button><button id="playTape">Pause</button><button id="aheadFive">+5 s</button>
+<select id="playRate" aria-label="Playback speed"><option value="-2">−2×</option><option value="-1">−1×</option><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+<select id="playbackCamera" aria-label="Replay camera"><option value="0">Cockpit</option><option value="1">Chase</option><option value="2">Free orbit</option><option value="3">Cinematic</option></select>
+<button id="returnLive">Return to flight</button></section>
+<aside id="consoleDeck"  hidden>
 <header><strong>Flight desk</strong><button id="closeDesk">Close</button></header>
 <nav id="deskTabs"></nav><div id="deskPages"></div></aside>
 <div id="flightViewTools"><button id="deskButton">Flight desk</button><button id="miniToggle" aria-pressed="false" title="Toggle minimap (N)">Minimap: Off</button><button id="fullscreenToggle" aria-pressed="false" title="Toggle fullscreen (U)">Fullscreen</button><button id="fullControls" hidden aria-pressed="true" title="Show or hide touch controls">Controls</button><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
@@ -160,45 +166,46 @@
 </section>
 <div class="hint">W/S pitch down/up · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space brakes · C camera presets · M mouse yoke · F-16: X afterburner arm. Right-drag to orbit, scroll to zoom, double-click to recenter. Open Controls for all bindings. Aurora V: Space ignition/cutoff · J separate · K time warp · M orbital map · auto staging toggle. Touch pitch: ▲ nose down, ▼ nose up. Original simplified simulator.</div>
 </main>
-<script src="js/core.js?v=0.10.2">
+<script src="js/core.js?v=0.10.3">
 </script>
-<script src="js/flight-state.js?v=0.10.2">
+<script src="js/flight-state.js?v=0.10.3">
 </script>
-<script src="js/physics.js?v=0.10.2">
+<script src="js/physics.js?v=0.10.3">
 </script>
-<script src="js/airports.js?v=0.10.2"></script>
-<script src="js/terrain.js?v=0.10.2">
+<script src="js/airports.js?v=0.10.3"></script>
+<script src="js/terrain.js?v=0.10.3">
 </script>
-<script src="js/geometry.js?v=0.10.2">
+<script src="js/geometry.js?v=0.10.3">
 </script>
-<script src="js/gpu-renderer.js?v=0.10.2"></script>
-<script src="js/aircraft-models.js?v=0.10.2">
+<script src="js/gpu-renderer.js?v=0.10.3"></script>
+<script src="js/aircraft-models.js?v=0.10.3">
 </script>
-<script src="js/landmarks.js?v=0.10.2">
+<script src="js/landmarks.js?v=0.10.3">
 </script>
-<script src="js/rocket.js?v=0.10.2">
+<script src="js/rocket.js?v=0.10.3">
 </script>
-<script src="js/orbit-map.js?v=0.10.2">
+<script src="js/orbit-map.js?v=0.10.3">
 </script>
-<script src="js/scenery.js?v=0.10.2">
+<script src="js/scenery.js?v=0.10.3">
 </script>
-<script src="js/water.js?v=0.10.2">
+<script src="js/water.js?v=0.10.3">
 </script>
-<script src="js/metro.js?v=0.10.2"></script>
-<script src="js/collisions.js?v=0.10.2">
+<script src="js/metro.js?v=0.10.3"></script>
+<script src="js/collisions.js?v=0.10.3">
 </script>
-<script src="js/naval.js?v=0.10.2"></script>
-<script src="js/cockpit.js?v=0.10.2"></script>
-<script src="js/navigation.js?v=0.10.2"></script>
-<script src="js/renderer.js?v=0.10.2">
+<script src="js/naval.js?v=0.10.3"></script>
+<script src="js/cockpit.js?v=0.10.3"></script>
+<script src="js/navigation.js?v=0.10.3"></script>
+<script src="js/renderer.js?v=0.10.3">
 </script>
-<script src="js/director.js?v=0.10.2"></script>
-<script src="js/reports.js?v=0.10.2"></script>
-<script src="js/sound.js?v=0.10.2"></script>
-<script src="js/suspension.js?v=0.10.2"></script>
-<script src="js/engines.js?v=0.10.2"></script>
-<script src="js/structure.js?v=0.10.2"></script>
-<script src="js/main.js?v=0.10.2">
+<script src="js/director.js?v=0.10.3"></script>
+<script src="js/reports.js?v=0.10.3"></script>
+<script src="js/sound.js?v=0.10.3"></script>
+<script src="js/suspension.js?v=0.10.3"></script>
+<script src="js/engines.js?v=0.10.3"></script>
+<script src="js/structure.js?v=0.10.3"></script>
+<script src="js/replay.js?v=0.10.3"></script>
+<script src="js/main.js?v=0.10.3">
 </script>
 </body>
 </html>
