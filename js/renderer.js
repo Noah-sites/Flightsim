@@ -1,16 +1,15 @@
 'use strict';
 // Flightsim — renderer
+// Static mesh lighting is calculated once. The shared scene queue sorts once.
+const landmarkRenderMeshes=landmarks.map(l=>({...l,faces:l.faces.map(f=>({...f,lit:shade(f.color,cross(add(f.v[1],mul(f.v[0],-1)),add(f.v[2],mul(f.v[0],-1))))}))}));
 function drawWorldLandmarks(){
- const batch=[];
- for(const l of landmarks){
+ for(const l of landmarkRenderMeshes){
   if(Math.hypot(p.x-l.x,p.z-l.z)>14000)continue;
   const q=trans([l.x,l.height*.5,l.z]),r=Math.hypot(l.radius,l.height*.5);
   if(q[2]+r<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+r*1.5||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+r*1.5)continue;
-  for(const f of l.faces){let v=f.v.map(trans),depth=v.reduce((s,q)=>s+q[2],0)/v.length;if(v.every(q=>q[2]<2))continue;const a=add(f.v[1],mul(f.v[0],-1)),b=add(f.v[2],mul(f.v[0],-1));batch.push({f,depth,color:shade(f.color,cross(a,b))})}
+  for(const f of l.faces)poly(f.v,f.lit);
  }
- batch.sort((a,b)=>b.depth-a.depth);for(const {f,color} of batch)poly(f.v,color);
 }
-
 // Deterministic world-space cloud banks; no screen-locked sky decorations.
 const cloudHash=(x,z,k)=>{const n=Math.sin(x*127.1+z*311.7+k*74.7)*43758.5453;return n-Math.floor(n)};
 function drawClouds(){
@@ -59,7 +58,8 @@ function drawFighterPanel(air){
  text('F-16C',cx,H*.88,18,'#a3f8b4');text('FLIGHT HUD',cx,H*.92,12,'#81dfae');
 }
 let lastHudSync=-Infinity;
-function draw(){if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocket();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
+function syncRocketFrame(){if(performance.now()-lastHudSync>=100){lastHudSync=performance.now();syncRocket()}}
+function draw(){if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
 drawSceneryGround();drawWaterSurface();drawAirportGround();if(!rocket()){drawWaterWakes();drawWaterRipples()}
@@ -69,7 +69,7 @@ buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t o
 drawArch();
 drawWorldLandmarks();drawLaunchComplex();
 }else sceneBatch=[];
-if(rocket()){if(external)drawRocket();flushScene();drawRocketHUD();if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':'FLIGHT ENDED',cx,H*.34,33,'#fff')}syncRocket();return}
+if(rocket()){if(external)drawRocket();flushScene();drawRocketHUD();if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':'FLIGHT ENDED',cx,H*.34,33,'#fff')}syncRocketFrame();return}
 if(external||p.broken)drawJet();flushScene();drawImpactFX();drawWaterFX();
 if(!external&&!p.broken&&fighter()){drawFighterPanel(air)}
 else if(!external&&!p.broken){ctx.fillStyle='#18242e';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(39,0);ctx.lineTo(114,H*.82);ctx.lineTo(W-114,H*.82);ctx.lineTo(W-39,0);ctx.lineTo(W,0);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();line(114,H*.82,W-114,H*.82,'#334553',5);for(let i=0;i<3;i++){let x=W/2+(i-1)*133,y=H*.91;ctx.fillStyle='#080f17';ctx.fillRect(x-59,y-36,118,70);text(['IAS','ATTITUDE','ALT'][i],x,y-17,12,'#829aab');text([Math.round(air.ias*KT),Math.round(p.pitch)+'°',Math.round(p.y*3.28084)][i],x,y+12,24,'#a8e9e8')}}

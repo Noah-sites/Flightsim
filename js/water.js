@@ -2,8 +2,19 @@
 // Scenery paint order defines the visible water/land boundary. A higher land
 // polygon (island, pier, path) masks lower water at the same coordinate.
 const waterPatches=sceneryGround.filter(g=>g.water||sceneryGround.some(w=>w.water&&g.layer>=w.layer&&Math.hypot(g.x-w.x,g.z-w.z)<g.r+w.r)).slice().reverse();
+// Spatial index keeps polygon checks local; insertion order preserves masks.
+const waterGrid=new Map(),WATER_GRID=500;
+for(const g of waterPatches){
+ const xs=g.v.map(v=>v[0]),zs=g.v.map(v=>v[2]);
+ g.waterBounds=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)];
+ const [x0,x1,z0,z1]=g.waterBounds;
+ for(let i=Math.floor(x0/WATER_GRID);i<=Math.floor(x1/WATER_GRID);i++)for(let j=Math.floor(z0/WATER_GRID);j<=Math.floor(z1/WATER_GRID);j++){
+  const key=i+','+j;if(!waterGrid.has(key))waterGrid.set(key,[]);waterGrid.get(key).push(g);
+ }
+}
+function localWaterPatches(x,z){return waterGrid.get(Math.floor(x/WATER_GRID)+','+Math.floor(z/WATER_GRID))||[]}
 function insideGround(g,x,z){
- if(Math.hypot(x-g.x,z-g.z)>g.r+.001)return false;
+ const [x0,x1,z0,z1]=g.waterBounds;if(x<x0||x>x1||z<z0||z>z1)return false;
  let inside=false;for(let i=0,j=g.v.length-1;i<g.v.length;j=i++){const a=g.v[i],b=g.v[j];if((a[2]>z)!==(b[2]>z)&&x<(b[0]-a[0])*(z-a[2])/(b[2]-a[2])+a[0])inside=!inside}return inside;
 }
 const naturalWaterCache=new Map();
@@ -13,7 +24,7 @@ function naturalWaterCell(i,j){
  const entry={cell,wet};if(naturalWaterCache.size>=1024)naturalWaterCache.delete(naturalWaterCache.keys().next().value);naturalWaterCache.set(key,entry);return entry;
 }
 function waterAt(x,z){
- for(const g of waterPatches)if(insideGround(g,x,z))return g.water?g.v[0][1]:null;
+ for(const g of localWaterPatches(x,z))if(insideGround(g,x,z))return g.water?g.v[0][1]:null;
  const i=Math.floor(x/TERRAIN_CELL),j=Math.floor(z/TERRAIN_CELL),u=x/TERRAIN_CELL-i,v=z/TERRAIN_CELL-j,{cell,wet}=naturalWaterCell(i,j);
  if(!wet[u>=v?0:1])return null;
  const [a,b,c,d]=cell.map(q=>q[1]);return u>=v?a+(b-a)*u+(c-b)*v:a+(c-d)*u+(d-a)*v;
@@ -40,7 +51,8 @@ function checkWaterImpact(dt){
  splashWater(hit.q,impact,Math.min(2,severity));p.ap=false;p.ground=false;p.touch=false;
  p.water={level:hit.level,age:0,flood:0,severity,hard:severity>1.2,side:hit.kind==='left'?-1:hit.kind==='right'?1:0};
  if(floatplane()&&severity<=1.05&&hit.kind==='float'){p.water.seaplane=true;p.velocity[1]=0;p.y=hit.level;p.pitchRate=p.rollRate=0;msg('WATER LANDING — use rudder to steer or add power to take off.');$('flightmode').textContent='BEAVER · AFLOAT';return true}
- if(severity>1.2){crash('water impact');if(!p.broken&&severity>1.5)breakup(impact);p.water.hard=true;msg('HARD WATER IMPACT — structural damage.')}
+ $('flightmode').textContent='WATER · DITCHED';$('throttle').value=0;p.th=0;
+ if(severity>1.2){crash('water impact');$('flightmode').textContent='WATER · IMPACT';if(!p.broken&&severity>1.5)breakup(impact);p.water.hard=true;msg('HARD WATER IMPACT — structural damage.')}
  else{p.velocity[1]*=.1;p.engineDamage=clamp((p.engineDamage||0)+.2+severity*.3,0,1);msg('WATER CONTACT — ditching.')}
  return true;
 }
@@ -58,11 +70,11 @@ function waterBuoyancy(){
  }
  return {lift,pitchTorque,rollTorque,wet};
 }
-function updateWaterMotion(dt){
- const w=p.water;if(w.seaplane){updateFloatplaneWater(dt,arguments[1]);return}w.age+=dt;const level=waterAt(p.x,p.z);
+function updateWaterMotion(dt,gp){
+ const w=p.water;if(w.seaplane){updateFloatplaneWater(dt,gp);return}w.age+=dt;const level=waterAt(p.x,p.z);
  if(level!==null)w.level=level;
  if(level===null&&w.age>.25){p.water=null;p.y=Math.max(0,p.y);if(!p.crashing)crash('shoreline impact');return}
- p.th=0;p.engine*=Math.exp(-dt*2);p.engineOut=true;
+ p.th=0;if(Number($('throttle').value)!==0)$('throttle').value=0;p.engine*=Math.exp(-dt*2);p.engineOut=true;
  const speed=Math.hypot(p.velocity[0],p.velocity[2]);
  const rate=(w.hard||p.broken?.2:.013+.035*w.severity+(p.structuralDamage||0)*.035);
  w.flood=clamp((w.flood||0)+dt*rate,0,1);
@@ -80,8 +92,8 @@ function updateWaterMotion(dt){
  p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];
  w.wakeClock=(w.wakeClock||0)+dt;
  if(speed>2&&w.wakeClock>.12){w.wakeClock=0;addWaterWake(p.x,p.z,w.level,speed,p.hd);if(speed>12)splashWater([p.x,w.level+.1,p.z],p.velocity,.35)}
- if(w.flood>.8&&!w.sinkReported){w.sinkReported=true;msg('Aircraft flooding and sinking.')}
- if(p.y+profile().height<w.level-12){p.velocity=[0,0,0];p.v=0;p.vy=0;finish('Aircraft submerged — restart to fly again.')}
+ if(w.flood>.8&&!w.sinkReported){w.sinkReported=true;$('flightmode').textContent='WATER · SINKING';msg('Aircraft flooding and sinking.')}
+ if(p.y+profile().height<w.level-12){p.velocity=[0,0,0];p.v=0;p.vy=0;$('flightmode').textContent='WATER · SUBMERGED';finish('Aircraft submerged — restart to fly again.')}
  else if(speed<1&&!w.reported){w.reported=true;msg(w.hard?'Wreck in water — flooding.':'Aircraft floating temporarily — flooding has begun.')}
 }
 function addWaterWake(x,z,y,speed,heading){
@@ -114,8 +126,11 @@ function waterHighlightSegments(x,z,phase,step=44){
  if([a,b,c,d].some(q=>waterAt(q[0],q[2])===null))return null;
  return [a,b,c,d];
 }
+// Reuse ripple geometry between animation ticks; camera projection is still live.
+const waterHighlights=new Map();let highlightTick=-1;
 function drawWaterSurface(){
  if(cam.y>9000)return;
+ const tick=Math.floor(waterClock*10);if(tick!==highlightTick){waterHighlights.clear();highlightTick=tick}
  const distance=clamp(cam.y*3+900,1000,4200),step=cam.y>1100?105:cam.y>300?72:44;
  const minX=Math.floor((cam.x-distance)/step)*step,minZ=Math.floor((cam.z-distance)/step)*step;
  // Bounded local grid; far water retains its static base tint.
@@ -124,10 +139,10 @@ function drawWaterSurface(){
   const q=trans([x,0,z]);if(q[2]<10||Math.abs(q[0])>q[2]*W/(2*F)+step)continue;
   // Most of the world is land. Skip points outside known lake bounds
   // unless their cached terrain cell contains natural water.
-  const candidate=waterPatches.some(g=>g.water&&Math.abs(x-g.x)<g.r+step&&Math.abs(z-g.z)<g.r+step);
+  const candidate=localWaterPatches(x,z).some(g=>g.water);
   if(!candidate&&!naturalWaterCell(Math.floor(x/TERRAIN_CELL),Math.floor(z/TERRAIN_CELL)).wet.some(Boolean))continue;
   if(Math.sin(x*12.9898+z*78.233)<-.35)continue;
-  const verts=waterHighlightSegments(x,z,waterClock,step);if(!verts)continue;
+  const key=x+','+z+','+step;let verts=waterHighlights.get(key);if(!waterHighlights.has(key)){verts=waterHighlightSegments(x,z,tick/10,step);if(waterHighlights.size>=4096)waterHighlights.clear();waterHighlights.set(key,verts)}if(!verts)continue;
   const alpha=.10+.15*(.5+.5*Math.sin(x*.013+z*.019+waterClock*1.7));poly(verts,'rgba(185,231,245,'+alpha+')');count++;
  }
 }

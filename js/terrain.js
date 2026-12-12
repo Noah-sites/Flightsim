@@ -21,16 +21,17 @@ function terrainNoise(x,z,s){x/=s;z/=s;const i=Math.floor(x),j=Math.floor(z),a=t
 // Inner sightseeing sites and airport have broad level foundations; hills
 // grow gradually between districts. Padding accounts for the 500 m mesh.
 const innerPads=[[-1450,1250,300],[-2650,2550,420],[-2350,-900,220],[-1050,-1450,130],[-3350,-2200,140],[-1550,3750,160],[2600,3150,300],[-3500,650,300],[3950,4500,160],[1900,-2450,180],[3500,-750,310],[-4100,4300,150],[-4350,-850,180],[4950,2000,180],[1050,-4150,140],[950,1250,450],[700,-900,200],[5400,-4400,1500]];
+const outerPads=Object.values(terrainPads),allTerrainPads=innerPads.concat(outerPads);
 function districtRelief(x,z){
  const airportDistance=Math.hypot(Math.max(0,Math.abs(x)-520),Math.max(0,-650-z,z-3500));
  let m=terrainSmooth((airportDistance-730)/1250);
- for(const [px,pz,r] of [...innerPads,...Object.values(terrainPads)])m=Math.min(m,terrainSmooth((Math.hypot(x-px,z-pz)-r-730)/950));
+ for(const [px,pz,r] of allTerrainPads)m=Math.min(m,terrainSmooth((Math.hypot(x-px,z-pz)-r-730)/950));
  return m;
 }
 function terrainMask(x,z){
  const dx=Math.max(0,Math.abs(x)-6250),dz=Math.max(0,-7500-z,z-11500);
  let m=terrainSmooth(Math.hypot(dx,dz)/2200);
- for(const [px,pz,r] of Object.values(terrainPads)){const d=Math.hypot(x-px,z-pz);m=Math.min(m,terrainSmooth((d-r-710)/1000))}
+ for(const [px,pz,r] of outerPads){const d=Math.hypot(x-px,z-pz);m=Math.min(m,terrainSmooth((d-r-710)/1000))}
  return m;
 }
 function terrainWater(x,z){
@@ -45,9 +46,16 @@ function terrainVertexHeight(x,z){
  const basin=terrainSmooth((terrainNoise(x+47000,z-12000,7600)-.25)/.19);
  return Math.max(relief*mask*basin,local*(25+85*terrainNoise(x+8500,z-7000,3900)+28*terrainNoise(x,z,1200))*(1-mask));
 }
+const terrainVertices=new Map(),terrainCells=new Map();
+function cachedTerrainVertex(i,j){
+ const key=i+','+j;if(terrainVertices.has(key))return terrainVertices.get(key);
+ const v=[i*TERRAIN_CELL,terrainVertexHeight(i*TERRAIN_CELL,j*TERRAIN_CELL),j*TERRAIN_CELL];
+ if(terrainVertices.size>=18000)terrainVertices.delete(terrainVertices.keys().next().value);terrainVertices.set(key,v);return v;
+}
 function terrainCellVertices(i,j){
- const x=i*TERRAIN_CELL,z=j*TERRAIN_CELL,s=TERRAIN_CELL;
- return [[x,terrainVertexHeight(x,z),z],[x+s,terrainVertexHeight(x+s,z),z],[x+s,terrainVertexHeight(x+s,z+s),z+s],[x,terrainVertexHeight(x,z+s),z+s]];
+ const key=i+','+j;if(terrainCells.has(key))return terrainCells.get(key);
+ const v=[cachedTerrainVertex(i,j),cachedTerrainVertex(i+1,j),cachedTerrainVertex(i+1,j+1),cachedTerrainVertex(i,j+1)];
+ if(terrainCells.size>=12000)terrainCells.delete(terrainCells.keys().next().value);terrainCells.set(key,v);return v;
 }
 // The same diagonal and linear interpolation are used by the mesh and physics.
 function terrainHeight(x,z){
@@ -88,9 +96,10 @@ function drawTerrain(){
   if(q[2]+radius<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+radius*1.5||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+radius*1.5)continue;
   tiles.push(terrainTile(i,j));
  }
- const faces=[];
+ const faces=[],projected=new Map();
+ const projectVertex=q=>{let v=projected.get(q);if(!v){v=trans(q);projected.set(q,v)}return v};
  for(const tile of tiles)for(const f of tile.faces){
-  const v=f.v.map(trans);if(v.every(q=>q[2]<2))continue;
+  const v=f.v.map(projectVertex);if(v.every(q=>q[2]<2))continue;
   if(v.every(q=>q[0]>Math.max(2,q[2])*W/(2*F))||v.every(q=>q[0]<-Math.max(2,q[2])*W/(2*F))||v.every(q=>q[1]>Math.max(2,q[2])*H/(2*F))||v.every(q=>q[1]<-Math.max(2,q[2])*H/(2*F)))continue;
   faces.push({f,v,d:(v[0][2]+v[1][2]+v[2][2])/3});
  }

@@ -1,0 +1,147 @@
+'use strict';
+/* Procedural 737-inspired mesh, dimensions in meters. All components share the
+   world projection, so the fuselage, wings and engines turn in three dimensions. */
+const jetFaces=[],gearFaces=[];
+function face(dst,v,color){dst.push({v,color})}
+function tube(dst,rings,segments,color){
+ const points=rings.map(r=>Array.from({length:segments},(_,i)=>{
+  const a=i*Math.PI*2/segments;return [r[0]+r[3]*Math.cos(a),r[1]+r[4]*Math.sin(a),r[2]]
+ }));
+ for(let j=0;j<points.length-1;j++)for(let i=0;i<segments;i++){
+  const k=(i+1)%segments;face(dst,[points[j][i],points[j][k],points[j+1][k],points[j+1][i]],typeof color==='function'?color(j,i):color)
+ }
+}
+function disc(dst,x,y,z,rx,ry,col,n=18){face(dst,Array.from({length:n},(_,i)=>{let a=i*2*Math.PI/n;return [x+rx*Math.cos(a),y+ry*Math.sin(a),z]}),col)}
+function slab(dst,outline,thickness,top,bottom,edge){
+ const upper=outline.map(v=>[v[0],v[1]+thickness/2,v[2]]),lower=outline.map(v=>[v[0],v[1]-thickness/2,v[2]]);
+ face(dst,upper,top);face(dst,lower.slice().reverse(),bottom);
+ for(let i=0;i<upper.length;i++){let j=(i+1)%upper.length;face(dst,[upper[i],lower[i],lower[j],upper[j]],edge)}
+}
+const bodyR=[[-18.8,.20,.12],[-17.4,.10,.66],[-14.5,.03,1.45],[-10,0,1.83],[-5,0,1.91],[0,0,1.91],[6,0,1.91],[12,0,1.9],[15.3,.02,1.72],[17.1,.04,1.20],[18.7,.02,.62],[19.3,0,.08]];
+tube(jetFaces,bodyR.map(r=>[0,r[1],r[0],r[2],r[2]*1.02]),24,(j,i)=>Math.sin((i+.5)*Math.PI/12)<-.35?'#96a9ba':'#edf2f5');
+// Blue accent stripe and passenger windows follow the curvature of the fuselage.
+for(let s of [-1,1]){
+ for(let z=-10;z<14;z+=.86){let x=s*1.83;face(jetFaces,[[x,.53,z],[x,.53,z+.30],[x,.80,z+.30],[x,.80,z]],'#304960')}
+ for(let z=-11;z<14;z+=2)face(jetFaces,[[s*1.84,-.48,z],[s*1.84,-.48,z+2],[s*1.89,-.19,z+2],[s*1.89,-.19,z]],'#28618a');
+ // Cockpit glazing near the rounded nose.
+ face(jetFaces,[[s*1.39,.70,16.0],[s*.97,.84,17.0],[s*.70,1.30,16.05],[s*1.18,1.42,15.42]],'#223b51');
+ // Swept main wing: thickness, dihedral, ailerons and swept winglets.
+ slab(jetFaces,[[s*1.3,-.45,4.8],[s*17.8,.75,-4.25],[s*17.9,.75,-6.05],[s*6.4,-.15,-6.8],[s*1.3,-.45,-5.3]],.34,'#cbd6df','#a1b1bf','#899ba8');
+ slab(jetFaces,[[s*7,-.02,-5.95],[s*16.8,.68,-5.27],[s*17.0,.68,-6.00],[s*7,-.02,-6.6]],.13,'#b4c4d1','#93a3b3','#728697');
+ slab(jetFaces,[[s*17.68,.75,-4.25],[s*18.05,3.0,-5.3],[s*18.1,3.0,-6.05],[s*17.82,.75,-6.1]],.12,'#295c83','#315b7a','#64849a');
+ slab(jetFaces,[[s*.8,.18,-12.3],[s*6.8,.57,-16.5],[s*6.8,.57,-17.75],[s*.8,.18,-17.5]],.20,'#d5dee5','#a6b6c4','#8096a4');
+ // Twin underwing turbofan nacelles with actual circular exhaust openings.
+ const x=s*5.55,y=-1.20;
+ tube(jetFaces,[[x,y,-2.5,.76,.76],[x,y,-1.7,1.12,1.10],[x,y,1.8,1.31,1.25],[x,y,2.8,1.27,1.22],[x,y,3.0,1.05,1.02]],20,'#dfe8ed');
+ tube(jetFaces,[[x,y,-2.52,.75,.75],[x,y,-2.72,.54,.54],[x,y,-2.40,.44,.44]],20,'#697984');
+ disc(jetFaces,x,y,-2.43,.44,.44,'#202c36');
+ disc(jetFaces,x,y,2.98,1.03,.99,'#27323d');
+ disc(jetFaces,x,y,3.0,.27,.27,'#73818c');
+ slab(jetFaces,[[x-.30,-.4,-.7],[x+.30,-.4,-.7],[x+.32,-.4,2.0],[x-.32,-.4,2.0]],.95,'#b1bfca','#8798a4','#9aaab8');
+}
+// Vertical stabilizer, painted blue; two sides and a narrow leading edge.
+const fin=[[0,.5,-10.8],[0,6.5,-16.2],[0,6.5,-18.0],[0,.4,-18.2]];
+for(let s of [-1,1])face(jetFaces,fin.map(v=>[s*.14,v[1],v[2]]),'#285c86');
+for(let i=0;i<fin.length;i++){let a=fin[i],b=fin[(i+1)%fin.length];face(jetFaces,[[-.14,a[1],a[2]],[.14,a[1],a[2]],[.14,b[1],b[2]],[-.14,b[1],b[2]]],'#244763')}
+function strut(x,z,y){slab(gearFaces,[[x-.09,y,z-.1],[x+.09,y,z-.1],[x+.09,y,z+.1],[x-.09,y,z+.1]],1.25,'#b9c5cd','#8999a5','#8795a0')}
+function wheel(x,y,z,r,w){
+ let n=16;for(let i=0;i<n;i++){let a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;let v=(side,a)=>[x+side*w/2,y+r*Math.cos(a),z+r*Math.sin(a)];face(gearFaces,[v(-1,a),v(1,a),v(1,b),v(-1,b)],'#222b32')}
+ for(let s of [-1,1]){face(gearFaces,Array.from({length:n},(_,i)=>[x+s*w/2,y+r*Math.cos(i*2*Math.PI/n),z+r*Math.sin(i*2*Math.PI/n)]),'#323b41');face(gearFaces,Array.from({length:n},(_,i)=>[x+s*(w/2+.012),y+r*.48*Math.cos(i*2*Math.PI/n),z+r*.48*Math.sin(i*2*Math.PI/n)]),'#a0acb4')}
+}
+for(let s of [-1,1]){strut(s*3,-2.5,-2.25);wheel(s*3-.27,-3.0,-2.5,.48,.36);wheel(s*3+.27,-3.0,-2.5,.48,.36)}
+strut(0,13,-2.25);wheel(-.23,-3.1,13,.38,.27);wheel(.23,-3.1,13,.38,.27);
+function modelWorld(v){return add([p.x,p.y+profile().height,p.z],add(add(mul(p.right,v[0]),mul(p.up,v[1])),mul(p.forward,v[2])))}
+function shade(color,n){
+ const l=Math.hypot(...n)||1;
+ // Two-sided lighting retains detail on thin wing surfaces and the curved body.
+ const d=.56+.44*Math.abs((n[0]*-.35+n[1]*.87+n[2]*.35)/l);
+ const hex=color.slice(1);return 'rgb('+[0,2,4].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*d)).join(',')+')'
+}
+// Compact single-seat fighter mesh (meters): fuselage, chin intake, canopy, wings, tail.
+const f16Faces=[],f16Gear=[],f16Surfaces=[];
+tube(f16Faces,[[0,0,-7.4,.61,.65],[0,0,-6.4,.88,.77],[0,0,-3,1.05,.9],[0,0,0,.96,.84],[0,.02,2.8,.76,.7],[0,.01,4.5,.53,.51],[0,0,6.4,.24,.24],[0,0,7.5,.025,.025]],20,(j,i)=>i>10?'#89969e':'#b9c3ca');
+tube(f16Faces,[[0,-.57,-1.5,.53,.4],[0,-.67,1.4,.68,.47],[0,-.67,2.2,.68,.43]],16,'#85929a');disc(f16Faces,0,-.67,2.21,.57,.34,'#18252d',16);
+disc(f16Faces,0,0,-7.42,.57,.60,'#252e36');
+tube(f16Faces,[[0,0,-7.45,.63,.66],[0,0,-6.65,.78,.77]],20,'#646e76');
+for(const side of [-1,1]){
+ const s=side;
+ slab(f16Faces,[[s*.7,.0,1.6],[s*4.95,.05,-2.3],[s*4.95,.05,-3.1],[s*1.1,0,-3.9]],.14,'#aab6bf','#7c8b96','#778591');
+ slab(f16Faces,[[s*.75,.1,3.2],[s*1.85,.06,1.25],[s*1.1,.0,-1]],.12,'#a2afb8','#7c8992','#829099');
+ f16Surfaces.push({kind:'aileron',side:s,pivot:-2.85,outline:[[s*2.0,0,-2.85],[s*4.88,.05,-2.3],[s*4.88,.05,-3.15],[s*2,0,-3.85]]});
+ f16Surfaces.push({kind:'tail',side:s,pivot:-5.1,outline:[[s*.65,.05,-4.35],[s*2.85,.08,-6.1],[s*2.85,.08,-6.65],[s*.6,.05,-6.6]]});
+}
+const vf=[[0,.55,-3.1],[0,3.3,-5.35],[0,3.3,-6.25],[0,.5,-6.8]];
+for(const side of [-1,1])face(f16Faces,vf.map(v=>[side*.10,v[1],v[2]]),'#8796a3');
+const canopyR=[[-.9,.65,.48,.12],[.1,.86,.62,.5],[1.5,.94,.59,.55],[2.8,.70,.39,.28],[3.4,.62,.12,.07]];
+for(let j=0;j<canopyR.length-1;j++)for(let i=0;i<12;i++){const pt=(r,k)=>[r[2]*Math.cos(k*Math.PI/12),r[1]+r[3]*Math.sin(k*Math.PI/12),r[0]];face(f16Faces,[pt(canopyR[j],i),pt(canopyR[j],i+1),pt(canopyR[j+1],i+1),pt(canopyR[j+1],i)],i<4?'rgba(92,158,186,.69)':'rgba(33,83,110,.72)')}
+slab(f16Faces,[[-.24,.71,.4],[.24,.71,.4],[.24,.71,1.25],[-.24,.71,1.25]],.44,'#26343e','#26343e','#303c43');
+for(const [x,z] of [[0,4.0],[-.8,-1.6],[.8,-1.6]]){
+ slab(f16Gear,[[x-.06,-1.13,z-.06],[x+.06,-1.13,z-.06],[x+.06,-1.13,z+.06],[x-.06,-1.13,z+.06]],.95,'#bdc7ce','#8996a0','#9aabb5');
+ tube(f16Gear,[[x,-1.52,z-.16,.18,.33],[x,-1.52,z+.16,.18,.33]],14,'#30363a');disc(f16Gear,x,-1.52,z-.17,.18,.33,'#20282d');disc(f16Gear,x,-1.52,z+.17,.18,.33,'#20282d');
+}
+function fighterDynamic(includeEffects=true){
+ const dst=[];
+ for(const k of f16Surfaces){const angle=(k.kind==='tail'?controls.pitch*.25:controls.roll*k.side*.28)+p.flaps*.005;const outline=k.outline.map(v=>[v[0],v[1]+(v[2]-k.pivot)*Math.sin(angle),v[2]]);slab(dst,outline,.085,'#a3b2bd','#74828d','#788995')}
+ if(includeEffects&&p.ab&&p.engine>.85){const len=(3+7*clamp((p.engine-.85)/.15,0,1))*(.88+.12*Math.sin(performance.now()*.035));tube(dst,[[0,0,-7.48-len,.025,.025],[0,0,-7.48-len*.5,.32,.34],[0,0,-7.48,.52,.54]],14,'rgba(255,126,44,.68)');tube(dst,[[0,0,-7.5-len*.6,.025,.025],[0,0,-7.5,.35,.37]],12,'rgba(165,206,255,.90)')}
+ return dst;
+}
+function fragmentRotate(v,a){let [x,y,z]=v;let c=Math.cos(a[0]),s=Math.sin(a[0]);[y,z]=[y*c-z*s,y*s+z*c];c=Math.cos(a[1]);s=Math.sin(a[1]);[x,z]=[x*c+z*s,-x*s+z*c];c=Math.cos(a[2]);s=Math.sin(a[2]);return [x*c-y*s,x*s+y*c,z]}
+// Low-poly DHC-2-inspired floatplane, dimensions in meters.
+const beaverFaces=[],beaverWingFaces=[];
+tube(beaverFaces,[[0,.10,-4.65,.07,.10],[0,.08,-3.55,.32,.34],[0,0,-1.6,.70,.73],[0,0,1.3,.74,.78],[0,0,2.8,.65,.65],[0,0,4.15,.48,.48],[0,0,4.45,.14,.14]],20,(j,i)=>i>10?'#c39839':'#f1cd58');
+for(const s of [-1,1]){
+ slab(beaverWingFaces,[[s*.55,.72,1.35],[s*7.3,.82,1.25],[s*7.3,.82,-.75],[s*.55,.72,-1.25]],.18,'#efca51','#c9a044','#b7913a');
+ slab(beaverFaces,[[s*.18,.2,-2.8],[s*2.45,.25,-3.15],[s*2.45,.25,-4.05],[s*.18,.2,-4.35]],.12,'#edc34c','#c3a048','#b58b35');
+ tube(beaverFaces,[[s*1.45,-1.35,-3.4,.08,.13],[s*1.45,-1.35,-2.8,.32,.38],[s*1.45,-1.35,1.7,.42,.45],[s*1.45,-1.25,2.9,.35,.32],[s*1.45,-1.0,3.35,.06,.08]],12,'#c5d1d6');
+ for(const z of [-1.5,1.35]){const a=[s*.52,-.45,z],b=[s*1.45,-1.15,z];tube(beaverFaces,[[a[0],a[1],z-.08,.08,.08],[b[0],b[1],z+.08,.08,.08]],8,'#7b8993')}
+ face(beaverFaces,[[s*.69,.21,-.95],[s*.71,.21,.78],[s*.68,.61,.78],[s*.66,.61,-.95]],'#344f62');
+ face(beaverFaces,[[s*.62,.15,1.02],[s*.53,.15,2.55],[s*.51,.53,2.25],[s*.62,.59,1.02]],'#294657');
+ face(beaverFaces,[[s*.05,.18,-2.95],[s*.05,1.8,-3.63],[s*.05,1.7,-4.4],[s*.05,.16,-4.52]],'#e0b748');
+}
+beaverFaces.push(...beaverWingFaces);
+disc(beaverFaces,0,0,4.46,.20,.20,'#343f46',12);
+function beaverPropeller(){
+ const fs=[],a=waterClock*(p.engine>.08?38:1.6);
+ for(let j=0;j<2;j++){const t=a+j*Math.PI,u=[Math.cos(t),Math.sin(t)],v=[-u[1],u[0]],pt=(r,w)=>[u[0]*r+v[0]*w,u[1]*r+v[1]*w,4.48];face(fs,[pt(.10,-.10),pt(1.18,-.06),pt(1.18,.06),pt(.10,.10)],p.engine>.3?'rgba(68,78,85,.55)':'#49535b')}
+ return fs;
+}
+function drawJet(){
+ if(!p.broken&&!p.water&&p.y<900){
+  const z=p.z+3,x=p.x+4,alpha=.20*Math.max(0,1-p.y/900);
+  const shadow=Array.from({length:32},(_,i)=>{let a=i*2*Math.PI/32;return [x+Math.cos(a)*(floatplane()?7.3:concorde()?13:fighter()?5:17),.12,z+Math.sin(a)*(floatplane()?4.7:concorde()?30:fighter()?7.5:15)]});
+  poly(shadow,'rgba(24,35,32,'+alpha+')');
+ }
+ const faces=aircraftFaces({gear:p.gear,effects:true});
+ const sorted=(p.broken?[]:damagedFaces(faces)).map(f=>{
+  const world=clipSubmerged(f.v.map(modelWorld));if(world.length<3)return null;const view=world.map(trans);
+  let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);
+  const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  return {world,view,depth:view.reduce((s,v)=>s+v[2],0)/view.length,color:f.color.startsWith('#')?shade(f.color,n):f.color};
+ }).filter(Boolean);
+ for(const f of sorted)poly(f.world,f.color,f.view);
+ for(const d of p.debris||[]){if(Math.hypot(d.center[0]-p.x,d.center[1]-p.y,d.center[2]-p.z)>1800)continue;const c=Math.cos(d.angle),s=Math.sin(d.angle);for(const f of d.faces){const v=clipSubmerged(f.v.map(v=>add(d.center,d.angles?fragmentRotate(v,d.angles):[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]])));if(v.length>=3)poly(v,f.color)}}
+}
+
+const concordeFaces=[],concordeGear=[],concordeWingFaces=[];
+tube(concordeFaces,[[0,0,-30.8,.08,.08],[0,0,-26,.9,.95],[0,0,-20,1.45,1.5],[0,0,15,1.45,1.5],[0,.05,23,1.1,1.15],[0,-.15,27,.65,.65],[0,-.65,30.8,.035,.035]],24,(j,i)=>i>12?'#c1c9d0':'#f0f2f4');
+for(const side of [-1,1]){
+ const wing=[[side*1.1,0,20],[side*3,0,10],[side*6,0,0],[side*10,0,-9],[side*12.8,0,-17],[side*11.8,0,-20],[side*1.1,0,-20]];
+ slab(concordeWingFaces,wing,.35,'#e6e9ed','#aab5bf','#a0aab3');
+ for(const x of [side*4.1,side*6.1]){tube(concordeFaces,[[x,-.85,-20,.82,.8],[x,-.85,-8,.9,.85],[x,-.85,-4,.9,.8]],12,'#aab4bd');disc(concordeFaces,x,-.85,-20.1,.72,.7,'#333b42');disc(concordeFaces,x,-.85,-3.95,.73,.65,'#252e36')}
+ face(concordeFaces,[[side*.08,1,-14],[side*.08,7,-23],[side*.08,7,-27],[side*.08,1,-29]],'#e1e6eb');
+ face(concordeFaces,[[side*.95,.8,23],[side*.75,1.05,25],[side*.55,.55,26],[side*.85,.35,24]],'#263d50');
+}
+concordeFaces.push(...concordeWingFaces);
+for(const [x,z] of [[0,22],[-4,-10],[4,-10]]){slab(concordeGear,[[x-.13,-2.4,z-.13],[x+.13,-2.4,z-.13],[x+.13,-2.4,z+.13],[x-.13,-2.4,z+.13]],2.4,'#b9c3cb','#818b94','#909aa2');for(const dz of (x?[0,1]:[0]))tube(concordeGear,[[x,-3.65,z+dz-.25,.45,.55],[x,-3.65,z+dz+.25,.45,.55]],14,'#30363a')}
+
+// Single source for visible and damaged aircraft meshes.
+const aircraftMeshRegistry={
+ '737':{body:jetFaces,gear:gearFaces},
+ concorde:{body:concordeFaces,gear:concordeGear},
+ f16:{body:f16Faces,gear:f16Gear,dynamic:fighterDynamic},
+ beaver:{body:beaverFaces,gear:[],dynamic:effects=>effects?beaverPropeller():[]}
+};
+function aircraftFaces({gear=false,effects=true}={}){
+ const m=aircraftMeshRegistry[aircraft];if(!m)return [];
+ return m.body.concat(gear?m.gear:[],m.dynamic?m.dynamic(effects):[]);
+}

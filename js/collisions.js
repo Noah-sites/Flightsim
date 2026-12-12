@@ -96,7 +96,7 @@ function shearWing(side,hit,point){
  p.wingCuts??={};const old=p.wingCuts[side]??span;if(cut>=old-.15)return false;
  p.wingCuts[side]=cut;
  p.wingLoss=[-1,1].map(k=>clamp((span-(p.wingCuts[k]??span))/(span-root),0,1));
- const full=floatplane()?beaverFaces:concorde()?concordeFaces:fighter()?f16Faces.concat(fighterDynamic(false)):jetFaces;
+ const full=aircraftFaces({gear:false,effects:false});
  const faces=full.filter(f=>wingRegion(f.v)&&Math.sign(f.v.reduce((s,v)=>s+v[0],0))===side).flatMap(f=>{let v=clipWingPolygon(f.v,side,old,false);v=clipWingPolygon(v,side,cut,true);return v.length>=3?[{...f,v}]:[]});
  const center=modelWorld([side*(cut+old)/2,0,0]);
  const chunks=[[],[],[]];faces.forEach((f,i)=>chunks[i%3].push({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))}));
@@ -106,7 +106,7 @@ function shearWing(side,hit,point){
 function breakup(impactVelocity){
  if(p.broken)return;
  p.broken=true;p.engineOut=true;p.engineDamage=1;p.engine=0;
- const faces=damagedFaces(floatplane()?beaverFaces:concorde()?concordeFaces.concat(p.gear?concordeGear:[]):fighter()?f16Faces.concat(f16Gear,fighterDynamic(false)):jetFaces.concat(p.gear?gearFaces:[]));
+ const faces=damagedFaces(aircraftFaces({gear:p.gear||fighter(),effects:false}));
  const groups=new Map(),size=fighter()?1.7:3.8;
  for(const f of faces){const c=f.v.reduce((a,v)=>add(a,mul(v,1/f.v.length)),[0,0,0]);const key=c.map(x=>Math.floor(x/size)).join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
  const chunks=[...groups.values()];const limit=48;
@@ -140,7 +140,7 @@ function updateWreck(dt){
  p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;p.y+=p.velocity[1]*dt;
  rotateLocal(p.crashSpin*.4*dt,p.crashSpin*dt,p.crashSpin*.3*dt);
  const bottom=Math.min(...airframeTriangles[aircraft].filter(activeTriangle).flatMap(t=>t.v.map(v=>profile().height+dot(v,[p.right[1],p.up[1],p.forward[1]]))));
- const floor=Math.max(0,-bottom);
+ const floor=terrainHeight(p.x,p.z)+Math.max(0,-bottom);
  if(p.y<=floor){p.y=floor;p.velocity[1]=Math.max(0,-p.velocity[1]*.12);p.velocity[0]*=Math.exp(-dt*3);p.velocity[2]*=Math.exp(-dt*3);p.crashSpin*=Math.exp(-dt*3)}
  p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];
  if(p.y<=floor+.01&&p.v<.5&&!p.wreckRest){p.velocity=[0,0,0];p.v=0;p.crashSpin=0;p.wreckRest=true;msg('Wreck at rest — restart to fly again.')}
@@ -177,8 +177,9 @@ function collisionStep(previous){
  const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
  const nearGround=envelope.lo[1]<0,nearObject=visitWorld(envelope,()=>true);
  if(!nearGround&&!nearObject)return;
- const body=(rocket()?rocketStageTriangles[p.stage]:airframeTriangles[aircraft]).flatMap(t=>{const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});
- const all=body.concat(p.gear?wheelTriangles[aircraft]:[]);
+ const intact=rocket()?rocketStageTriangles[p.stage]:airframeTriangles[aircraft];
+ const body=!p.wingCuts?intact:intact.flatMap(t=>{const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});
+ const all=p.gear?body.concat(wheelTriangles[aircraft]):body;
  const change=Math.max(...['forward','up','right'].map(k=>Math.acos(clamp(dot(previous[k],next[k]),-1,1))));
  // Subdivide rotation so the approximation stays within centimeters; translation
  // is continuous, regardless of aircraft speed. Inflate only by the small angular error.

@@ -96,7 +96,7 @@ for(let i=0;i<65;i++){
 }
 sceneryGround.sort((a,b)=>a.layer-b.layer);
 function drawSceneryGround(){
- for(const g of sceneryGround){if(Math.hypot(g.x-p.x,g.z-p.z)>15000+g.r)continue;const q=trans([g.x,terrainHeight(g.x,g.z),g.z]);if(q[2]+g.r<2)continue;poly(g.v,g.color)}
+ for(const g of sceneryGround){if(Math.hypot(g.x-p.x,g.z-p.z)>15000+g.r)continue;const q=trans([g.x,g.centerY??=(terrainHeight(g.x,g.z)),g.z]);if(q[2]+g.r<2)continue;poly(g.v,g.color)}
 }
 function drawSceneryTree(t){
  const {x,z,h}=t,y=t.base||0,r=h*.22;
