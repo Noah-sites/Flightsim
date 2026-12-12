@@ -47,3 +47,12 @@ const original=JSON.stringify(p);enterReplay();
 for(let i=0;i<4;i++){selectCamera(i);chooseFrame(120.5+i);drawReplay(0)}
 leaveReplay();check(original===JSON.stringify(p),'flight intact');
 enterReplay();drawReplay(0);
+
+leaveReplay();reset('free');$('conditions').value='Custom';$('wx0').value=270;$('wx1').value=20;setClimate();
+runSteps(1200);check(p.x>20&&p.wind[0]>8,'wind drift '+p.x);
+for(const preset of Object.keys(climates)){
+ $('conditions').value=preset;setClimate();reset('landing');runSteps(480);draw();
+ if(preset==='Fog')check(haze>.0004,'fog');
+ if(preset==='Storm')check(precip>.6,'rain');
+}
+showPage('weather');sync();draw();

@@ -14,12 +14,12 @@ function drawWorldLandmarks(){
 const cloudHash=(x,z,k)=>{const n=Math.sin(x*127.1+z*311.7+k*74.7)*43758.5453;return n-Math.floor(n)};
 function drawClouds(){
  const cell=3400,ix=Math.floor(cam.x/cell),iz=Math.floor(cam.z/cell),visible=[];
- const cloudRange=renderCloudRange();
+ const cloudRange=(p.recordedWeather||weather).reduced?Math.min(3,renderCloudRange()):renderCloudRange();
  for(let x=ix-cloudRange;x<=ix+cloudRange;x++)for(let z=iz-cloudRange;z<=iz+cloudRange;z++)for(let layer=0;layer<3;layer++){
-  const k=layer*20;if(cloudHash(x,z,k)<.34)continue;
+  const k=layer*20;if(cloudHash(x,z,k)<.34*(1-cloudAmount))continue;
   const px=(x+.15+.7*cloudHash(x,z,k+1))*cell,pz=(z+.15+.7*cloudHash(x,z,k+2))*cell;
-  const py=[2100,5100,10500][layer]+cloudHash(x,z,k+3)*900;
-  const scale=180+cloudHash(x,z,k+4)*260;
+  const py=[2100-cloudAmount*1350,5100,10500][layer]+cloudHash(x,z,k+3)*900;
+  const scale=(180+cloudHash(x,z,k+4)*260)*(1+cloudAmount*1.5);
   const center=trans([px,py,pz]);if(center[2]<-scale*3||center[2]>renderRange('cloud'))continue;
   if(Math.abs(center[0])>Math.max(0,center[2])*W/(2*F)+scale*4||Math.abs(center[1])>Math.max(0,center[2])*H/(2*F)+scale*4)continue;
   for(let i=0;i<7;i++){
@@ -38,9 +38,10 @@ function drawClouds(){
   const [x,y]=screen;ctx.save();ctx.translate(x,y);ctx.scale(1.35,.78);
   const g=ctx.createRadialGradient(0,-size*.18,size*.08,0,0,size);
   const opacity=Math.min(.88,Math.max(.18,depth/650));
-  g.addColorStop(0,'rgba(255,255,255,'+opacity+')');
-  g.addColorStop(.48,'rgba(240,246,251,'+(opacity*.85)+')');
-  g.addColorStop(1,'rgba(210,225,238,0)');
+  const light=Math.round(255-cloudAmount*83);
+  g.addColorStop(0,'rgba('+light+','+light+','+light+','+opacity+')');
+  g.addColorStop(.48,'rgba('+(light-15)+','+(light-9)+','+(light-4)+','+(opacity*.85)+')');
+  g.addColorStop(1,'rgba('+(light-45)+','+(light-30)+','+(light-17)+',0)');
   ctx.fillStyle=g;ctx.fillRect(-size,-size,size*2,size*2);ctx.restore();
  }
  ctx.restore();
@@ -55,7 +56,7 @@ function drawBackground(){
 }
 let lastHudSync=-Infinity;
 function syncRocketFrame(){if(performance.now()-lastHudSync>=100){lastHudSync=performance.now();syncRocket()}}
-function drawFrame(){gpuUsed=false;if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
+function drawFrame(){gpuUsed=false;if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const air=airData(p.y,p.v);camera();prepareAtmosphere();drawBackground();weatherSky();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
 gpuBegin();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
@@ -68,7 +69,7 @@ drawArch();drawNaval();
 drawWorldLandmarks();drawLaunchComplex();
 }else sceneBatch=[];
 if(rocket()){if(external)drawRocket();flushScene();drawRocketHUD();if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':'FLIGHT ENDED',cx,H*.34,33,'#fff')}syncRocketFrame();return}
-if(external||p.broken)drawJet();flushScene();drawEngineDamage();drawImpactFX();drawWaterFX();
+if(external||p.broken)drawJet();flushScene();drawEngineDamage();drawImpactFX();drawWaterFX();weatherOverlay();
 if(!external&&!p.broken)drawCockpitPanel(air);
 if(!external&&!p.broken){ctx.save();ctx.translate(cx,cy);ctx.rotate(-p.roll*rad);for(let deg=-20;deg<=20;deg+=5){let y=(p.pitch-deg)*10;if(Math.abs(y)>190)continue;let l=deg===0?65:deg%10===0?43:23;line(-l,y,-13,y,'#b9fbd9aa');line(13,y,l,y,'#b9fbd9aa');if(deg!==0&&deg%10===0){text(deg,-l-18,y+4,11);text(deg,l+18,y+4,11)}}ctx.restore();line(cx-38,cy,cx-13,cy);line(cx+13,cy,cx+38,cy);line(cx-13,cy,cx-13,cy+7);line(cx+13,cy,cx+13,cy+7);ctx.strokeStyle='#d1ffe3';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.stroke();}
 ctx.fillStyle='#183b3a99';ctx.fillRect(65,cy-20,76,39);ctx.fillRect(W-141,cy-20,76,39);text(Math.round(air.ias*KT),103,cy+7,24);text(Math.round(p.y*3.28084),W-103,cy+7,24);text('KIAS',103,cy-29,11);text('FEET',W-103,cy-29,11);text(String(Math.round(p.hd)||360).padStart(3,'0')+'°',cx,40,23);line(cx-85,49,cx+85,49);for(let i=-4;i<=4;i++)line(cx+i*20,49,cx+i*20,55);

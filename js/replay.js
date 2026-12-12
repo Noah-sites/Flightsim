@@ -6,9 +6,9 @@ function clearTape(){
 }
 function recordFrame(){
  if(++tape.steps%8&&!p.ended)return;
- const frame={};
+ const frame={recordedWeather:{...weather}};
  for(const k of Object.keys(p))if(p[k]===null||typeof p[k]!=='object')frame[k]=p[k];
- for(const k of ['forward','right','up','velocity','travel','wingLoss'])if(p[k])frame[k]=p[k].slice();
+ for(const k of ['forward','right','up','velocity','travel','wind','wingLoss'])if(p[k])frame[k]=p[k].slice();
  for(const k of ['wingCuts','lostTail','director','water','deck','initialGlide','bellySkid','log','dent'])if(p[k])frame[k]={...p[k]};
  for(const k of ['legs','engines'])if(p[k])frame[k]=p[k].map(v=>({...v}));
  const bits=p.debris||[],poses=new Float32Array(bits.length*6);

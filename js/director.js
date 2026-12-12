@@ -76,7 +76,7 @@ function guideFlight(dt){
   descent=-speed*Math.sin(3*rad);
   if(p.y-a.elev<12||z>250){p.ap=false;msg('AP released — fly the flare or go around.');return false}
  }
- const bank=clamp(headingError(d.hd,p.hd)*1.6,-25,25);
+ const bank=clamp(headingError(d.hd+(d.course==='hold'?0:windCorrection(d.hd)),p.hd)*1.6,-25,25);
  const climb=clamp((d.alt-p.y)*.16+descent,-speed*.11,speed*.07);
  const q=.6125*air.density*speed*speed*polar.area/polar.mass;
  const zero=polar.cl0+p.flaps*(floatplane()?.015:hornet()?.012:fighter()||concorde()?0:.018);
@@ -101,6 +101,6 @@ function syncDesk(){
  $('deskButton').hidden=rocket();
  if(rocket()){$('consoleDeck').hidden=true;return}
  if(deskFlight!==p){deskFlight=p;initPower();startReport();captureFlight()}
- renderReport();if(p.ap)$('throttle').value=p.th*100;
+ $('windInfo').textContent=windLabel();renderReport();if(p.ap)$('throttle').value=p.th*100;
  $('guidance').textContent=p.ap?directorLabel():navTarget?'Waypoint · '+navTarget.name:'Manual flight · '+activeAirport().code;
 }

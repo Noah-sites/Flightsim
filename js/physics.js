@@ -74,9 +74,10 @@ function angularStep(rate,target,dt,axis,authority){
 function update(dt,framePad){
  if(!paused&&!p.ended)advanceNaval(dt);p.gearGroundResponse=false;
  if(rocket()){updateRocket(dt,framePad);return}
- suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
+ updateWeather(dt);suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
  const gp=framePad||gamepad();
  if(paused||p.ended)return;
+ if(!p.ground)relativeFlow();
  const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);
  const rc=strongest(axis('rollRight','rollLeft')+axis('right','left'),mouseMode?mouseX:0,gp.roll);
  const yc=strongest(axis('yawRight','yawLeft'),gp.yaw);
@@ -204,15 +205,12 @@ function update(dt,framePad){
   const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+((fighter()||concorde())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
   const overspeed=Math.max(0,p.v/air.maxTAS-1);
   const drag=q*wingArea/mass*(cd+Math.min(1,overspeed*overspeed*4));
-  const lateralSpeed=dot(p.velocity,p.right);
+  const lateralSpeed=dot(p.travel,p.right)*p.v;
   const side=mul(p.right,-clamp(lateralSpeed*clamp(q*wingArea/mass*.09,.5,4)*(1-.8*p.stallLevel),-15,15));
   const force=add(add(mul(p.forward,thrustAcc),mul(flow,-drag)),add(add(liftForce,side),[0,-9.81,0]));
   p.velocity=add(p.velocity,mul(force,dt));initialGlideForce(dt);
   if(p.rotationAssist>0){p.rotationAssist=Math.max(0,p.rotationAssist-dt);if(pc<-.12||p.engine<.6||p.pitch<4||p.stallLevel>.2||p.wingCuts)p.rotationAssist=0;else p.velocity[1]+=clamp((3-p.velocity[1])*3,0,3.5)*Math.min(1,p.rotationAssist/1.5)*dt;}
-  const speed=Math.hypot(...p.velocity);
-  p.v=speed;
-  p.travel=speed>.001?mul(p.velocity,1/speed):p.forward.slice();
-  p.velocity=mul(p.travel,p.v);
+  relativeFlow();
   p.g=mix(p.g,lift/9.81,1-Math.exp(-dt*5));
   const stress=Math.max(0,Math.abs(q*wingArea/mass*cl/9.81)/(fighter()?9:3.5)-1,overspeed*2-.12);
   // Load demand above the flight envelope is treated as fatigue, not instantaneous breakage.

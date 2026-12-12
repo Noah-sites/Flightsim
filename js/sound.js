@@ -52,7 +52,7 @@ function mixFlight(){
  }
  set(0,power*(floatplane()?.28:.16),hz);set(1,power*.055,hz*harmonic);
  set(2,power*(rocket()?.94:p.ab?.7:.42),220+power*950);
- set(3,rocket()&&rocketAltitude()>30000?0:.015+speed*.42,350+speed*1700);
+ set(3,rocket()&&rocketAltitude()>30000?0:.015+speed*.42+precip*.55,350+speed*1700);
  set(4,p.ground||p.bellySkid?Math.min(1,speed*(p.brake||keys.wheelBrake?3:1)):0,p.bellySkid?1700:220);
  if(m.plane===p){
   if(m.gear!==p.gear)cue(165,.78,.58);

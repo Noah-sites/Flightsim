@@ -10,7 +10,7 @@ function navigationInfo(){
  if(!navTarget)return null;
  const dx=navTarget.x-p.x,dz=navTarget.z-p.z;
  const distance=Math.hypot(dx,dz),bearing=(Math.atan2(dx,dz)/rad+360)%360;
- return {distance,bearing,eta:p.v>5?distance/p.v:Infinity};
+ return {distance,bearing,eta:Math.hypot(p.velocity[0],p.velocity[2])>5?distance/Math.hypot(p.velocity[0],p.velocity[2]):Infinity};
 }
 function setNavigationTarget(target){navTarget=target;if(p?.ap&&p.director.course==="route"&&!target)captureCourse();navLast=miniLast=-Infinity}
 function toggleNavigation(){navOpen=!navOpen&&!rocket();$('navPanel').hidden=!navOpen;$('navToggle').classList.toggle('active',navOpen);navLast=-Infinity;drawNavigation()}

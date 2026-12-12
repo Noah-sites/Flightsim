@@ -30,3 +30,7 @@ Tail-plane and fin loss affect controls. Wing cuts bend edges and reduce roll co
 ## 0.10.3 — Add 60-second flight replay with four cameras
 
 901 samples at 15 Hz with interpolated attitude and piece transforms, immutable fragment meshes, bounded sparks, time, controls and damage state. Verified ring wrap over 62 s, all cameras, crash debris and exact live state restoration. Silent aircraft replay. Water spray and wakes are omitted. Rockets retain their existing map.
+
+## 0.11.0 — Introduce wind-relative flight and layered weather
+
+Five presets and custom direction, speed, turbulence, coverage, rain and fog. Inertial motion with air-relative lift, drag, slip and IAS, wind compensation for direct and final, altitude attenuation, rain audio, lightning and thunder. Verified drift and preset transitions in Chromium, WebGL shader and Canvas haze. Weather applies to aircraft only.
