@@ -43,6 +43,7 @@ function metroChunkVisible(c,range=8500){
 function drawMetroGround(){
  for(const c of metroChunks.values()){if(!metroChunkVisible(c))continue;for(const r of c.roads)poly(r.v,r.color)}
  for(const r of metroArterials)poly(r.v,r.color);
+ for(const b of metroParks){const x=b.x+12,z=b.z+12;if(Math.hypot(cam.x-x,cam.z-z)>4000||!metroLotAllowed(x,z,100,100,0))continue;const y=terrainHeight(x+50,z+50)+.21;rect(x,z,100,100,'#779963',y);}
 }
 
 const metroBuildings=[],metroParks=[];
@@ -58,16 +59,16 @@ function metroBuilding(b,x,z,w,d,h,style,n){
 function generateMetroBlock(b){
  const {x,z,m,i,j}=b,style=m.side,core=m.district==='core',density=m.urban;
  if(metroHash(i,j,5)<(core?(style==='historic'?.075:.035):.085)){metroParks.push(b);return}
- const n=style==='modern'?(core?3:2):(core?4:3);
+ const n=core?(style==='modern'?3:4):m.district==='inner'?(style==='modern'?3:4):m.district==='neighborhood'?2:m.district==='suburb'?2:1;
  for(let k=0;k<n;k++){
   const col=k%2,row=k>>1,shift=style==='historic'?(metroHash(i,j,7)-.5)*8:0,xx=x+12+col*54+shift,zz=z+12+row*54-shift;
-  const w=style==='historic'?32+metroHash(i,j,8+k)*16:35+metroHash(i,j,8+k)*13,d=style==='historic'?39+metroHash(i,j,15+k)*10:36+metroHash(i,j,15+k)*12;
-  const noise=metroHash(i,j,25+k),height=core?(style==='modern'?65+245*m.peak*Math.pow(noise,1.65):(k===0?40+175*m.peak*Math.pow(noise,1.5):18+95*m.peak*Math.pow(noise,2))):12+48*density*noise;
+  const low=['suburb','rural'].includes(m.district),w=low?12+metroHash(i,j,8+k)*10:style==='historic'?32+metroHash(i,j,8+k)*16:35+metroHash(i,j,8+k)*13,d=low?13+metroHash(i,j,15+k)*9:style==='historic'?39+metroHash(i,j,15+k)*10:36+metroHash(i,j,15+k)*12;
+  const noise=metroHash(i,j,25+k),height=core?(style==='modern'?65+245*m.peak*Math.pow(noise,1.65):(k===0?40+175*m.peak*Math.pow(noise,1.5):18+95*m.peak*Math.pow(noise,2))):m.district==='inner'?18+62*density*noise:m.district==='neighborhood'?9+24*density*noise:4+7*noise;
   metroBuilding(b,xx,zz,w,d,height,style,k);
  }
 }
 const METRO_ENABLED=['modern','historic'];
-for(const b of metroBlocks)if(b.m.district==='core'&&METRO_ENABLED.includes(b.m.side))generateMetroBlock(b);
+for(const b of metroBlocks)if(METRO_ENABLED.includes(b.m.side))generateMetroBlock(b);
 function drawMetroBuildings(){
  for(const c of metroChunks.values()){
   if(!c.buildings.length||!metroChunkVisible(c,12000))continue;
@@ -82,11 +83,12 @@ function drawMetroBuildings(){
 }
 // Lazily construct solid, independently indexed collision boxes. No visual
 // distance/LOD setting can disable collision coverage.
+const metroCollisionCache=new Map();
 function visitMetroWorld(bounds,fn){
  const i0=Math.floor(bounds.lo[0]/METRO_CHUNK),i1=Math.floor(bounds.hi[0]/METRO_CHUNK),j0=Math.floor(bounds.lo[2]/METRO_CHUNK),j1=Math.floor(bounds.hi[2]/METRO_CHUNK);
  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){
   const c=metroChunks.get(i+','+j);if(!c?.buildings.length||bounds.lo[1]>(c.maxH||0)+1)continue;
-  if(!c.bvh)c.bvh=buildBVH(c.buildings.map(b=>convexBridgePart(boxCollisionFaces(b),'city building','box')));
+  if(!c.bvh){c.bvh=buildBVH(c.buildings.map(b=>convexBridgePart(boxCollisionFaces(b),'city building','box')));metroCollisionCache.set(c.i+','+c.j,c);if(metroCollisionCache.size>32){const key=metroCollisionCache.keys().next().value;metroCollisionCache.get(key).bvh=null;metroCollisionCache.delete(key)}}
   if(visitBVH(c.bvh,bounds,fn))return true;
  }
  return false;

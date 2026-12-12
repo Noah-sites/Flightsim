@@ -98,7 +98,7 @@ scenerySites.push({x:5400,z:-4400,r:1500});
 // Small groves rather than uniformly scattered trees, away from built sites.
 for(let i=0;i<65;i++){
  const x=-9500+rand()*19000,z=-8000+rand()*21500;
- if(scenerySites.some(s=>Math.hypot(x-s.x,z-s.z)<s.r+150)||airportExclusion(x,z)||launchExclusion(x,z)||terrainWater(x,z))continue;
+ if(metroProfile(x,z).urban>.3||scenerySites.some(s=>Math.hypot(x-s.x,z-s.z)<s.r+150)||airportExclusion(x,z)||launchExclusion(x,z)||terrainWater(x,z))continue;
  for(let j=0;j<5;j++){const tx=x+(rand()-.5)*190,tz=z+(rand()-.5)*190;if(!scenerySites.some(s=>Math.hypot(tx-s.x,tz-s.z)<s.r))sceneTree(tx,tz,9+rand()*13,'conifer')}
 }
 sceneryGround.sort((a,b)=>a.layer-b.layer);
