@@ -3,7 +3,27 @@
 let physicsAccumulator=0;
 const PHYSICS_STEP=1/120;
 function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}draw();requestAnimationFrame(loop)}
-document.querySelectorAll('[data-hold]').forEach(b=>{let k=b.dataset.hold;function on(e){e.preventDefault();keys[k]=true;b.classList.add('held');try{b.setPointerCapture(e.pointerId)}catch{}}function off(){keys[k]=false;b.classList.remove('held')}b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)});
+// Touchscreen pitch follows conventional flight-stick directions:
+// push forward (upper arrow) to lower the nose; pull back to raise it.
+function touchControlKey(key,touch){return touch?(key==='up'?'down':key==='down'?'up':key):key}
+const mobilePad=typeof matchMedia==='function'&&matchMedia('(hover: none), (pointer: coarse)').matches;
+document.querySelectorAll('[data-hold]').forEach(b=>{
+ const physical=b.dataset.hold;let activeKey=null,activePointer=null;
+ if(mobilePad&&(physical==='up'||physical==='down'))b.setAttribute('aria-label',physical==='up'?'Pitch down':'Pitch up');
+ function on(e){
+  e.preventDefault();if(activePointer!==null)return;
+  activePointer=e.pointerId;
+  activeKey=touchControlKey(physical,mobilePad||e.pointerType==='touch'||e.pointerType==='pen');
+  keys[activeKey]=true;b.classList.add('held');
+  try{b.setPointerCapture(e.pointerId)}catch{}
+ }
+ function off(e){
+  if(activePointer===null||e.pointerId!==activePointer)return;
+  keys[activeKey]=false;activeKey=null;activePointer=null;b.classList.remove('held');
+ }
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
+ window.addEventListener('blur',()=>{if(activeKey!==null)keys[activeKey]=false;activeKey=null;activePointer=null;b.classList.remove('held')});
+});
 $('throttle').oninput=e=>{p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
 $('gear').onclick=()=>{if(!p.ground)p.gear=!p.gear;sync()};
 $('flaps').onclick=()=>{p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
