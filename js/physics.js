@@ -13,7 +13,7 @@ function airData(h,v){
  return {ias,mach,density:pressure*288.15/T,maxTAS:sound*Math.min(MMO,maxMachCAS)};
 }
 // Calibrated clean drag polar: peak L/D approximately 17 (737), 9 (F-16).
-function aeroPolar(){return concorde()?{cd0:.014,k:.13,cl0:.12,slope:3.1,area:358.25,mass:135000,span:25.6}:fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
+function aeroPolar(){return floatplane()?{cd0:.043,k:.065,cl0:.30,slope:4.8,area:23.2,mass:2000,span:14.6}:concorde()?{cd0:.014,k:.13,cl0:.12,slope:3.1,area:358.25,mass:135000,span:25.6}:fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
 // Angular acceleration with aircraft-specific response and aerodynamic damping.
 function angularStep(rate,target,dt,axis,authority){
  const inertia=fighter()?{pitch:1.1,roll:.65,yaw:1.2}:{pitch:2.4,roll:2.1,yaw:3};
@@ -84,7 +84,7 @@ function update(dt,framePad){
   const travel=p.travel||p.forward;
   p.aoa=Math.atan2(-dot(travel,p.up),dot(travel,p.forward))/rad;
   p.slip=Math.asin(clamp(dot(travel,p.right),-1,1))/rad;
-  const critical=concorde()?26:fighter()?29:16;
+  const critical=concorde()?26:fighter()?29:floatplane()?18:16;
   const low=clamp((stallSpeed-ias)/(stallSpeed*.35),0,1);
   const alpha=clamp((Math.abs(p.aoa)-critical)/18,0,1);
   const demand=Math.max(low*.65,alpha,low*clamp(Math.abs(p.aoa)/critical,0,1)),old=p.stallLevel;
@@ -146,13 +146,13 @@ function update(dt,framePad){
   const flow=p.travel,alpha=p.aoa*rad;
   const rho=1.225*air.density,q=.5*rho*p.v*p.v;
   const polar=aeroPolar(),wingArea=polar.area,mass=polar.mass;
-  const cl0=concorde()?.12:fighter()?.10:.24+p.flaps*.018;
+  const cl0=floatplane()?.30+p.flaps*.015:concorde()?.12:fighter()?.10:.24+p.flaps*.018;
   const clSlope=polar.slope;
   const cl=clamp(cl0+clSlope*alpha,fighter()?-1.4:-1.1,fighter()?1.65:1.65+p.flaps*.025)*(1-.82*p.stallLevel);
   const liftDir=add(p.up,mul(flow,-dot(p.up,flow)));
   const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.45*(p.structuralDamage||0))*(1-.48*((p.wingLoss?.[0]||0)+(p.wingLoss?.[1]||0)));
   const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
-  const thrustAcc=concorde()?effectivePower*5.8*Math.pow(air.density,.32):fighter()?(effectivePower*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
+  const thrustAcc=floatplane()?effectivePower*3.6*Math.pow(air.density,.55):concorde()?effectivePower*5.8*Math.pow(air.density,.32):fighter()?(effectivePower*7.2+(p.ab?clamp((p.engine-.85)/.15,0,1)*5.8*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
   const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
   const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+((fighter()||concorde())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
   const overspeed=Math.max(0,p.v/air.maxTAS-1);

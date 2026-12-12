@@ -4,7 +4,7 @@ let cam={},chase=null;
 function camera(){
  if(rocket()){rocketCamera();return}
  const f=p.forward,r=p.right,u=p.up;
- F=external?760-100*clamp(airData(p.y,p.v).mach/(fighter()?2:1),0,1):760;if(!external&&!p.broken){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,concorde()?23:fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
+ F=external?760-100*clamp(airData(p.y,p.v).mach/(fighter()?2:1),0,1):760;if(!external&&!p.broken){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,floatplane()?1.8:concorde()?23:fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
  // World-stabilized chase: follow horizontal heading, never aircraft roll or pitch.
  const horizontal=Math.hypot(f[0],f[2]);
  const now=performance.now(),dt=chase?Math.min(.1,Math.max(0,(now-chase.time)/1000)):0;
@@ -136,13 +136,32 @@ function fighterDynamic(includeEffects=true){
  return dst;
 }
 function fragmentRotate(v,a){let [x,y,z]=v;let c=Math.cos(a[0]),s=Math.sin(a[0]);[y,z]=[y*c-z*s,y*s+z*c];c=Math.cos(a[1]);s=Math.sin(a[1]);[x,z]=[x*c+z*s,-x*s+z*c];c=Math.cos(a[2]);s=Math.sin(a[2]);return [x*c-y*s,x*s+y*c,z]}
+// Low-poly DHC-2-inspired floatplane, dimensions in meters.
+const beaverFaces=[],beaverWingFaces=[];
+tube(beaverFaces,[[0,.10,-4.65,.07,.10],[0,.08,-3.55,.32,.34],[0,0,-1.6,.70,.73],[0,0,1.3,.74,.78],[0,0,2.8,.65,.65],[0,0,4.15,.48,.48],[0,0,4.45,.14,.14]],20,(j,i)=>i>10?'#c39839':'#f1cd58');
+for(const s of [-1,1]){
+ slab(beaverWingFaces,[[s*.55,.72,1.35],[s*7.3,.82,1.25],[s*7.3,.82,-.75],[s*.55,.72,-1.25]],.18,'#efca51','#c9a044','#b7913a');
+ slab(beaverFaces,[[s*.18,.2,-2.8],[s*2.45,.25,-3.15],[s*2.45,.25,-4.05],[s*.18,.2,-4.35]],.12,'#edc34c','#c3a048','#b58b35');
+ tube(beaverFaces,[[s*1.45,-1.35,-3.4,.08,.13],[s*1.45,-1.35,-2.8,.32,.38],[s*1.45,-1.35,1.7,.42,.45],[s*1.45,-1.25,2.9,.35,.32],[s*1.45,-1.0,3.35,.06,.08]],12,'#c5d1d6');
+ for(const z of [-1.5,1.35]){const a=[s*.52,-.45,z],b=[s*1.45,-1.15,z];tube(beaverFaces,[[a[0],a[1],z-.08,.08,.08],[b[0],b[1],z+.08,.08,.08]],8,'#7b8993')}
+ face(beaverFaces,[[s*.69,.21,-.95],[s*.71,.21,.78],[s*.68,.61,.78],[s*.66,.61,-.95]],'#344f62');
+ face(beaverFaces,[[s*.62,.15,1.02],[s*.53,.15,2.55],[s*.51,.53,2.25],[s*.62,.59,1.02]],'#294657');
+ face(beaverFaces,[[s*.05,.18,-2.95],[s*.05,1.8,-3.63],[s*.05,1.7,-4.4],[s*.05,.16,-4.52]],'#e0b748');
+}
+beaverFaces.push(...beaverWingFaces);
+disc(beaverFaces,0,0,4.46,.20,.20,'#343f46',12);
+function beaverPropeller(){
+ const fs=[],a=waterClock*(p.engine>.08?38:1.6);
+ for(let j=0;j<2;j++){const t=a+j*Math.PI,u=[Math.cos(t),Math.sin(t)],v=[-u[1],u[0]],pt=(r,w)=>[u[0]*r+v[0]*w,u[1]*r+v[1]*w,4.48];face(fs,[pt(.10,-.10),pt(1.18,-.06),pt(1.18,.06),pt(.10,.10)],p.engine>.3?'rgba(68,78,85,.55)':'#49535b')}
+ return fs;
+}
 function drawJet(){
  if(!p.broken&&!p.water&&p.y<900){
   const z=p.z+3,x=p.x+4,alpha=.20*Math.max(0,1-p.y/900);
-  const shadow=Array.from({length:32},(_,i)=>{let a=i*2*Math.PI/32;return [x+Math.cos(a)*(concorde()?13:fighter()?5:17),.12,z+Math.sin(a)*(concorde()?30:fighter()?7.5:15)]});
+  const shadow=Array.from({length:32},(_,i)=>{let a=i*2*Math.PI/32;return [x+Math.cos(a)*(floatplane()?7.3:concorde()?13:fighter()?5:17),.12,z+Math.sin(a)*(floatplane()?4.7:concorde()?30:fighter()?7.5:15)]});
   poly(shadow,'rgba(24,35,32,'+alpha+')');
  }
- const faces=concorde()?concordeFaces.concat(p.gear?concordeGear:[]):fighter()?f16Faces.concat(p.gear?f16Gear:[],fighterDynamic()):p.gear?jetFaces.concat(gearFaces):jetFaces;
+ const faces=floatplane()?beaverFaces.concat(beaverPropeller()):concorde()?concordeFaces.concat(p.gear?concordeGear:[]):fighter()?f16Faces.concat(p.gear?f16Gear:[],fighterDynamic()):p.gear?jetFaces.concat(gearFaces):jetFaces;
  const sorted=(p.broken?[]:damagedFaces(faces)).map(f=>{
   const world=clipSubmerged(f.v.map(modelWorld));if(world.length<3)return null;const view=world.map(trans);
   let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);

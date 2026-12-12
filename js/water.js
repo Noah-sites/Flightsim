@@ -19,6 +19,7 @@ function waterAt(x,z){
  const [a,b,c,d]=cell.map(q=>q[1]);return u>=v?a+(b-a)*u+(c-b)*v:a+(c-d)*u+(d-a)*v;
 }
 function waterContactPoints(){
+ if(floatplane())return [-1,1].flatMap(s=>[{v:[s*1.45,-1.8,1.4],kind:'float'},{v:[s*1.45,-1.73,-2.1],kind:'float'},{v:[s*7.3,.72,0],kind:s<0?'left':'right'}]);
  const l=concorde()?30:fighter()?7:18,w=concorde()?12:fighter()?4.9:17,b=concorde()?1.5:fighter()?.85:1.9;
  return [{v:[0,-b,l*.7],kind:'nose'},{v:[0,-b,0],kind:'hull'},{v:[0,-b,-l*.7],kind:'tail'},{v:[-w,.05,-l*.16],kind:'left'},{v:[w,.05,-l*.16],kind:'right'},...(p.gear?[{v:[0,-profile().height,l*.56],kind:'gear'},{v:[0,-profile().height,-l*.25],kind:'gear'}]:[])];
 }
@@ -34,10 +35,11 @@ function checkWaterImpact(dt){
   for(const t of [0,.5,1]){const q=a.map((v,i)=>mix(v,b[i],t)),level=waterAt(q[0],q[2]);if(level!==null&&q[1]<=level+.04&&(!hit||t<hit.t)){hit={q,level,t,kind:point.kind};break}}
  }
  if(!hit)return false;
- const impact=p.velocity.slice(),speed=Math.hypot(impact[0],impact[2]),down=Math.max(0,-impact[1]),severity=waterImpactSeverity(speed,down,p.pitch,p.roll,p.gear,hit.kind);
+ const impact=p.velocity.slice(),speed=Math.hypot(impact[0],impact[2]),down=Math.max(0,-impact[1]),severity=floatplane()?Math.max(down/4.8,speed/43,Math.abs(p.roll)/14,Math.max(0,-p.pitch)/8)+(hit.kind==='float'?0:.4):waterImpactSeverity(speed,down,p.pitch,p.roll,p.gear,hit.kind);
  p.x+=impact[0]*dt*hit.t;p.z+=impact[2]*dt*hit.t;p.y+=impact[1]*dt*hit.t;
  splashWater(hit.q,impact,Math.min(2,severity));p.ap=false;p.ground=false;p.touch=false;
  p.water={level:hit.level,age:0,flood:0,severity,hard:severity>1.2,side:hit.kind==='left'?-1:hit.kind==='right'?1:0};
+ if(floatplane()&&severity<=1.05&&hit.kind==='float'){p.water.seaplane=true;p.velocity[1]=0;p.y=hit.level;p.pitchRate=p.rollRate=0;msg('WATER LANDING — use rudder to steer or add power to take off.');$('flightmode').textContent='BEAVER · AFLOAT';return true}
  if(severity>1.2){crash('water impact');if(!p.broken&&severity>1.5)breakup(impact);p.water.hard=true;msg('HARD WATER IMPACT — structural damage.')}
  else{p.velocity[1]*=.1;p.engineDamage=clamp((p.engineDamage||0)+.2+severity*.3,0,1);msg('WATER CONTACT — ditching.')}
  return true;
@@ -57,7 +59,7 @@ function waterBuoyancy(){
  return {lift,pitchTorque,rollTorque,wet};
 }
 function updateWaterMotion(dt){
- const w=p.water;w.age+=dt;const level=waterAt(p.x,p.z);
+ const w=p.water;if(w.seaplane){updateFloatplaneWater(dt,arguments[1]);return}w.age+=dt;const level=waterAt(p.x,p.z);
  if(level!==null)w.level=level;
  if(level===null&&w.age>.25){p.water=null;p.y=Math.max(0,p.y);if(!p.crashing)crash('shoreline impact');return}
  p.th=0;p.engine*=Math.exp(-dt*2);p.engineOut=true;
@@ -132,3 +134,24 @@ function drawWaterSurface(){
 // Expanding rings at splash locations are capped, like spray and wake trails.
 function addWaterRipple(pos,amount){const ripples=p.waterRipples??=[];if(ripples.length>=24)ripples.shift();ripples.push({x:pos[0],z:pos[2],age:0,amount})}
 function drawWaterRipples(){for(const r of p.waterRipples||[]){const h=waterAt(r.x,r.z);if(h===null)continue;const radius=1+r.age*7*r.amount,col='rgba(211,242,250,'+(.42*(1-r.age/2.5))+')';for(let i=0;i<16;i++){const a=i*Math.PI/8,b=(i+1)*Math.PI/8,point=(angle,d)=>[r.x+Math.cos(angle)*d,h+.045,r.z+Math.sin(angle)*d];const v=[point(a,radius),point(b,radius),point(b,radius+.27),point(a,radius+.27)];if(v.every(q=>waterAt(q[0],q[2])!==null))poly(v,col)}}}
+
+function updateFloatplaneWater(dt,gp){
+ const w=p.water;w.age+=dt;gp=gp||gamepad();
+ const power=strongest(axis('throttleUp','throttleDown'),gp.throttle);
+ if(power){p.th=clamp(p.th+power*dt*.3,0,1);$('throttle').value=p.th*100}
+ const pitch=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch),yaw=strongest(axis('yawRight','yawLeft'),gp.yaw);
+ p.engine=mix(p.engine,p.th,1-Math.exp(-dt*1.1));const speed=Math.hypot(p.velocity[0],p.velocity[2]),brake=p.brake||keys.wheelBrake||gp.brake;
+ const heading=p.hd+yaw*dt*clamp(14-speed*.25,3,14);
+ const targetPitch=clamp(2+pitch*10+(speed>18?1.5:0),-3,11);
+ orient(heading,mix(p.pitch,targetPitch,1-Math.exp(-dt*3)));
+ const drag=.12+.028*speed+.0009*speed*speed+(brake?1.4:0);
+ p.v=clamp(speed+(p.engine*4.0-drag)*dt,0,54);p.velocity=[Math.sin(p.hd*rad)*p.v,0,Math.cos(p.hd*rad)*p.v];
+ const x=p.x+p.velocity[0]*dt,z=p.z+p.velocity[2]*dt,level=waterAt(x,z);
+ if(level===null){p.water=null;p.x=x;p.z=z;p.y=Math.max(0,p.y);crash('floatplane hit shoreline');return}
+ p.x=x;p.z=z;p.y=mix(p.y,level+.06*Math.sin(waterClock*2.7),1-Math.exp(-dt*4));p.vy=0;p.g=1;p.stallLevel=0;p.departure=0;
+ w.level=level;w.wakeClock=(w.wakeClock||0)+dt;
+ if(p.v>2&&w.wakeClock>.12){w.wakeClock=0;addWaterWake(x,z,level,p.v,p.hd);if(p.v>10)for(const s of [-1,1])splashWater([x+s*p.right[0]*1.45,level+.12,z+s*p.right[2]*1.45],p.velocity,.23)}
+ if(p.v>=profile().rotation&&pitch>.3&&p.pitch>6&&p.engine>.65&&!brake){
+  p.water=null;p.y=level+.45;p.velocity[1]=2.4;p.vy=2.4;p.travel=unit(p.velocity);p.v=Math.hypot(...p.velocity);p.pitchRate=p.rollRate=p.yawRate=0;msg('WATER TAKEOFF — positive climb.');$('flightmode').textContent='BEAVER · AIRBORNE';
+ }
+}

@@ -25,7 +25,7 @@ document.querySelectorAll('[data-hold]').forEach(b=>{
  window.addEventListener('blur',()=>{if(activeKey!==null)keys[activeKey]=false;activeKey=null;activePointer=null;b.classList.remove('held')});
 });
 $('throttle').oninput=e=>{p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
-$('gear').onclick=()=>{if(!p.ground)p.gear=!p.gear;sync()};
+$('gear').onclick=()=>{if(!p.ground&&!floatplane())p.gear=!p.gear;sync()};
 $('flaps').onclick=()=>{p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
 $('brake').onclick=()=>{p.brake=!p.brake;sync()};
 $('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
@@ -41,7 +41,7 @@ $('launch').onclick=()=>{if(rocket())igniteRocket()};
 $('mapToggle').onclick=toggleOrbitMap;$('mapIn').onclick=()=>changeMapZoom(1.4);$('mapOut').onclick=()=>changeMapZoom(1/1.4);$('mapFit').onclick=fitOrbitMap;$('mapFollow').onclick=toggleMapFollow;
 $('stage').onclick=separateRocket;$('warp').onclick=cycleRocketWarp;$('autostage').onclick=toggleRocketAuto;
 $('afterburner').onclick=()=>{if(fighter()){unlockAudio();p.ab=!p.ab;sync()}};
-$('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':'free');$('aircraftSelect').blur()};
+$('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':floatplane()?'water':'free');$('aircraftSelect').blur()};
 $('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpit';
 document.addEventListener('pointerdown',unlockAudio,{once:true});
 $('mousemode').onclick=toggleMouse;

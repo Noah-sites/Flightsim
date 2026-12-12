@@ -54,11 +54,11 @@ function proxyMesh(isJet){
  return out;
 }
 const rocketStageTriangles=rocketMeshes.map(mesh=>trianglesFrom(mesh,'rocket'));
-const airframeTriangles={concorde:trianglesFrom(concordeFaces.filter(f=>!concordeWingFaces.includes(f)),'body').concat(trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)<0),'leftWing'),trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)>0),'rightWing')),'737':proxyMesh(false),f16:proxyMesh(true),rocket:trianglesFrom(rocketFaces,'rocket')};
+const airframeTriangles={beaver:trianglesFrom(beaverFaces.filter(f=>!beaverWingFaces.includes(f)),'body').concat(trianglesFrom(beaverWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)<0),'leftWing'),trianglesFrom(beaverWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)>0),'rightWing')),concorde:trianglesFrom(concordeFaces.filter(f=>!concordeWingFaces.includes(f)),'body').concat(trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)<0),'leftWing'),trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)>0),'rightWing')),'737':proxyMesh(false),f16:proxyMesh(true),rocket:trianglesFrom(rocketFaces,'rocket')};
 function componentSide(t){return t.name==='leftWing'?-1:t.name==='rightWing'?1:0}
 function activeTriangle(t){return !p.lostWings?.includes(componentSide(t))}
 
-const wheelTriangles={concorde:trianglesFrom(concordeGear,'gear'),'737':trianglesFrom(gearFaces,'gear'),f16:trianglesFrom(f16Gear,'gear'),rocket:[]};
+const wheelTriangles={beaver:[],concorde:trianglesFrom(concordeGear,'gear'),'737':trianglesFrom(gearFaces,'gear'),f16:trianglesFrom(f16Gear,'gear'),rocket:[]};
 // Exact continuous separating-axis test for two triangles when one translates.
 // Extra in-plane axes also handle coplanar contact and thin wing/fin surfaces.
 function sweptTriangle(a,b,d,pad=CONTACT){
@@ -87,16 +87,16 @@ function fractureDistance(v,side,cut){return side*v[0]-cut-(fighter()?.22:.55)*(
 function clipWingPolygon(v,side,cut,outer){
  const out=[];for(let i=0;i<v.length;i++){const a=v[i],b=v[(i+1)%v.length],da=fractureDistance(a,side,cut),db=fractureDistance(b,side,cut),inside=outer?da>=0:da<=0,next=outer?db>=0:db<=0;if(inside)out.push(a);if(inside!==next)out.push(a.map((x,k)=>mix(x,b[k],da/(da-db))))}return out;
 }
-function wingRegion(v){if(concorde())return concordeWingFaces.some(f=>f.v===v);return v.some(q=>Math.abs(q[0])>(fighter()?1.4:3.4))&&v.every(q=>q[2]>(fighter()?-4.1:-9))}
+function wingRegion(v){if(floatplane())return beaverWingFaces.some(f=>f.v===v);if(concorde())return concordeWingFaces.some(f=>f.v===v);return v.some(q=>Math.abs(q[0])>(fighter()?1.4:3.4))&&v.every(q=>q[2]>(fighter()?-4.1:-9))}
 function damagedFaces(faces){if(!p.wingCuts)return faces;return faces.flatMap(f=>{if(!wingRegion(f.v))return [f];const side=Math.sign(f.v.reduce((s,v)=>s+v[0],0)),cut=p.wingCuts[side];if(cut==null)return [f];const v=clipWingPolygon(f.v,side,cut,false);return v.length>=3?[{...f,v}]:[]})}
 function shearWing(side,hit,point){
  if(!side)return false;
- const span=concorde()?12.8:fighter()?4.95:17.9,root=concorde()?1.1:fighter()?.8:1.4;
+ const span=floatplane()?7.3:concorde()?12.8:fighter()?4.95:17.9,root=floatplane()?.55:concorde()?1.1:fighter()?.8:1.4;
  const cut=clamp(Math.abs(point[0]),root,span-.2);
  p.wingCuts??={};const old=p.wingCuts[side]??span;if(cut>=old-.15)return false;
  p.wingCuts[side]=cut;
  p.wingLoss=[-1,1].map(k=>clamp((span-(p.wingCuts[k]??span))/(span-root),0,1));
- const full=concorde()?concordeFaces:fighter()?f16Faces.concat(fighterDynamic(false)):jetFaces;
+ const full=floatplane()?beaverFaces:concorde()?concordeFaces:fighter()?f16Faces.concat(fighterDynamic(false)):jetFaces;
  const faces=full.filter(f=>wingRegion(f.v)&&Math.sign(f.v.reduce((s,v)=>s+v[0],0))===side).flatMap(f=>{let v=clipWingPolygon(f.v,side,old,false);v=clipWingPolygon(v,side,cut,true);return v.length>=3?[{...f,v}]:[]});
  const center=modelWorld([side*(cut+old)/2,0,0]);
  const chunks=[[],[],[]];faces.forEach((f,i)=>chunks[i%3].push({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))}));
@@ -106,7 +106,7 @@ function shearWing(side,hit,point){
 function breakup(impactVelocity){
  if(p.broken)return;
  p.broken=true;p.engineOut=true;p.engineDamage=1;p.engine=0;
- const faces=damagedFaces(concorde()?concordeFaces.concat(p.gear?concordeGear:[]):fighter()?f16Faces.concat(f16Gear,fighterDynamic(false)):jetFaces.concat(p.gear?gearFaces:[]));
+ const faces=damagedFaces(floatplane()?beaverFaces:concorde()?concordeFaces.concat(p.gear?concordeGear:[]):fighter()?f16Faces.concat(f16Gear,fighterDynamic(false)):jetFaces.concat(p.gear?gearFaces:[]));
  const groups=new Map(),size=fighter()?1.7:3.8;
  for(const f of faces){const c=f.v.reduce((a,v)=>add(a,mul(v,1/f.v.length)),[0,0,0]);const key=c.map(x=>Math.floor(x/size)).join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
  const chunks=[...groups.values()];const limit=48;
@@ -171,7 +171,7 @@ function updateDebris(dt){
 
 function collisionStep(previous){
  if(p.crashing||rocket()&&(p.ground||rocketAltitude()>1500||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))return;
- const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?rocketHalf()+12:concorde()?34:fighter()?9:21;
+ const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?rocketHalf()+12:floatplane()?9:concorde()?34:fighter()?9:21;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
  const terrainTris=terrainTrianglesIn(envelope);
  const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
