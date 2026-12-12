@@ -62,13 +62,10 @@ let lastHudSync=-Infinity;
 function draw(){if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocket();return}const air=airData(p.y,p.v);camera();drawBackground();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
-for(const a of fields){if(Math.abs(a.z-p.z)<11000&&Math.abs(a.x-p.x)<8500)rect(a.x,a.z,a.w,a.d,a.color)}
-rect(-650,-100,1300,3500,'#8a9f73');rect(-39,-35,78,2870,'#5b6366');rect(-32,0,64,2800,'#454d55',.03);rect(-30,0,2,2800,'#f0efdc',.06);rect(28,0,2,2800,'#f0efdc',.06);rect(95,50,18,2700,'#687277');rect(113,760,240,780,'#8a9295');rect(105,1000,180,20,'#ddbb54',.08);
-for(let z=70;z<2700;z+=65)rect(-.7,z,1.4,31,'#e7e8e2',.08);for(let i=0;i<8;i++){let x=-25+i*7;rect(x,12,3.5,28,'#f6f5e9',.08);rect(x,2755,3.5,28,'#f6f5e9',.08)}
-for(let s of [-1,1]){rect(s*13-3,300,6,45,'#f0f0e6',.08);for(let z=0;z<2800;z+=90){let q=trans([s*35,.3,z]);if(q[2]>5){let a=proj(q);ctx.fillStyle='#fffbd2';ctx.fillRect(a[0]-1.5,a[1]-1.5,3,3)}}}
+drawSceneryGround();drawAirportGround();
 for(let i=0;i<4;i++){let q=trans([-43-i*4,.7,280]);if(q[2]>4){let a=proj(q);let glide=Math.atan2(p.y,Math.max(1,280-p.z))/rad;ctx.fillStyle=glide>3.7?'#fff':glide<2.5?'#ff4945':i<2?'#fff':'#ff4945';ctx.beginPath();ctx.arc(...a,3.4,0,Math.PI*2);ctx.fill()}}
 sceneBatch=[];
-buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000&&!landmarks.some(l=>Math.hypot(b.x+b.w/2-l.x,b.z+b.d/2-l.z)<l.radius+90)).sort((a,b)=>Math.hypot(b.x-p.x,b.z-p.z)-Math.hypot(a.x-p.x,a.z-p.z)).forEach(box);for(const t of trees){if(Math.hypot(t.x-p.x,t.z-p.z)>2200)continue;poly(treeFace(t),'#456a48')}
+buildings.filter(b=>Math.hypot(b.x-p.x,b.z-p.z)<9000).forEach(box);for(const t of trees){if(Math.hypot(t.x-p.x,t.z-p.z)>3500)continue;drawSceneryTree(t)}
 drawArch();
 drawWorldLandmarks();drawLaunchComplex();
 }else sceneBatch=[];

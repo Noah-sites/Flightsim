@@ -30,12 +30,12 @@ function visitBVH(node,b,fn){
  if(node.tris)return node.tris.some(t=>overlaps(t,b)&&fn(t));
  return visitBVH(node.left,b,fn)||visitBVH(node.right,b,fn);
 }
-const collisionBuildings=buildings.filter(b=>!landmarks.some(l=>Math.hypot(b.x+b.w/2-l.x,b.z+b.d/2-l.z)<l.radius+90));
+const collisionBuildings=buildings;
 function boxCollisionFaces(b){
- const {x,z,w,d,h}=b,v=[[x,0,z],[x+w,0,z],[x+w,0,z+d],[x,0,z+d],[x,h,z],[x+w,h,z],[x+w,h,z+d],[x,h,z+d]];
+ const {x,z,w,d,h}=b,y=b.base||0,v=[[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d],[x,y+h,z],[x+w,y+h,z],[x+w,y+h,z+d],[x,y+h,z+d]];
  return [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]].map(ids=>({v:ids.map(i=>v[i])}));
 }
-function treeFace(t){return [[t.x-4,0,t.z],[t.x+4,0,t.z],[t.x,t.h,t.z]]}
+function treeFace(t){const y=t.base||0,r=t.h*.22;return [[t.x-r,y,t.z],[t.x+r,y,t.z],[t.x,y+t.h,t.z]]}
 const worldTriangles=[...trianglesFrom(padFaces,'launch complex'),...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.flatMap(l=>trianglesFrom(l.faces,l.name)),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
 const collisionBVH=buildBVH(worldTriangles);
 // Low-poly aircraft proxies; world obstacles retain their exact mesh.

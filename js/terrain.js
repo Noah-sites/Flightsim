@@ -1,10 +1,7 @@
 'use strict';
 // Flightsim — terrain
 let seed=183;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
-const fields=[],buildings=[],trees=[];for(let z=-7000;z<11000;z+=420)for(let x=-5700;x<5700;x+=420){if(Math.abs(x)<250&&z>-400&&z<3300)continue;fields.push({x,z,w:395,d:395,color:['#64845b','#79935d','#718b59','#879961','#5d805b','#9a9c67'][Math.floor(rand()*6)]});if(rand()<.18)trees.push({x:x+rand()*350,z:z+rand()*350,h:8+rand()*12})}
-for(let i=0;i<85;i++){let x=(rand()>.5?1:-1)*(400+rand()*3800),z=-1000+rand()*6500;buildings.push({x,z,w:35+rand()*90,d:35+rand()*100,h:10+rand()*80,col:['#c0c5c2','#b3b9b6','#d2cabb','#929da1'][Math.floor(rand()*4)]})}
-buildings.push({x:130,z:960,w:95,d:470,h:18,col:'#c2ccd0'},{x:245,z:1250,w:170,d:160,h:13,col:'#abbac4'},{x:180,z:1650,w:17,d:17,h:47,col:'#e0e4df'});
-
+const fields=[],buildings=[],trees=[];
 
 // Deterministic world tiles, in meters. The runway, original sightseeing district
 // and launch complex remain at sea level. No random state is used for the terrain.
@@ -21,6 +18,15 @@ function terrainClamp(t){return Math.max(0,Math.min(1,t))}
 function terrainSmooth(t){t=terrainClamp(t);return t*t*(3-2*t)}
 function terrainHash(x,z){let n=Math.imul(x|0,374761393)+Math.imul(z|0,668265263)|0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295}
 function terrainNoise(x,z,s){x/=s;z/=s;const i=Math.floor(x),j=Math.floor(z),a=terrainSmooth(x-i),b=terrainSmooth(z-j);const u=terrainHash(i,j)*(1-a)+terrainHash(i+1,j)*a,v=terrainHash(i,j+1)*(1-a)+terrainHash(i+1,j+1)*a;return u*(1-b)+v*b}
+// Inner sightseeing sites and airport have broad level foundations; hills
+// grow gradually between districts. Padding accounts for the 500 m mesh.
+const innerPads=[[-1450,1250,300],[-2650,2550,420],[-2350,-900,220],[-1050,-1450,130],[-3350,-2200,140],[-1550,3750,160],[2600,3150,300],[-3500,650,300],[3950,4500,160],[1900,-2450,180],[3500,-750,310],[-4100,4300,150],[-4350,-850,180],[4950,2000,180],[1050,-4150,140],[950,1250,450],[700,-900,200]];
+function districtRelief(x,z){
+ const airportDistance=Math.hypot(Math.max(0,Math.abs(x)-520),Math.max(0,-650-z,z-3500));
+ let m=terrainSmooth((airportDistance-730)/1250);
+ for(const [px,pz,r] of [...innerPads,...Object.values(terrainPads)])m=Math.min(m,terrainSmooth((Math.hypot(x-px,z-pz)-r-730)/950));
+ return m;
+}
 function terrainMask(x,z){
  const dx=Math.max(0,Math.abs(x)-6250),dz=Math.max(0,-7500-z,z-11500);
  let m=terrainSmooth(Math.hypot(dx,dz)/2200);
@@ -32,12 +38,12 @@ function terrainWater(x,z){
  return terrainMask(x,z)>.85&&terrainNoise(x+47000,z-12000,7600)<.30&&terrainNoise(x,z,3500)<.65;
 }
 function terrainVertexHeight(x,z){
- const mask=terrainMask(x,z);if(mask===0)return 0;
+ const mask=terrainMask(x,z),local=districtRelief(x,z);if(mask===0&&local===0)return 0;
  const broad=terrainNoise(x,z,10500),ridge=1-Math.abs(2*terrainNoise(x+21000,z-26000,4600)-1);
  const detail=terrainNoise(x-19000,z+14000,1400),rough=terrainNoise(x,z,600);
  const relief=Math.max(0,broad-.25)*1800+Math.pow(ridge,3)*Math.max(0,broad-.35)*2850+detail*220+rough*90;
  const basin=terrainSmooth((terrainNoise(x+47000,z-12000,7600)-.25)/.19);
- return relief*mask*basin;
+ return Math.max(relief*mask*basin,local*(25+85*terrainNoise(x+8500,z-7000,3900)+28*terrainNoise(x,z,1200))*(1-mask));
 }
 function terrainCellVertices(i,j){
  const x=i*TERRAIN_CELL,z=j*TERRAIN_CELL,s=TERRAIN_CELL;
@@ -57,7 +63,7 @@ function terrainColor(v){
  if(y>1050||slope>.95)return terrainHash(Math.floor(x/500),Math.floor(z/500))>.5?'#8f8c7d':'#777d75';
  if(y>600||slope>.5)return '#74866a';
  if(y>200)return '#527957';
- return ['#78915f','#819761','#708c5c','#68875a'][Math.floor(terrainHash(Math.floor(x/500),Math.floor(z/500))*3.999)];
+ const n=terrainNoise(x,z,1500);return n<.27?'#71885b':n<.48?'#819761':n<.7?'#789461':'#698654';
 }
 const terrainCache=new Map();
 function terrainTile(i,j){
