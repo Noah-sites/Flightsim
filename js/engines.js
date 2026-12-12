@@ -24,7 +24,8 @@ function damageAll(amount){p.engines.forEach((e,i)=>damageEngine(i,amount))}
 function engineYaw(){
  let torque=0;
  for(const e of p.engines)torque+=e.x*(1-e.health);
- return torque*p.engine*(hornet()?1.45:.62)/Math.max(1,p.engines.length/2);
+ const airflow=clamp(airData(Math.max(0,p.y),Math.max(0,p.v)).ias/85,.25,1.2);
+ return torque*p.engine*(hornet()?1.75:concorde()?.38:.78)/Math.max(1,p.engines.length/2)/Math.sqrt(airflow);
 }
 function engineContact([x,y,z]){
  const zone=concorde()?[-12,9]:floatplane()?[3.5,1.6]:fighter()?[-5,4]:[0,3.5];

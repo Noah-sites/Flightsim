@@ -85,3 +85,6 @@ Per-side wing integrity now accumulates impact and aerodynamic fatigue, deforms 
 
 ## v0.12.4 — ground physics
 Each strut now owns two independently damageable tires. Tire loss, surface moisture, grass/dirt friction, braking and lateral slip feed directional control and ground-loop behavior. Suspension receives bounded terrain roughness input, runway excursions continue onto deformable surfaces, and banked abnormal touchdowns can scrape a wing or nacelle, damage the local structure and rebound without locking to the runway. Belly landing remains impulse/gravity driven.
+
+## v0.12.5 — advanced flight dynamics
+Per-aircraft tuning now controls angular inertia, static stability, rudder authority, critical angle, post-stall lift, wing drop and spin rates. Lift decays after the critical angle instead of remaining clamped; opposite rudder plus forward stick accelerates spin recovery. Wing health/loss produces asymmetric roll, yaw and drag. Engine-out yaw accounts for engine station, airspeed and the different multi-engine layouts. Translational velocity remains inertial while attitude changes, preventing orientation changes from rotating momentum.

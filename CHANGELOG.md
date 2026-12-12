@@ -1,4 +1,10 @@
 
+## 0.12.5 — Advanced flight dynamics
+
+- Added aircraft-specific inertia, stability, rudder, critical-angle, wing-drop and spin characteristics.
+- Lift now rolls off beyond critical angle of attack; spin recovery responds to opposite rudder, unloading and neutral ailerons.
+- Structural asymmetry now creates independent lift/drag roll and yaw, while engine-out yaw scales with engine placement, aircraft type and airflow.
+
 ## 0.12.4 — Surface-aware ground physics
 
 - Added independent tire health and blowouts, rough-surface suspension input, surface-dependent lateral grip and braking, skid wear and blowout-induced yaw.

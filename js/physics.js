@@ -14,6 +14,13 @@ function airData(h,v){
 }
 // Calibrated clean drag polar: peak L/D approximately 17 (737), 9 (F-16).
 function aeroPolar(){return hornet()?{cd0:.032,k:.105,cl0:.18,slope:4.5,area:46.5,mass:18500,span:13.6}:floatplane()?{cd0:.043,k:.065,cl0:.30,slope:4.8,area:23.2,mass:2000,span:14.6}:concorde()?{cd0:.014,k:.13,cl0:.12,slope:3.1,area:358.25,mass:135000,span:25.6}:fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
+function flightTuning(){
+ return hornet()?{critical:27,postStall:.48,wingDrop:30,spin:88,yawSpin:40,pitchI:1.25,rollI:.72,yawI:1.28,stability:.72,rudder:1.08}:
+ floatplane()?{critical:17,postStall:.34,wingDrop:24,spin:58,yawSpin:24,pitchI:1.9,rollI:1.65,yawI:2.35,stability:.92,rudder:.92}:
+ concorde()?{critical:25,postStall:.58,wingDrop:17,spin:42,yawSpin:18,pitchI:3.1,rollI:2.9,yawI:3.6,stability:.54,rudder:.60}:
+ fighter()?{critical:29,postStall:.52,wingDrop:35,spin:96,yawSpin:43,pitchI:1.08,rollI:.62,yawI:1.16,stability:.67,rudder:1.12}:
+ {critical:16,postStall:.30,wingDrop:22,spin:62,yawSpin:26,pitchI:2.5,rollI:2.2,yawI:3.1,stability:.88,rudder:.82};
+}
 // Angular acceleration with aircraft-specific response and aerodynamic damping.
 // Solve steady descending flight in the same force model used by update().
 function trimLandingApproach(pathAngle=3){
@@ -67,7 +74,7 @@ function initialGlideForce(dt){
  if(g.time>=g.duration){p.initialGlide=null;}
 }
 function angularStep(rate,target,dt,axis,authority){
- const inertia=fighter()?{pitch:1.1,roll:.65,yaw:1.2}:{pitch:2.4,roll:2.1,yaw:3};
+ const t=flightTuning(),inertia={pitch:t.pitchI,roll:t.rollI,yaw:t.yawI};
  const response=clamp(authority,.15,1.35)/inertia[axis];
  return rate+clamp((target-rate)*response*3,-180,180)*dt;
 }
@@ -118,12 +125,15 @@ function update(dt,framePad){
    // Weathercock stability aligns the nose with airflow in normal flight.
    // Fade assistance in stalls so deliberate spins and damage remain possible.
    const slipAngle=Math.atan2(dot(p.travel||p.forward,p.right),dot(p.travel||p.forward,p.forward))/rad;
-   const coordination=(1-p.stallLevel)*(1-p.departure)*(1-.55*Math.abs(controls.yaw))*(p.wingCuts?0:1);
-   const yawTarget=controls.yaw*controlHealth('rudder')*(p.lostTail?.fin?.24:1)*settings.yaw*profile().yaw*authority+engineYaw()+clamp(slipAngle*(fighter()?.035:.025),-.6,.6)*coordination*(1-Math.min(1,Math.abs(controls.yaw)*4));
+   const coordination=(1-p.stallLevel)*(1-p.departure)*(1-.55*Math.abs(controls.yaw))*(p.wingCuts?0:1)*flightTuning().stability;
+   const yawTarget=controls.yaw*controlHealth('rudder')*(p.lostTail?.fin?.24:1)*settings.yaw*profile().yaw*authority*flightTuning().rudder+engineYaw()+clamp(slipAngle*(fighter()?.035:.025),-.6,.6)*coordination*(1-Math.min(1,Math.abs(controls.yaw)*4));
    const rudderGoal=clamp(yawTarget,-yawLimit-12*coordination,yawLimit+12*coordination);
    p.yawRate=fighter()?angularStep(p.yawRate||0,rudderGoal,dt,'yaw',authority):mix(p.yawRate||0,rudderGoal,1-Math.exp(-dt*5));
-   const imbalance=((p.wingLoss?.[1]||0)-(p.wingLoss?.[0]||0));
-   rotateLocal(p.pitchRate*dt,(p.rollRate+imbalance*Math.abs(imbalance)*86)*dt,p.yawRate*dt);
+   const lossImbalance=((p.wingLoss?.[1]||0)-(p.wingLoss?.[0]||0));
+   const healthImbalance=(p.wingIntegrity?.['-1']??1)-(p.wingIntegrity?.['1']??1);
+   const asymmetry=lossImbalance+healthImbalance*.52;
+   p.yawRate+=clamp(asymmetry*p.v*.011,-4.5,4.5)*dt;
+   rotateLocal(p.pitchRate*dt,(p.rollRate+asymmetry*Math.abs(asymmetry)*86)*dt,p.yawRate*dt);
   }
  }
  const air=airData(p.y,p.v),ias=air.ias;
@@ -133,7 +143,7 @@ function update(dt,framePad){
   const travel=p.travel||p.forward;
   p.aoa=Math.atan2(-dot(travel,p.up),dot(travel,p.forward))/rad;
   p.slip=Math.asin(clamp(dot(travel,p.right),-1,1))/rad;
-  const critical=concorde()?26:fighter()?29:floatplane()?18:16;
+  const tuning=flightTuning(),critical=tuning.critical;
   const low=clamp((stallSpeed-ias)/(stallSpeed*.35),0,1);
   const alpha=clamp((Math.abs(p.aoa)-critical)/18,0,1);
   const demand=Math.max(low*.65,alpha,low*clamp(Math.abs(p.aoa)/critical,0,1)),old=p.stallLevel;
@@ -144,7 +154,8 @@ function update(dt,framePad){
   const severity=p.stallLevel;
   const deliberate=controls.pitch>.45&&Math.abs(controls.yaw)>.45&&Math.abs(controls.roll)>.35;
   if(deliberate&&p.departure<.2)p.stallSide=Math.sign(controls.yaw);
-  const recovery=clamp(-controls.yaw*p.stallSide,0,1);
+  const opposite=clamp(-controls.yaw*p.stallSide,0,1),unload=clamp(-controls.pitch,0,1),neutralRoll=1-clamp(Math.abs(controls.roll),0,1);
+  const recovery=clamp(opposite*.62+unload*.30+neutralRoll*.08,0,1);
   // Departure requires asymmetric airflow or sustained aggressive controls.
   const asymmetric=Math.max(Math.abs(p.slip)/35,Math.abs(controls.yaw)*.8,Math.abs(controls.roll)*.65);
   const extreme=clamp((Math.abs(p.aoa)-critical-18)/45,0,1);
@@ -165,10 +176,10 @@ function update(dt,framePad){
   const yawAlign=clamp(yawError*.08,-3,3)*restore*p.stallLevel*(1-Math.min(1,Math.abs(controls.yaw)*4));
   const buffet=Math.sin(p.stallPhase)*severity*3;
   const rollDamp=-p.rollRate*severity*.65;
-  const wingDrop=p.stallSide*severity*(1-spin)*clamp(asymmetric,.12,1)*22;
+  const wingDrop=p.stallSide*severity*(1-spin)*clamp(asymmetric,.12,1)*tuning.wingDrop;
   const uprightBreak=low*(1-spin)*clamp((p.pitch+10)/30,0,1)*clamp(p.up[1],0,1)*45;
   if(severity>.35&&p.pitchRate>0&&p.aoa>0)p.pitchRate*=Math.exp(-dt*10);
-  rotateLocal((nose-uprightBreak+buffet)*dt,(rollDamp+wingDrop+p.stallSide*spin*(fighter()?85:65)*(1-.8*recovery)+buffet)*dt,(yawAlign+p.stallSide*spin*(fighter()?38:27)*(1-recovery))*dt);
+  rotateLocal((nose-uprightBreak+buffet-unload*spin*18)*dt,(rollDamp+wingDrop+p.stallSide*spin*tuning.spin*(1-.88*recovery)+buffet)*dt,(yawAlign+p.stallSide*spin*tuning.yawSpin*(1-recovery))*dt);
 
  }
  const induced=1.7*Math.pow(67/Math.max(45,ias),2)*(p.ground?clamp(ias/70,0,1):1);
@@ -197,13 +208,17 @@ function update(dt,framePad){
   const polar=aeroPolar(),wingArea=polar.area,mass=polar.mass;
   const cl0=floatplane()?.30+p.flaps*.015:concorde()?.12:hornet()?.18+p.flaps*.012:fighter()?.10:.24+p.flaps*.018;
   const clSlope=polar.slope;
-  const cl=clamp(cl0+clSlope*alpha,fighter()?-1.4:-1.1,fighter()?1.65:1.65+p.flaps*.025)*(1-.82*p.stallLevel);
+  const rawCl=clamp(cl0+clSlope*alpha,fighter()?-1.4:-1.1,fighter()?1.65:1.65+p.flaps*.025);
+  const postStall=1-clamp((Math.abs(p.aoa)-flightTuning().critical)/32,0,1)*(1-flightTuning().postStall);
+  const cl=rawCl*(1-.72*p.stallLevel)*postStall;
   const liftDir=add(p.up,mul(flow,-dot(p.up,flow)));
-  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.45*(p.structuralDamage||0))*(1-.48*((p.wingLoss?.[0]||0)+(p.wingLoss?.[1]||0)));
+  const wingHealth=((p.wingIntegrity?.['-1']??1)+(p.wingIntegrity?.['1']??1))*.5;
+  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.35*(p.structuralDamage||0))*(.38+.62*wingHealth)*(1-.48*((p.wingLoss?.[0]||0)+(p.wingLoss?.[1]||0)));
   const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
   const thrustAcc=floatplane()?effectivePower*3.6*Math.pow(air.density,.55):concorde()?effectivePower*5.8*Math.pow(air.density,.32):fighter()?(effectivePower*(hornet()?6.5:7.2)+(p.ab?clamp((p.engine-.85)/.15,0,1)*(hornet()?4.6:5.8)*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
   const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
-  const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+((fighter()||concorde())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
+  const damageDrag=(2-wingHealth*2)*.075+Math.abs((p.wingIntegrity?.['-1']??1)-(p.wingIntegrity?.['1']??1))*.06;
+  const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+damageDrag+((fighter()||concorde())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
   const overspeed=Math.max(0,p.v/air.maxTAS-1);
   const drag=q*wingArea/mass*(cd+Math.min(1,overspeed*overspeed*4));
   const lateralSpeed=dot(p.travel,p.right)*p.v;
