@@ -18,4 +18,6 @@ reset('landing');function contact(sink,roll=0){
 contact(5);check(p.log.bounces===1&&grade(p.log)<70,'bounce');
 contact(1);check(p.touch&&grade(p.log)>95,'soft landing');
 runSteps(510);check(!!JSON.parse(localStorage.getItem(logKey)).recent[0].landing,'journal');
-showPage('log');sync();draw();
+mixFlight();check(mixer.voices.length===5,'mixer');cue(500,.2,.3,true);
+$('mixMaster').value=0;$('mixMaster').dispatchEvent(new Event('input'));check(levels.Master===0,'mute');
+showPage('sound');sync();draw();

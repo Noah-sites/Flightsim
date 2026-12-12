@@ -194,6 +194,7 @@ function updateWreck(dt){
  if(p.y<=floor+.01&&p.v<.5&&!p.wreckRest){p.velocity=[0,0,0];p.v=0;p.crashSpin=0;p.wreckRest=true;msg('Wreck at rest — restart to fly again.')}
 }
 function impactFX(pos,velocity){
+ hitSound();
  const fx=p.impactFX??=[];if(fx.length>70)return;
  for(let i=0;i<9;i++){const spark=i<3;fx.push({pos:pos.slice(),vel:add(mul(velocity,.12),[Math.sin(i*7)*8,2+i*.65,Math.cos(i*7)*8]),life:spark?.35:1.8,max:spark?.35:1.8,spark})}
 }

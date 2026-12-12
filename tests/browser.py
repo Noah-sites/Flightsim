@@ -25,6 +25,9 @@ with sync_playwright() as pw:
   for(let d of renderDistanceOptions){renderDistance=d;out[d]=bench(draw,7)}
   renderDistance='auto';out.physics=bench(()=>{reset('free');runSteps(120)},11);
   out.approach=bench(()=>{reset('landing');runSteps(120)},11);return out}"""),flush=True)
+ tab.mouse.click(200,300)
+ ev('unlockAudio()')
+ tab.wait_for_function("boomAudio?.state==='running'",polling=50,timeout=3000)
  if os.path.exists('tests/flight.js'): print(ev('()=>{'+open('tests/flight.js').read()+'}'),flush=True)
  for arg in sys.argv[1:]:
   if arg.endswith('.js'):print(ev('()=>{'+open(arg).read()+'}'))

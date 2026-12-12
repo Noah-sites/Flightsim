@@ -2,7 +2,7 @@
 // Flightsim — main
 let physicsAccumulator=0;
 const PHYSICS_STEP=1/120;
-function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);afterStep(PHYSICS_STEP);physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}draw();requestAnimationFrame(loop)}
+function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);afterStep(PHYSICS_STEP);physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}mixFlight();draw();requestAnimationFrame(loop)}
 // Touchscreen pitch follows conventional flight-stick directions:
 // push forward (upper arrow) to lower the nose; pull back to raise it.
 function touchControlKey(key,touch){return touch?(key==='up'?'down':key==='down'?'up':key):key}
@@ -44,7 +44,7 @@ $('stage').onclick=separateRocket;$('warp').onclick=cycleRocketWarp;$('autostage
 $('afterburner').onclick=()=>{if(fighter()){unlockAudio();p.ab=!p.ab;sync()}};
 $('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':floatplane()?'water':'free');$('aircraftSelect').blur()};
 $('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpit';
-document.addEventListener('pointerdown',unlockAudio,{once:true});
+
 $('mousemode').onclick=toggleMouse;
 $('settingsToggle').onclick=()=>{$('settings').hidden=!$('settings').hidden;neutral()};
 function displayKey(code){return code.replace(/^Key/,'').replace(/^Digit/,'').replace(/Left$|Right$/,'').replace('Control','Ctrl')}
