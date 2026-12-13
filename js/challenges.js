@@ -41,10 +41,10 @@ function stepChallenge(){
  if(c.failure&&!r.fired&&log.time>=c.failure){r.fired=true;damageEngine(0,1);p.engines[0].fire=false;msg('Engine 1 failed — maintain control and continue approach.')}
  if(log.landing&&log.landing.site!==r.target){finishChallenge(r,0,'Wrong landing site');return}
  const stopped=r.target==='CV-01'?p.deck?.stopped:p.ground&&p.v<2&&log.time-log.last>2;
- if(log.landing&&stopped){const score=grade(log)||0;finishChallenge(r,score,score>=55?'Completed':'Unsafe landing');return}
+ if(log.landing&&stopped&&(!c.failure||r.fired)){const score=grade(log)||0;finishChallenge(r,score,score>=55?'Completed':'Unsafe landing');return}
  if(p.ended)finishChallenge(r,0,'Unsuccessful');
 }
 $('challengeSelect').onchange=challengeInfo;
 $('challengeStart').onclick=startChallenge;
-$('challengeExit').onclick=()=>{challengeRun=null;challengeInfo()};
+$('challengeExit').onclick=()=>{challengeRun=null;challengeInfo();msg('Challenge ended — continue in free practice.')} ;
 challengeInfo();
