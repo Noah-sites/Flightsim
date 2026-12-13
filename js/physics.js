@@ -89,8 +89,11 @@ function update(dt,framePad){
  const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);
  const rc=strongest(axis('rollRight','rollLeft')+axis('right','left'),mouseMode?mouseX:0,gp.roll);
  const yc=strongest(axis('yawRight','yawLeft'),gp.yaw);
- const tau=(current,target)=>1-Math.exp(-dt*(Math.abs(target)>Math.abs(current)?4.2:6));
- for(const [k,target] of Object.entries({pitch:clamp(pc,-1,1),roll:clamp(rc,-1,1),yaw:clamp(yc,-1,1)}))controls[k]=mix(controls[k],target,tau(controls[k],target));
+ const rise=1-Math.exp(-dt*4.2),fall=1-Math.exp(-dt*6);
+ const smooth=(current,target)=>mix(current,target,Math.abs(target)>Math.abs(current)?rise:fall);
+ controls.pitch=smooth(controls.pitch,clamp(pc,-1,1));
+ controls.roll=smooth(controls.roll,clamp(rc,-1,1));
+ controls.yaw=smooth(controls.yaw,clamp(yc,-1,1));
  if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.08)p.ap=false;
  const power=strongest(axis('throttleUp','throttleDown'),gp.throttle);
  updateInitialGlide(dt,pc,rc,yc,power,gp);
