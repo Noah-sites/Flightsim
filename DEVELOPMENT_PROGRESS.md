@@ -155,3 +155,12 @@ Damage progression now gives the pilot a chance to unload a weakened wing. Tire 
 1. Profile scene submission and Auto distance on physical iPad and desktop GPUs. Target the measured draw regressions and inspect silhouette transitions.
 2. Add repeatable crosswind, asymmetric braking, engine fire and damaged approach scenarios with pilot feedback on recovery difficulty and sound.
 3. Calibrate post-stall and surface coefficients against reference performance, automate carrier recovery and orbital insertion, and extend the soak test to hour-long flights.
+
+## v0.13.0-dev — performance and challenge development
+
+Development prompt: audit the v0.12.7 baseline, reduce rendering and fixed-step allocations without reducing visual quality, refine handling, and introduce repeatable flight challenges using the existing flight report and physics systems. Preserve all existing aircraft and modes. Validate before a stable release.
+
+- Rendering range lookup no longer constructs a temporary object per call; cloud, scenery and metro traversal reuse invariant settings (2cb5d2a, d0a3991, a81378d).
+- Fixed-step weather interpolation and control smoothing avoid redundant calculations and temporary entries (16d3c03, da41b45). Crosswind guidance now permits up to 45 degrees of crab rather than 30 (0ddec76); this is a bounded guidance change, not a validated aerodynamic recalibration.
+- Added the Flight desk Challenges tab: crosswind, storm, timed single-engine failure and carrier recovery; reuse landing grade, target site and stopped-state checks, with local best scores. Starting a challenge changes aircraft/weather as needed and starts a fresh flight; no physics bypass. Asset cache versions refreshed. Integration commits 3218a91, 35e4ec3, 17e41fe, 97a9f58.
+- Browser regression, comparative benchmark and device validation have not been executed for this development build. Stable release remains blocked pending these tests, challenge playtesting, and broader stall/damage/ground calibration. Existing carrier and orbital coverage gaps remain. No performance percentages claimed.
