@@ -173,3 +173,6 @@ Confirmed Canvas terrain was painted before ground and object passes, allowing h
 
 ## v0.13.3-dev — visual refinement
 Static audit of terrain masks, projection, camera, GPU depth and existing tests. Conservative neighbor-depth mask reduces false clipping at terrain silhouettes; Blackbird cockpit moved toward its canopy; chase camera is lifted out of solid building volumes. Browser baseline blocked in current execution environment (direct GitHub checkout DNS unavailable). Added CI regression workflow and targeted development checks; results pending. No claim of exhaustive visual or scale validation.
+
+## v0.13.4-dev — performance and regression repair
+GitHub Actions run 49072850099 passed syntax checks but failed SR-71 autopilot speed hold (altitude error -0.052 m; TAS fell to 794.1 m/s). Baseline runner medians: Canvas 5/10/15/22/30 km 9/50.2/74.6/83.8/91.3 ms; Auto 66.5 ms; load 848.7 ms; 120 free/approach steps 1.5/2.0 ms. Added afterburner-aware throttle feedforward and altitude input bounds for Blackbird. Reduced chase-camera building clearance traversal to nearby existing metro chunks; avoid allocating clip runs for fully visible Canvas faces. Added WebGL comparison to benchmark. Default remains Canvas pending GPU and device validation. Re-run required; no measured improvement claimed yet.

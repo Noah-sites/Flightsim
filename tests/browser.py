@@ -23,6 +23,7 @@ with sync_playwright() as pw:
   print('load ms',ev('performance.getEntriesByType("navigation")[0].loadEventEnd'))
   print(ev("""()=>{let out={};function bench(fn,n){let t=[];for(let i=0;i<n+3;i++){let s=performance.now();fn();if(i>=3)t.push(performance.now()-s)}return t.sort((a,b)=>a-b)[n>>1].toFixed(2)}
   for(let d of renderDistanceOptions){renderDistance=d;out[d]=bench(draw,7)}
+  gpuMode='webgl';for(let d of ['5000','auto']){renderDistance=d;out['webgl-'+d]=bench(draw,7)};out.webglActive=gpuUsed;gpuMode='canvas';
   renderDistance='auto';out.physics=bench(()=>{reset('free');runSteps(120)},11);
   out.approach=bench(()=>{reset('landing');runSteps(120)},11);return out}"""),flush=True)
  if 'soak' in sys.argv:

@@ -31,6 +31,7 @@ function courseFields(){
 }
 $('course').onchange=courseFields;
 function captureFlight(){
+ $('setAlt').max=blackbird()?100000:60000;
  $('setAlt').value=Math.round(p.y*3.28084);
  $('setSpeed').value=Math.round(airData(p.y,p.v).ias*KT);
  $('setHd').value=Math.round(p.hd);$('course').value='hold';courseFields();
@@ -91,8 +92,16 @@ function guideFlight(dt){
  const err=Math.min(d.speed,airData(p.y,air.maxTAS).ias)-air.ias;
  d.integral=clamp(d.integral+err*dt*.012,-.4,.5);
  const drag=q*(polar.cd0+polar.k*targetCL**2+.0012*p.flaps+(p.gear?.025:0));
+ // Blackbird speed hold must include the available afterburner thrust.
  const power=blackbird()?5.5:floatplane()?3.6:concorde()?5.8:hornet()?6.5:fighter()?7.2:3.8;
- const throttle=(drag+9.81*climb/speed)/(power*air.density**.35)+err*.11+d.integral;
+ let throttle;
+ if(blackbird()){
+  const required=Math.max(0,(drag+9.81*climb/speed)/Math.pow(air.density,.32));
+  const dry=required/power;
+  if(dry>.85||err>2)p.ab=true;else if(dry<.70&&err<0)p.ab=false;
+  const feed=p.ab&&dry>.85?(required+4*.85/.15)/(power+4/.15):dry;
+  throttle=feed+err*.055+d.integral;
+ }else throttle=(drag+9.81*climb/speed)/(power*air.density**.35)+err*.11+d.integral;
  p.th+=clamp(clamp(throttle,0,1)-p.th,-dt*.45,dt*.45);
  return true;
 }

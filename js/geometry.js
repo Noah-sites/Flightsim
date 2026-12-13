@@ -24,7 +24,8 @@ function camera(){
  pos[1]=Math.max(pos[1],terrainHeight(pos[0],pos[2])+1.8);
  // Keep the camera outside nearby solid building volumes; do not pull it
  // through an intervening object, which should naturally occlude the plane.
- const nearBuildings=typeof metroBuildings!=='undefined'?metroBuildings:[];
+ const nearBuildings=[];
+ if(pos[1]<350){const i=Math.floor(pos[0]/METRO_CHUNK),j=Math.floor(pos[2]/METRO_CHUNK);for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){const chunk=metroChunks.get(x+','+z);if(chunk)nearBuildings.push(...chunk.buildings)}}
  if(pos[1]<350){for(const b of buildings){if(pos[0]>b.x-1&&pos[0]<b.x+b.w+1&&pos[2]>b.z-1&&pos[2]<b.z+b.d+1&&pos[1]>=(b.base||0)-1&&pos[1]<(b.base||0)+b.h+1)pos[1]=(b.base||0)+b.h+1.5}
  for(const b of nearBuildings){if(pos[0]<b.x-1||pos[0]>b.x+b.w+1||pos[2]<b.z-1||pos[2]>b.z+b.d+1)continue;for(const q of b.parts){if(pos[0]>q.x-1&&pos[0]<q.x+q.w+1&&pos[2]>q.z-1&&pos[2]<q.z+q.d+1&&pos[1]>=q.base-1&&pos[1]<q.base+q.h+1)pos[1]=q.base+q.h+1.5}}}
  const ahead=cameraMode===2?0:distance*.16;const aim=add(target,[Math.sin(heading)*ahead,distance*.05,Math.cos(heading)*ahead]);const look=unit(add(aim,mul(pos,-1)));
@@ -101,6 +102,13 @@ function terrainVisibilityClip(a){
  if(!plane)return 0;
  const [u,w,b]=plane,[x0,y0,x1,y1]=depthBounds(v),s=TERRAIN_DEPTH_STEP;
  if(x0>x1||y0>y1)return 0;
+ // Fast path: avoid clip path allocations for the common wholly visible face.
+ let blockedAny=false;
+ for(let j=y0;j<=y1&&!blockedAny;j++){const y=Math.min(H-.5,(j+.5)*s);for(let i=x0;i<=x1;i++){
+  const t=terrainSolid[j*terrainDepthW+i];if(!t)continue;
+  const x=Math.min(W-.5,(i+.5)*s),d=u*x+w*y+b;if(d>0&&t>d*1.012&&t-d>d*t){blockedAny=true;break}
+ }}
+ if(!blockedAny)return 0;
  let hidden=0,visible=0;const runs=[];
  for(let j=y0;j<=y1;j++){
   let start=-1;
