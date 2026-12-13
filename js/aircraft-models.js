@@ -31,13 +31,14 @@ for(let s of [-1,1]){
  slab(jetFaces,[[s*17.68,.75,-4.25],[s*18.05,3.0,-5.3],[s*18.1,3.0,-6.05],[s*17.82,.75,-6.1]],.12,'#295c83','#315b7a','#64849a');
  slab(jetFaces,[[s*.8,.18,-12.3],[s*6.8,.57,-16.5],[s*6.8,.57,-17.75],[s*.8,.18,-17.5]],.20,'#d5dee5','#a6b6c4','#8096a4');
  // Twin underwing turbofan nacelles with actual circular exhaust openings.
- const x=s*5.55,y=-1.20;
+ const x=s*5.55,y=-1.20,first=jetFaces.length;
  tube(jetFaces,[[x,y,-2.5,.76,.76],[x,y,-1.7,1.12,1.10],[x,y,1.8,1.31,1.25],[x,y,2.8,1.27,1.22],[x,y,3.0,1.05,1.02]],20,'#dfe8ed');
  tube(jetFaces,[[x,y,-2.52,.75,.75],[x,y,-2.72,.54,.54],[x,y,-2.40,.44,.44]],20,'#697984');
  disc(jetFaces,x,y,-2.43,.44,.44,'#202c36');
  disc(jetFaces,x,y,2.98,1.03,.99,'#27323d');
  disc(jetFaces,x,y,3.0,.27,.27,'#73818c');
  slab(jetFaces,[[x-.30,-.4,-.7],[x+.30,-.4,-.7],[x+.32,-.4,2.0],[x-.32,-.4,2.0]],.95,'#b1bfca','#8798a4','#9aaab8');
+ for(const f of jetFaces.slice(first))f.station=x;
 }
 // Vertical stabilizer, painted blue; two sides and a narrow leading edge.
 const fin=[[0,.5,-10.8],[0,6.5,-16.2],[0,6.5,-18.0],[0,.4,-18.2]];
@@ -81,7 +82,7 @@ for(const [x,z] of [[0,4.0],[-.8,-1.6],[.8,-1.6]]){
 }
 function fighterDynamic(includeEffects=true){
  const dst=[];
- for(const k of f16Surfaces){const angle=(k.kind==='tail'?controls.pitch*.25:controls.roll*k.side*.28)+p.flaps*.005;const outline=k.outline.map(v=>[v[0],v[1]+(v[2]-k.pivot)*Math.sin(angle),v[2]]);slab(dst,outline,.085,'#a3b2bd','#74828d','#788995')}
+ for(const k of f16Surfaces){const angle=(k.kind==='tail'?controls.pitch*controlHealth('elevator')*.25:controls.roll*controlHealth('aileron',k.side)*k.side*.28)+p.flaps*.005;const outline=k.outline.map(v=>[v[0],v[1]+(v[2]-k.pivot)*Math.sin(angle),v[2]]);slab(dst,outline,.085,'#a3b2bd','#74828d','#788995')}
  if(includeEffects&&!p.engineOut&&p.ab&&p.engine>.85){const len=(3+7*clamp((p.engine-.85)/.15,0,1))*(.88+.12*Math.sin(performance.now()*.035));tube(dst,[[0,0,-7.48-len,.025,.025],[0,0,-7.48-len*.5,.32,.34],[0,0,-7.48,.52,.54]],14,'rgba(255,126,44,.68)');tube(dst,[[0,0,-7.5-len*.6,.025,.025],[0,0,-7.5,.35,.37]],12,'rgba(165,206,255,.90)')}
  return dst;
 }
@@ -126,8 +127,8 @@ function drawAircraftShadow(){
 }
 function drawJet(){
  if(!p.broken&&!p.water)drawAircraftShadow();
- const faces=aircraftFaces({gear:p.gear,effects:true});
- const sorted=(p.broken?[]:damagedFaces(faces)).map(f=>{
+ const faces=p.broken?[]:aircraftFaces({gear:p.gear,effects:true});
+ const sorted=damagedFaces(faces).map(f=>{
   const world=clipSubmerged(f.v.map(modelWorld));if(world.length<3)return null;const view=gpuFrame?null:world.map(trans);
   let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);
   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
@@ -142,7 +143,7 @@ tube(concordeFaces,[[0,0,-30.8,.08,.08],[0,0,-26,.9,.95],[0,0,-20,1.45,1.5],[0,0
 for(const side of [-1,1]){
  const wing=[[side*1.1,0,20],[side*3,0,10],[side*6,0,0],[side*10,0,-9],[side*12.8,0,-17],[side*11.8,0,-20],[side*1.1,0,-20]];
  slab(concordeWingFaces,wing,.35,'#e6e9ed','#aab5bf','#a0aab3');
- for(const x of [side*4.1,side*6.1]){tube(concordeFaces,[[x,-.85,-20,.82,.8],[x,-.85,-8,.9,.85],[x,-.85,-4,.9,.8]],12,'#aab4bd');disc(concordeFaces,x,-.85,-20.1,.72,.7,'#333b42');disc(concordeFaces,x,-.85,-3.95,.73,.65,'#252e36')}
+ for(const x of [side*4.1,side*6.1]){const first=concordeFaces.length;tube(concordeFaces,[[x,-.85,-20,.82,.8],[x,-.85,-8,.9,.85],[x,-.85,-4,.9,.8]],12,'#aab4bd');disc(concordeFaces,x,-.85,-20.1,.72,.7,'#333b42');disc(concordeFaces,x,-.85,-3.95,.73,.65,'#252e36');for(const f of concordeFaces.slice(first))f.station=x}
  face(concordeFaces,[[side*.08,1,-14],[side*.08,7,-23],[side*.08,7,-27],[side*.08,1,-29]],'#e1e6eb');
  face(concordeFaces,[[side*.95,.8,23],[side*.75,1.05,25],[side*.55,.55,26],[side*.85,.35,24]],'#263d50');
 }

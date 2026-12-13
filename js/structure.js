@@ -20,40 +20,46 @@ function separateSection(faces,local,kick){
  (p.debris??=[]).push({center,faces:pieces,angle:0,angles:[0,0,0],fragment:true,radius,
   velocity:add(p.velocity,add(drift,kick)),spin:add(omega,mul(kick,.65)),restitution:.18,drag:.32});
 }
-function structureState(){
- p.wingIntegrity??={'-1':1,'1':1};p.wingDeformation??={'-1':0,'1':0};
- p.controlHealth??={aileronLeft:1,aileronRight:1,elevator:1,rudder:1};
- return p;
-}
 function controlHealth(kind,side=0){
- structureState();
  if(kind==='aileron')return p.controlHealth[side<0?'aileronLeft':'aileronRight'];
  return p.controlHealth[kind]??1;
 }
 function damageControl(kind,amount,side=0){
- structureState();const key=kind==='aileron'?(side<0?'aileronLeft':'aileronRight'):kind;
+ const key=kind==='aileron'?(side<0?'aileronLeft':'aileronRight'):kind;
  const old=p.controlHealth[key]??1;p.controlHealth[key]=clamp(old-amount,0,1);
- if(old>.45&&p.controlHealth[key]<=.45){p.ap=false;msg(key.replace(/([A-Z])/g,' $1').toUpperCase()+' DAMAGED — control authority reduced.');}
+ if(amount>0){p.initialGlide=null;p.ap=false}
+ if(old>.45&&p.controlHealth[key]<=.45){msg(key.replace(/([A-Z])/g,' $1').toUpperCase()+' DAMAGED — control authority reduced.');}
  return p.controlHealth[key];
 }
+// Integrity measures the surviving spar. Lost area is accounted for separately.
+function wingEfficiency(side){
+ const loss=p.wingLoss?.[side<0?0:1]||0;
+ return (1-loss)*(.55+.45*p.wingIntegrity[side]);
+}
 function damageWing(side,amount,reason='stress'){
- if(!side||p.wingCuts?.[side]!=null)return false;structureState();
- const key=String(side),old=p.wingIntegrity[key];p.wingIntegrity[key]=clamp(old-amount,0,1);
- p.wingDeformation[key]=clamp(p.wingDeformation[key]+amount*(fighter()?.55:.85),0,.42);
- p.structuralDamage=clamp(Math.max(p.structuralDamage||0,1-p.wingIntegrity[key])+.012*amount,0,1);
- if(old>.68&&p.wingIntegrity[key]<=.68)msg((side<0?'LEFT':'RIGHT')+' WING DAMAGED — reduce speed and G-load.');
- if(p.wingIntegrity[key]<=.18){const span=shadowDimensions[aircraft][0],cut=mix(span*.72,span*.28,clamp((.18-p.wingIntegrity[key])/.18,0,1));return shearWing(side,reason,[side*cut,0,0])}
- return false;
+ if(!side||amount<=0||!wingEfficiency(side))return false;
+ const health=p.wingIntegrity[side]=Math.max(0,p.wingIntegrity[side]-amount);
+ p.wingDeformation[side]=Math.min(.42,(1-health)*(fighter()?.55:.85));
+ p.ap=false;p.initialGlide=null;
+ if(health<=.68&&health+amount>.68)msg((side<0?'LEFT':'RIGHT')+' WING DAMAGED — reduce speed and G-load.');
+ if(health>.18)return false;
+ const {root,span}=wingLimits(),remaining=(p.wingCuts?.[side]??span)-root;
+ return shearWing(side,reason,[side*(remaining<(span-root)*.46?root:root+remaining*.44),0,0]);
 }
 function updateStructuralStress(dt,load,overspeed){
- if(p.ground||p.water||p.crashing||p.broken)return;structureState();
- const demand=Math.max(0,Math.abs(load)-(fighter()?7.4:concorde()?2.4:floatplane()?3.1:2.7))+Math.max(0,overspeed-.02)*(fighter()?3:5);
- if(demand<=0){p.fatigue=Math.max(0,(p.fatigue||0)-dt*.018);return}
- p.fatigue=clamp((p.fatigue||0)+demand*dt*.09,0,1.5);
- const side=Math.sign((p.rollRate||0)+controls.roll*12+p.slip*.08)||p.stallSide||1;
- const amount=demand*dt*(.0045+.012*Math.max(0,p.fatigue-.35));
- damageWing(side,amount,'aerodynamic overload');
- if(demand>1.6)damageControl(Math.abs(controls.roll)>.55?'aileron':'elevator',amount*.7,side);
+ if(p.ground||p.water||p.crashing||p.broken)return;
+ const limit=fighter()?7.4:concorde()?2.4:floatplane()?3.1:2.7;
+ const demand=Math.abs(load)/limit+Math.max(0,overspeed-.02)*2;
+ if(demand<.4)return;
+ const bias=clamp(p.rollRate*.0015+controls.roll*.1,-.25,.25);
+ for(const side of [-1,1]){
+  const strength=.43+.57*p.wingIntegrity[side];
+  const excess=Math.min(3,demand*(1-side*bias)/strength-1);
+  if(excess<=0||!wingEfficiency(side))continue;
+  const wear=dt*excess*(.022+.07*(1-strength));
+  damageWing(side,wear,'aerodynamic overload');
+  if(excess>.35)damageControl('aileron',wear*.6,side);
+ }
 }
 function breakSurface(section,contact){
  if(!section||p.lostTail?.[section])return;
@@ -61,7 +67,9 @@ function breakSurface(section,contact){
  if(!faces.length)return;
  (p.lostTail??={})[section]=true;
  const side=section==='fin'?0:section==='left'?-1:1;
- separateSection(faces,contact,add(mul(p.right,side*2),mul(p.up,1.2)));
+ const vertices=faces.flatMap(f=>f.v);
+ const center=vertices.reduce((a,v)=>add(a,mul(v,1/vertices.length)),[0,0,0]);
+ separateSection(faces,center,add(mul(p.right,side*2),mul(p.up,1.2)));
  if(section==='fin')damageControl('rudder',1);else damageControl('elevator',.55,side);
  p.ap=false;p.structuralDamage=clamp(p.structuralDamage+.1,0,1);
  p.pitchRate-=1;p.yawRate+=side*1.5;
@@ -71,7 +79,7 @@ function bentAirframe(faces){
  if(p.lostTail)faces=faces.filter(f=>!p.lostTail[tailSurface(f.v)]);
  const deform=p.wingDeformation;if(!p.dent&&!deform)return faces;
  return faces.map(f=>{
-  const wing=wingRegion(f.v),side=wing?Math.sign(f.v.reduce((s,v)=>s+v[0],0)):0,bend=deform?.[side]||0;
+  const wing=!f.station&&wingRegion(f.v),side=wing?Math.sign(f.v.reduce((s,v)=>s+v[0],0)):0,bend=deform?.[side]||0;
   if(!bend&&!p.dent?.point)return f;
   return {...f,v:f.v.map(([x,y,z])=>{
    if(p.dent){
@@ -134,7 +142,9 @@ function localImpact(hit){
  if(closing<.05)return true;
  if(hit.section){
   if(p.lostTail?.[hit.section])return true;
-  impactResponse(hit,'tail');breakSurface(hit.section,point);impactFX(modelWorld(point),p.velocity);return true
+  if(closing>8)breakSurface(hit.section,point);
+  else damageControl(hit.section==='fin'?'rudder':'elevator',closing*.09);
+  impactResponse(hit,'tail');impactFX(modelWorld(point),p.velocity);return true
  }
  if(hit.gear&&p.gear&&hit.name!=='mountain terrain'){
   const index=Math.abs(point[0])<.55?1:point[0]<0?0:2;
@@ -158,14 +168,16 @@ function localImpact(hit){
  return false;
 }
 function wingImpact(hit){
- if(impactContactSpeed(hit)<.05)return false;
- const incoming=p.velocity.slice(),count=p.debris?.length||0,closing=impactContactSpeed(hit);
- damageWing(hit.side,clamp(closing/42,.08,.72),'impact overload');
+ const closing=impactContactSpeed(hit);
+ if(closing<.05||!wingEfficiency(hit.side))return false;
+ const incoming=p.velocity.slice(),count=p.debris?.length||0;
  // Separate before applying the impulse so the fragment inherits its
  // pre-impact momentum; the surviving airframe receives the contact torque.
- const integrity=p.wingIntegrity?.[hit.side]??1;
- const fractured=closing>13||integrity<.32?shearWing(hit.side,hit.name,hit.contact):false;
- if(!fractured){const response=impactResponse(hit,'wing');impactFX(modelWorld(hit.contact),incoming);return response.changed}
+ if(closing>13)shearWing(hit.side,hit.name,hit.contact);
+ else{
+  damageControl('aileron',closing*.025,hit.side);
+  damageWing(hit.side,clamp(closing/35,.025,.45),'impact overload');
+ }
  const response=impactResponse(hit,'wing');
  if((p.debris?.length||0)>count&&response.changed){
   const d=p.debris.at(-1),n=response.normal,relative=add(d.velocity,mul(hit.surfaceVelocity||[0,0,0],-1)),vn=dot(relative,n);

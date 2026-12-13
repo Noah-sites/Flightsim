@@ -9,18 +9,21 @@ function recordFrame(){
  const frame={recordedMinutes:clock.minutes,recordedWeather:{...weather}};
  for(const k of Object.keys(p))if(p[k]===null||typeof p[k]!=='object')frame[k]=p[k];
  for(const k of ['forward','right','up','velocity','travel','wind','wingLoss'])if(p[k])frame[k]=p[k].slice();
- for(const k of ['wingCuts','lostTail','director','water','deck','initialGlide','bellySkid','log','dent'])if(p[k])frame[k]={...p[k]};
- for(const k of ['legs','engines'])if(p[k])frame[k]=p[k].map(v=>({...v}));
+ for(const k of ['wingCuts','wingIntegrity','wingDeformation','controlHealth','lostTail','director','water','deck','initialGlide','bellySkid','log','dent'])if(p[k])frame[k]={...p[k]};
+ if(p.legs)frame.legs=p.legs.map(v=>({...v,tires:v.tires?.map(t=>({...t}))}));
+ if(p.engines)frame.engines=p.engines.map(v=>({...v}));
+ if(p.groundMarks)frame.groundMarks=p.groundMarks.slice();
  const bits=p.debris||[],poses=new Float32Array(bits.length*6);
  bits.forEach((d,i)=>{poses.set(d.center,i*6);poses.set(d.angles||[0,0,d.angle],i*6+3)});
- const fx=(p.impactFX||[]).slice(-18).map(f=>({pos:f.pos.slice(),life:f.life,max:f.max,spark:f.spark}));
- const sample={frame,poses,fx,meshes:bits.map(d=>d.faces),controls:{...controls},navalTime,waterClock,navTarget};
+ const fx=(p.impactFX||[]).slice(-18).map(f=>({pos:f.pos.slice(),life:f.life,max:f.max,spark:f.spark,tireSmoke:f.tireSmoke,rubber:f.rubber}));
+ const damageFX=(p.damageFX||[]).slice(-24).map(f=>({pos:f.pos.slice(),size:f.size,life:f.life,max:f.max,fire:f.fire}));
+ const sample={frame,poses,fx,damageFX,meshes:bits.map(d=>d.faces),controls:{...controls},navalTime,waterClock,navTarget};
  tape.frames[tape.head]=sample;tape.head=(tape.head+1)%tape.frames.length;tape.count=Math.min(tape.count+1,tape.frames.length);
 }
 function tapeAt(i){return tape.frames[(tape.head+tape.frames.length-tape.count+i)%tape.frames.length]}
 function playbackPose(cursor){
  const i=Math.floor(cursor),a=tapeAt(i),b=tapeAt(Math.min(i+1,tape.count-1)),t=cursor-i;
- const state={...a.frame,ended:false,impactFX:a.fx};
+ const state={...a.frame,ended:false,impactFX:a.fx,damageFX:a.damageFX||[]};
  for(const key of ['x','y','z','v','vy'])state[key]=mix(a.frame[key],b.frame[key],t);
  for(const key of ['forward','up','right'])state[key]=unit(a.frame[key].map((v,j)=>mix(v,b.frame[key][j],t)));
  state.debris=a.meshes.map((faces,j)=>{

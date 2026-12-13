@@ -10,29 +10,38 @@ function gearLayout(){
    leg.faces.push(face);
    for(const v of face.v)if(v[1]<leg.low){leg.low=v[1];leg.point=v}
   }
-  for(const l of parts)l.tris=trianglesFrom(l.faces,'gear');
+  for(const l of parts){
+   l.tris=trianglesFrom(l.faces,'gear');
+   // Use the bottom center of each wheel represented in the model.
+   const [,y,z]=l.point;
+   l.contacts=aircraft==='737'?[l.side*3-.27,l.side*3+.27].map((u,i)=>[l.side?u:(i?.23:-.23),y,z]):
+    concorde()&&l.side?[[l.side*4,y,-10],[l.side*4,y,-9]]:
+    hornet()&&!l.side?[[0,y,4.83],[0,y,5.17]]:
+    [[l.side?l.side*(hornet()?1.26:concorde()?4:.8):0,y,l.side?(hornet()?-1.9:-1.6):concorde()?22:4]];
+  }
   gearSets.set(aircraft,parts);
  }
  return gearSets.get(aircraft);
 }
 function struts(){
- return p.legs??=gearLayout().map((part,i)=>({wear:0,compression:0,rate:0,lost:false,tires:Array.from({length:i===1?2:2},()=>({health:1,blown:false}))}));
+ return p.legs??=gearLayout().map(part=>({wear:0,compression:0,rate:0,lost:false,tires:part.contacts.map(()=>({health:1,blown:false}))}));
 }
-function tireState(){for(const l of struts())l.tires??=Array.from({length:2},()=>({health:1,blown:false}));return p.legs}
 function damageTire(legIndex,tireIndex,amount,reason='overload'){
- const leg=tireState()[legIndex],tire=leg?.tires?.[tireIndex];if(!tire||tire.blown||amount<=0)return false;
+ const leg=struts()[legIndex],tire=leg?.tires?.[tireIndex];if(leg?.lost||!tire||tire.blown||amount<=0)return false;
  tire.health=clamp(tire.health-amount,0,1);
+ p.tireDamage=Math.max(p.tireDamage||0,1-tire.health);
  if(tire.health>.05)return false;
- tire.health=0;tire.blown=true;p.ap=false;
- const part=gearLayout()[legIndex],at=modelWorld(part.point||[part.side,-profile().height,0]);
- for(let i=0;i<5;i++)(p.impactFX??=[]).push({pos:at.slice(),vel:add(mul(p.velocity,.08),[part.side*(i-2),1+i*.25,-1+i*.4]),life:.5+i*.08,max:.5+i*.08,spark:false,rubber:true});
- msg((legIndex===1?'NOSE':legIndex===0?'LEFT':'RIGHT')+' TIRE BLOWOUT — braking and directional control reduced.');
+ tire.health=0;tire.blown=true;p.tireDamage=1;p.ap=false;
+ const part=gearLayout()[legIndex],at=modelWorld(part.contacts[tireIndex]);
+ const fragments=p.impactFX??=[];
+ for(let i=0;i<5&&fragments.length<80;i++)fragments.push({pos:at.slice(),vel:add(mul(p.velocity,.08),[part.side*(i-2),1+i*.25,-1+i*.4]),life:.5+i*.08,max:.5+i*.08,spark:false,rubber:true});
+ msg((legIndex===1?'NOSE':legIndex===0?'LEFT':'RIGHT')+' TIRE BLOWOUT ('+reason+') — braking and directional control reduced.');
  return true;
 }
 function groundSurface(){
  const a=airportAt(p.x,p.z,0);let type='grass';
  if(a)type='asphalt';else if(Math.abs(Math.sin(p.x*.0017)+Math.cos(p.z*.0013))<.38)type='dirt';
- const wet=(precip||0)>.18;return {type,wet,key:wet?'wet '+type:type};
+ const wet=weather.rain>.18;return {type,wet,key:wet?'wet '+type:type};
 }
 function groundLevel(){const a=airportAt(p.x,p.z,1);return a?a.elev:terrainHeight(p.x,p.z)}
 function gearMesh(contact=false){
@@ -41,8 +50,17 @@ function gearMesh(contact=false){
  gearLayout().forEach((part,i)=>{
   const l=p.legs[i];if(l.lost)return;
   const source=contact?part.tris:part.faces;
-  if(l.compression<.001){out.push(...source);return}
-  for(const f of source)out.push({...f,v:f.v.map(([x,y,z])=>[x,y+l.compression*clamp((part.low+1.2-y)/.85,0,1),z])});
+  const flat=l.tires.some(t=>t.blown);
+  if(l.compression<.001&&!flat){out.push(...source);return}
+  for(const f of source){
+   const vertices=f.v.map(([x,y,z])=>{
+    const index=part.contacts.length===1?0:aircraft==='737'?+(x>part.side*3):+(z>(i===1?5:-9.5));
+    const offset=flat&&l.tires[index].blown?Math.max(0,part.low+.13-y):0;
+    return [x,y+offset+l.compression*clamp((part.low+1.2-y)/.85,0,1),z];
+   });
+   const result=contact?triangle(...vertices,'gear'):{...f,v:vertices};
+   if(result)out.push(result);
+  }
  });
  return out;
 }
@@ -70,7 +88,7 @@ function loadStruts(load){
   const share=clamp(1-(lowest[i]-min)/.6,0,1);
   const stress=load*share;
   l.rate=Math.min(5,stress*.55);l.wear=clamp(l.wear+Math.max(0,stress-3)*.065,0,1);
-  if(stress>4.2){const tire=stress+(i-1)*(p.tireSlip||0)*.08>5.7?0:1;damageTire(i,tire,clamp((stress-4.2)*.22,0,1),'landing load')}
+  if(stress>4.2){const tire=stress+(i-1)*(p.tireSlip||0)*.08>5.7?0:1;damageTire(i,tire%l.tires.length,clamp((stress-4.2)*.22,0,1),'landing load')}
   if(stress>=(i===1?8.8:9.5)||l.wear>=1)loseLeg(i,p.velocity);
  }
  p.gearWear=Math.max(...legs.map(l=>l.wear));
@@ -79,43 +97,92 @@ function loadStruts(load){
 function suspensionStep(dt){
  if(!p.legs&&!p.ground||floatplane()||p.bellySkid)return;
  const brake=p.brake||keys.wheelBrake||p.reverse,turn=controls.yaw*clamp(p.v/28,0,1);
+ const surface=p.ground&&!p.deck?groundSurface():{type:'asphalt'};
+ const rough=surface.type==='grass'?.035:surface.type==='dirt'?.06:0;
+ const floor=p.ground&&!p.deck?groundLevel():0;
  let sum=0;
  struts().forEach((l,i)=>{
   if(l.lost)return;
-  const surface=p.ground?groundSurface():{type:'asphalt'},rough=surface.type==='grass'?.035:surface.type==='dirt'?.06:0;
-  const bump=rough*Math.sin((p.x+p.z)*.16+i*2.1)*clamp(p.v/28,0,1);
+  let bump=0;
+  if(rough){
+   const [x,,z]=modelWorld(gearLayout()[i].point);
+   bump=clamp(terrainHeight(x,z)-floor,-.1,.1)+rough*Math.sin((x+z)*.16)*clamp(p.v/28,0,1);
+  }
   const target=p.ground?clamp(.07+bump+(brake&&p.v>1?(i===1?.08:-.02):0)-(i-1)*turn*.04-(i===1?p.pitch*.015:0),0,.22):0;
   l.rate+=((target-l.compression)*(surface.type==='asphalt'?190:145)-(surface.type==='asphalt'?17:13)*l.rate)*dt;
   l.compression=clamp(l.compression+l.rate*dt,0,.36);
   sum+=l.compression;
  });
  p.gearCompression=sum/3;
- if(p.ground&&!p.deck)p.y=groundLevel()-p.gearCompression;
+ if(p.ground&&!p.deck)p.y=floor-p.gearCompression;
+}
+function groundVelocity(){
+ const h=p.hd*rad,x=Math.sin(h),z=Math.cos(h),slip=p.tireSlip||0;
+ return [x*p.v+z*slip,0,z*p.v-x*slip];
+}
+function tireGrip(l){
+ if(l.lost)return 0;
+ let sum=0;for(const t of l.tires)sum+=t.blown?0:.7+.3*t.health;
+ return sum/l.tires.length;
 }
 function rollTires(dt,brake){
- // Lateral grip saturates under braking and varies by surface/tire condition.
- const surface=groundSurface(),surfaceGrip=surface.type==='asphalt'?(surface.wet?.58:1):surface.type==='grass'?.42:.31;
- const tires=tireState(),intact=tires.flatMap(l=>l.tires).filter(t=>!t.blown).length/tires.flatMap(l=>l.tires).length;
- const grip=(brake?3.1:5.8)*surfaceGrip*(.38+.62*intact);
- const slip=(p.tireSlip||0)-controls.yaw*Math.min(13,p.v*.25)*dt;
- p.tireSlip=slip-clamp(slip,-grip*dt,grip*dt);
+ const surface=groundSurface(),grip=(surface.type==='asphalt'?1:surface.type==='grass'?.42:.31)*(surface.wet?.58:1);
+ const legs=struts(),left=tireGrip(legs[0]),right=tireGrip(legs[2]),nose=tireGrip(legs[1]);
+ const intact=(left+right)*.5,limit=(brake?3.1:5.8)*grip*(.28+.6*intact+.12*nose);
+ const slip=p.tireSlip||0;
+ p.tireSlip=slip-clamp(slip,-limit*dt,limit*dt);
  p.skidding=Math.abs(p.tireSlip)>2;
- const imbalance=(tires[2].tires.filter(t=>t.blown).length-tires[0].tires.filter(t=>t.blown).length)/2;
- p.groundYawRate=mix(p.groundYawRate||0,imbalance*p.v*.16+p.tireSlip*p.v*.006,1-Math.exp(-dt*(surfaceGrip<.5?1.4:3.5)));
- if(p.skidding&&p.v>18){const side=p.tireSlip>0?2:0,which=Math.floor((p.log?.time||0)*7)%2;damageTire(side,which,dt*Math.abs(p.tireSlip)*.006,'skid')}
- if((p.skidding||brake&&p.v>12)&&p.ground){p.markClock=(p.markClock||0)+dt;if(p.markClock>.045){p.markClock=0;addGroundMark('skid',[p.x,p.y+.03,p.z],p.hd,clamp(Math.abs(p.tireSlip)/8+(brake?.25:0),.16,.78));}}
+ const skid=clamp((Math.abs(slip)-4)/12,0,1);
+ // A flat drags on its own side. Braking shifts yaw toward the intact main gear.
+ const moment=(left-right)*(.18-(brake?.64*grip:0))*p.v+slip*skid*clamp(p.v/22,0,3);
+ p.groundYawRate=mix(p.groundYawRate||0,clamp(moment,-68,68),1-Math.exp(-dt*2.8));
+ if(p.skidding&&p.v>18){
+  const i=slip>0?2:0,which=Math.floor(p.log.time*7)%legs[i].tires.length;
+  damageTire(i,which,dt*Math.abs(slip)*.006,'skid');
+ }
+ if((p.skidding||brake&&p.v>12||surface.type!=='asphalt'&&p.v>8)&&p.ground){
+  p.markClock=(p.markClock||0)+dt;
+  if(p.markClock>.045){
+   p.markClock=0;
+   for(const i of [0,2])if(!legs[i].lost){
+    const at=modelWorld(gearLayout()[i].contacts[0]);
+    at[1]=terrainHeight(at[0],at[2])+.21;
+    if(surface.type==='asphalt')addGroundMark('skid',at,p.hd,clamp(Math.abs(slip)/8+(brake?.25:0),.16,.78));
+    else if(!surface.wet)wheelPuff(at,false);
+   }
+  }
+ }
  const rolling=surface.type==='asphalt'?.12:surface.type==='grass'?.78:1.05;
- const braking=brake?(p.skidding?2:3.2)*surfaceGrip*intact:0;
- return rolling+Math.min(1.1,Math.abs(p.tireSlip)*.09)+braking+(p.reverse?1.5:0);
+ return rolling+(1-intact)*.38+Math.min(1.1,Math.abs(slip)*.09)+
+  (brake?(p.skidding?2:3.2)*grip*intact:0)+(p.reverse?1.5*(1-p.engineDamage):0);
 }
-function addGroundMark(type,pos,heading,intensity=.4){
- const marks=p.groundMarks??=[];marks.push({type,pos:pos.slice(),heading,intensity,age:0});if(marks.length>180)marks.splice(0,marks.length-180);
+// Immutable geometry lets replay frames share mark history.
+function addGroundMark(type,pos,heading,intensity){
+ if(p.deck||p.bellySkid?.deck)return;
+ const marks=p.groundMarks??=[],a=heading*rad,w=type==='scrape'?.16:.11;
+ const half=clamp(p.v*(type==='scrape'?.034:.026),.25,3);
+ const r=[Math.cos(a)*w,0,-Math.sin(a)*w],f=[Math.sin(a)*half,0,Math.cos(a)*half];
+ const start=add(pos,mul(f,-1)),end=add(pos,f),left=mul(r,-1);
+ marks.push({pos,v:[add(start,r),add(start,left),add(end,left),add(end,r)],color:'rgba(32,30,29,'+intensity*.76+')'});
+ if(marks.length>180)marks.shift();
 }
-function updateGroundEffects(dt){for(const m of p.groundMarks||[])m.age+=dt;if(p.groundMarks?.length>180)p.groundMarks.splice(0,p.groundMarks.length-180)}
 function drawGroundMarks(){
- for(const m of p.groundMarks||[]){if(Math.hypot(m.pos[0]-cam.x,m.pos[2]-cam.z)>1800)continue;const a=m.heading*rad,r=[Math.cos(a),0,-Math.sin(a)],f=[Math.sin(a),0,Math.cos(a)],w=m.type==='scrape'?.16:.09,l=m.type==='scrape'?.7:.48;
-  const color=m.type==='scrape'?'rgba(55,57,58,'+m.intensity*.72+')':'rgba(24,27,29,'+m.intensity*.62+')';poly([add(m.pos,add(mul(r,w),mul(f,l))),add(m.pos,add(mul(r,-w),mul(f,l))),add(m.pos,add(mul(r,-w),mul(f,-l))),add(m.pos,add(mul(r,w),mul(f,-l)))],color)}
+ for(const m of p.groundMarks||[])if(Math.hypot(m.pos[0]-cam.x,m.pos[2]-cam.z)<1800)poly(m.v,m.color);
+}
+function wheelPuff(pos,tireSmoke){
+ const fx=p.impactFX??=[];
+ for(let n=0;n<(tireSmoke?4:1)&&fx.length<80;n++){
+  const life=1.1+n*.12;
+  fx.push({pos:pos.slice(),vel:add(mul(p.velocity,.08),[n*.3-.4,.7+n*.18,-.8+n*.3]),life,max:life,tireSmoke});
+ }
 }
 function touchdownSmoke(){
- for(const [i,part] of gearLayout().entries()){if(struts()[i].lost)continue;const pos=modelWorld(part.point||[part.side,-profile().height,0]);for(let n=0;n<4;n++)(p.impactFX??=[]).push({pos:pos.slice(),vel:add(mul(p.velocity,.08),[part.side*(n-1.5)*.3,.7+n*.18,-.8+n*.3]),life:1.1+n*.12,max:1.1+n*.12,spark:false,tireSmoke:true});}
+ const legs=struts();
+ gearLayout().forEach((part,i)=>{
+  if(legs[i].lost)return;
+  for(const point of part.contacts){
+   const pos=modelWorld(point);
+   if(pos[1]<=groundLevel()+.36)wheelPuff(pos,true);
+  }
+ });
 }

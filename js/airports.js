@@ -38,17 +38,19 @@ function hardGearResponse(floor,relative=p.velocity,sideSpeed=0){
  const clearance=Math.max(wheelContactHeight(),bodyContactHeight());
  p.y=Math.max(p.y,floor+clearance+.13);
  const incoming=p.velocity.slice();
+ const station=gearLayout().reduce((best,leg)=>modelWorld(leg.point)[1]<modelWorld(best.point)[1]?leg:best);
  p.velocity[1]=clamp(sink*(snap?.12:.38),.65,4);
  p.velocity[0]*=snap?.91:.98;p.velocity[2]*=snap?.91:.98;
  p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];p.travel=unit(p.velocity);
  // Wheel contact location controls the direction of the bounce torque.
- const lowest=gearLayout().reduce((best,leg)=>{if(!leg.point)return best;return !best||modelWorld(leg.point)[1]<modelWorld(best)[1]?leg.point:best},null)||[0,-profile().height,0];
+ const lowest=station.point;
  p.pitchRate=clamp((p.pitchRate||0)+Math.min(9,load*.7)*clamp(lowest[2]/Math.max(1,shadowDimensions[aircraft][1]*.35),-1,1),-12,12);
  p.rollRate=clamp((p.rollRate||0)-Math.min(6,load*.45)*clamp(lowest[0]/Math.max(.5,shadowDimensions[aircraft][0]*.18),-1,1),-12,12);
  const cross=dot(p.velocity,p.right),grip=clamp(load*.16,0,.65);p.velocity=add(p.velocity,mul(p.right,-cross*grip));p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];p.travel=unit(p.velocity);
  p.ground=false;p.touch=false;p.initialGlide=null;p.rotationAssist=0;p.gearGroundResponse=true;p.bounced=true;
  p.gearCompression=snap?0:Math.min(.45,load*.065);
- impactFX([p.x,floor+.2,p.z],incoming);
+ const at=modelWorld(lowest);at[1]=floor+.12;
+ impactFX(at,incoming);
  msg(snap?'LANDING GEAR SNAPPED — prepare for a belly landing.':'HARD TOUCHDOWN — gear bounce; stabilize and flare.');
  return true;
 }
@@ -56,7 +58,7 @@ function hardGearResponse(floor,relative=p.velocity,sideSpeed=0){
 // a gear-up aircraft can legitimately have a negative reference height.
 let bellySupportKey='',bellySupportFlight=null,bellySupportVertices=[];
 function bellySupport(){
- const key=[aircraft,p.wingCuts?.[-1],p.wingCuts?.[1],p.wingsFolded,JSON.stringify(p.lostTail||{}),JSON.stringify(p.dent||{})].join(':');
+ const key=[aircraft,p.wingCuts?.[-1],p.wingCuts?.[1],p.wingDeformation?.[-1],p.wingDeformation?.[1],p.wingsFolded,JSON.stringify(p.lostTail||{}),JSON.stringify(p.dent||{})].join(':');
  if(p!==bellySupportFlight||key!==bellySupportKey){
   bellySupportFlight=p;bellySupportKey=key;
   const unique=new Map();
@@ -91,14 +93,18 @@ function bellyImpact(floor,s,point,initial=false){
   p.rollRate=clamp(p.rollRate-clamp(sink*point[0]/(span*span)*65,-16,16),-26,26);
   p.yawRate=clamp(p.yawRate+clamp(point[0]*sink*.16,-8,8),-12,12);
   p.structuralDamage=clamp(p.structuralDamage+sink*.032+Math.abs(p.roll)*.003,0,1);
-  damageAll(sink*.035);
+  if(fighter()||!engineContact(point))damageAll(sink*.035);
   s.bounces=(s.bounces||0)+1;s.contact=false;p.gearGroundResponse=true;
   impactFX(modelWorld(point),incoming);
   if(sink>7.5&&Math.abs(point[0])>span*.65)shearWing(Math.sign(point[0]),'runway impact',point);
   msg('BELLY IMPACT — bouncing and scraping. Keep the wings level.');
  }else{
   p.velocity[1]=Math.max(0,p.velocity[1]);s.contact=true;
-  if(initial){p.structuralDamage=clamp(p.structuralDamage+.025,0,1);damageAll(.12);impactFX(modelWorld(point),p.velocity)}
+  if(initial){
+   p.structuralDamage=clamp(p.structuralDamage+.025,0,1);
+   if(fighter()||!engineContact(point))damageAll(.12);
+   impactFX(modelWorld(point),p.velocity);
+  }
  }
  if(p.structuralDamage>=.98)return bellyCrash('airframe failed during belly landing');
  return true;
@@ -142,12 +148,13 @@ function updateBellySlide(dt,framePad){
   const was=s.contact;p.y=height;
   if(!bellyImpact(floor,s,support.point,false)||!p.bellySkid)return;
   if(s.contact){
-   const braking=airportAt(p.x,p.z,1)||s.deck?4.8:7.2;
+   const surface=groundSurface();
+   const braking=(s.deck||surface.type==='asphalt'?4.8:surface.type==='grass'?6.4:7.2)*(surface.wet?.78:1);
    const loss=Math.max(0,1-braking*dt/Math.max(.01,speed));
    p.velocity[0]=(p.velocity[0]-vx)*loss+vx;p.velocity[2]=(p.velocity[2]-vz)*loss+vz;
    const lateral=dot(p.velocity,p.right);p.yawRate=clamp(p.yawRate+lateral*dt*.15,-12,12);
    p.structuralDamage=clamp(p.structuralDamage+speed*dt*.000065,0,1);
-   s.spark+=dt;if((!was||s.spark>.065)&&speed>3){s.spark=0;const at=modelWorld(support.point);scrapeSparks(at,p.velocity);addGroundMark('scrape',[at[0],floor+.025,at[2]],p.hd,clamp(speed/70,.2,.9))}
+   s.spark+=dt;if((!was||s.spark>.065)&&speed>3){s.spark=0;const at=modelWorld(support.point);scrapeSparks(at,p.velocity);addGroundMark('scrape',[at[0],floor+.21,at[2]],p.hd,clamp(speed/70,.2,.9))}
    if(speed<.65&&Math.abs(p.pitchRate)+Math.abs(p.rollRate)<1.8){s.stopped=true;p.velocity=[vx,0,vz];p.v=0;p.vy=0;finish('Aircraft stopped after emergency belly landing.');return}
   }
  }else s.contact=false;
@@ -167,9 +174,12 @@ function runwayContact(dt){
  if(p.y+p.velocity[1]*dt>contact||p.y<a.elev-5)return false;
  const hd=Math.abs(((p.hd-a.hd+540)%360)-180),sink=-p.velocity[1],ias=airData(p.y,p.v).ias;
  if(wheel&&bodyY>wheelY+.02&&Math.abs(p.roll)>=8&&Math.abs(p.roll)<32&&sink<8){
-  const side=Math.sign(p.roll)||1,span=shadowDimensions[aircraft][0],point=[side*span*.82,-profile().height*.65,0],incoming=p.velocity.slice();
+  const {point,height}=bellySupport(),side=Math.sign(point[0])||Math.sign(p.roll),incoming=p.velocity.slice();
+  p.y=Math.max(p.y,a.elev+height);
   damageWing(side,clamp((Math.abs(p.roll)-7)*.018+sink*.025,.08,.42),'runway scrape');
-  if(!fighter()&&!floatplane())engineContact([side*(fighter()?1:Math.min(span*.42,6)),-1,0]);
+  if(!fighter()&&Math.abs(point[0])<7)engineContact(point);
+  const at=modelWorld(point);
+  addGroundMark('scrape',[at[0],a.elev+.21,at[2]],p.hd,.8);
   p.rollRate-=side*clamp(3+sink*.65,3,9);p.velocity[1]=Math.max(.45,sink*.24);p.ground=false;p.touch=false;p.gearGroundResponse=true;p.bounced=true;
   scrapeSparks(modelWorld(point),incoming);impactFX(modelWorld(point),incoming);msg('WING / NACELLE SCRAPE — aircraft rebounding; level the wings.');return true;
  }
@@ -180,7 +190,7 @@ function runwayContact(dt){
   p.pitchRate=Math.min(p.pitchRate,-2);
   rotateLocal(-clamp((scrape+.05)/arm/rad,.25,3),0,0);
   p.y=Math.max(p.y,a.elev+bodyContactHeight());p.tailContact=true;
-  if(!p.scraped){impactFX(modelWorld([0,0,-arm]),p.velocity);p.scraped=true;msg('Tail scrape — ease the nose down.')}
+  if(!p.scraped){const at=modelWorld(bellySupport().point);impactFX(at,p.velocity);addGroundMark('scrape',[at[0],a.elev+.21,at[2]],p.hd,.56);p.scraped=true;msg('Tail scrape — ease the nose down.')}
   return true;
  }
  recordContact(a.code,p.velocity,hd,...airportLocal(a,x,z),Math.min(300,a.length*.16));
@@ -189,8 +199,8 @@ function runwayContact(dt){
  if(sink>2.8||ias>=profile().landingMax||Math.abs(p.roll)>12||hd>15){
   return hardGearResponse(a.elev,p.velocity,Math.sin(hd*rad)*p.v+Math.abs(p.roll)*.45+Math.max(0,ias-profile().landingMax)*.5);
  }
- loadStruts(sink);p.tireSlip=dot(p.velocity,p.right);touchdownSmoke();
- p.y=a.elev;p.groundAirport=a.id;p.ap=false;p.ground=true;p.touch=true;p.initialGlide=null;p.gearCompression=clamp(sink*.08,0,.45);orient(p.hd,0);p.vy=0;p.velocity=mul(p.forward,p.v);p.th=p.engine=0;$('throttle').value=0;msg('Touchdown — '+a.name+' · '+Math.round(sink*196.85)+' ft/min. Brake to stop.');return true;
+ loadStruts(sink);p.tireSlip=dot(p.velocity,p.right);p.v=Math.max(0,dot(p.velocity,[Math.sin(p.hd*rad),0,Math.cos(p.hd*rad)]));touchdownSmoke();
+ p.y=a.elev;p.groundAirport=a.id;p.ap=false;p.ground=true;p.touch=true;p.initialGlide=null;p.gearCompression=clamp(sink*.08,0,.45);orient(p.hd,0);p.vy=0;p.velocity=groundVelocity();p.th=p.engine=0;$('throttle').value=0;msg('Touchdown — '+a.name+' · '+Math.round(sink*196.85)+' ft/min. Brake to stop.');return true;
 }
 function airportCollisionTerrain(previous,next){
  if(rocket()||floatplane())return false;

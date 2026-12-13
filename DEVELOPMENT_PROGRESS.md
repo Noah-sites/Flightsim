@@ -84,10 +84,74 @@ Contact impulses change linear and angular velocity using surface normal, local 
 Per-side wing integrity now accumulates impact and aerodynamic fatigue, deforms the attached mesh, reduces lift/control authority and separates only after progressive failure or a severe strike. Ailerons, elevator and rudder have independent health. Detached sections use geometry-derived radii, inherited rigid-body velocity and bounded spin; collision meshes continue to clip at the original clean fracture line. Existing impulse response remains the source of post-contact linear and angular momentum.
 
 ## v0.12.4 — ground physics
-Each strut now owns two independently damageable tires. Tire loss, surface moisture, grass/dirt friction, braking and lateral slip feed directional control and ground-loop behavior. Suspension receives bounded terrain roughness input, runway excursions continue onto deformable surfaces, and banked abnormal touchdowns can scrape a wing or nacelle, damage the local structure and rebound without locking to the runway. Belly landing remains impulse/gravity driven.
+Initially each strut owned two independently damageable tires. The integration pass in v0.12.7 matches each strut to the model's wheel count. Tire loss, surface moisture, grass/dirt friction, braking and lateral slip feed directional control and ground-loop behavior. Suspension receives bounded terrain roughness input, runway excursions continue onto deformable surfaces, and banked abnormal touchdowns can scrape a wing or nacelle, damage the local structure and rebound without locking to the runway. Belly landing remains impulse/gravity driven.
 
 ## v0.12.5 — advanced flight dynamics
 Per-aircraft tuning now controls angular inertia, static stability, rudder authority, critical angle, post-stall lift, wing drop and spin rates. Lift decays after the critical angle instead of remaining clamped; opposite rudder plus forward stick accelerates spin recovery. Wing health/loss produces asymmetric roll, yaw and drag. Engine-out yaw accounts for engine station, airspeed and the different multi-engine layouts. Translational velocity remains inertial while attitude changes, preventing orientation changes from rotating momentum.
 
 ## v0.12.6 — effects
 Damaged engines emit persistent world-space smoke and localized fire, with burning engines gradually worsening instead of producing a camera-relative decoration. Touchdown smoke, tire fragments, sparks, bounded skid marks and belly/airframe scrape marks originate at the physical wheel or support point. Particle pools are capped, old ground marks are evicted, and render distance culling keeps distant effects cheap. The effects channel now distinguishes rolling, scraping/skidding and engine-fire texture.
+
+## v0.12.7 — Optimization and regression audit
+
+### Starting point and workflow
+
+Verified main at 3dbf749 (v0.12.2). The existing 120 Hz update, clipped airframe, impulse response, separate runway, water and carrier solvers, and shared Canvas/WebGL scene were retained. The main integration risks were counting lost lift twice, leaving contacts on detached components and sharing mutable damage state across replay frames. The original renderer and collision system also repeatedly processed damaged geometry.
+
+The four implementation commits were 0fe2901, c8ba773, 44ff91c and e5f98ce. Those waves received syntax and diff checks before publication. Functional browser coverage for all four came together during v0.12.7. The original flight and integration assertions were retained. Baseline timings below were collected retrospectively from a clean v0.12.2 checkout using the same profiling script as the candidate.
+
+### Integration fixes and tradeoffs
+
+- A small 737 tip strike was treated as destruction of the spar and generated excessive roll. Area lost at the clean clipping plane and integrity of the remaining spar now contribute separately. Removed nacelles stop generating thrust, contacts and new smoke. Water probes respect the cut. Mesh reuse is keyed to geometry and damage state.
+- Concorde bounced at 2.92 m/s in the existing flare test. Adjusting pitch inertia from 3.1 to 2.4 brought the sink rate to 2.74 m/s under the unchanged 2.8 m/s threshold.
+- Corrected the direction of the braking moment after a blowout, matched single and paired tires to the model, and kept lateral velocity at liftoff. Suspension samples rough ground at the struts. Fire damage feeds the same engine health used for thrust and instrumentation. Idle allows the fire to die out. Replay snapshots preserve tire state and share immutable ground marks.
+- Startup work centered on metro generation and collision tree construction. Reduced the building and road candidates, merged bounds in place and skipped narrow collision work where there are no nearby obstacles. Detailed debris support tests run close to the ground. The scene flush remains expensive. At the 5 km setting, low buildings switch to the existing distant silhouette beyond 2.5 km instead of 3.3 km. Their physical collision geometry is unchanged. No new runtime dependencies.
+
+### Paired benchmarks
+
+Milliseconds, lower is better. Three fresh browser runs per version, alternating order within pairs. Reported values are medians of run medians. Chromium 158, headless SwiftShader WebGL 2, local HTTP, 1180 × 940 viewport, balanced 990 × 600 canvas, 737 approach. Three warmups per timed loop, then nine samples for Canvas, damage and breakup, seven for WebGL and fifteen for the other physics loops. Load uses one navigation per run. Step timings include reset, collision checks and replay sampling. Draw time measures synchronous CPU work including compositing. GPU completion and device frame rates require separate measurements.
+
+| Workload | v0.12.2 | v0.12.7 |
+|---|---:|---:|
+| Navigation to load event | 847 | 734 |
+| Canvas draw at 5 km | 14.6 | 13.8 |
+| Canvas draw at Auto | 64.8 | 69.0 |
+| WebGL draw at 5 km | 33.2 | 35.9 |
+| Free flight, 120 steps | 2.2 | 2.6 |
+| Approach, 120 steps | 2.7 | 2.9 |
+| Ground roll, 120 steps | 6.6 | 1.3 |
+| 100 repeated damaged mesh requests | 17.5 | 2.6 |
+| Breakup and 120 steps | 16.6 | 8.3 |
+
+Startup fell 13%, ground roll 80%, repeated mesh work 85% and breakup cost 50%. Auto Canvas increased 6.5% and 5 km WebGL increased 8.1%. WebGL run medians overlapped at 24.8–36.3 ms before and 32.6–36.2 ms after. Small differences are sensitive to host load. WebGL submitted 32,984 → 28,374 triangles, 78 draws and one upload in both runs. Runtime JS grew from 301,327 to 318,730 bytes. World counts matched at 27 registered landmarks plus the separately modeled arch, 22,511 static collision triangles, 13,614 metro buildings, 876 disconnected roads removed and four airports.
+
+### Browser results
+
+| Coverage | Observed result |
+|---|---|
+| Takeoffs and approaches | All five departures passed, including Beaver on water. First touchdown speeds downward were 2.2, 2.7, 1.7 and 2.0 m/s for the 737, Concorde, F-16 and Hornet. No scripted flare bounced. Four airport contact checks and Hornet catapult launch passed. |
+| Damage and control | Each aircraft retained inertial velocity after a rapid attitude change, flew with a deformed wing and damaged controls, then passed isolated spar overload and complete wing loss checks. No residual lift or attached wing contacts at root loss. Mirrored F-16 impact torque, tail separation, gliding and engine-out handling passed. |
+| Stalls and recovery | Each aircraft entered a high-angle departure under pro-spin input. Opposite rudder and unloading, followed by neutral controls and power, reduced departure below 0.10 and stall level below 0.18. |
+| Ground | 737 at 50 m/s produced 3.32 m/s² dry braking, 1.98 wet and 2.62 with one tire blown. Asymmetric yaw, grass excursion, dirt selection and banked wing scrape passed. An 18° bank scrape rebounded at about 0.48 m/s. Gear bounce, belly stops and severe impact cases passed. |
+| Effects and replay | Checked engine fire progression, reduced power, idle cooldown, audio graph, damaged Canvas and WebGL scenes, bounded fragments (64), marks (180) and engine particles (120). Tire and effect snapshots, replay wrap, camera switching, restoration, saved reports and clean reset passed. |
+| Navigation and world | Autopilot holds and manual overrides, minimap, five weather presets across four times of day, lighting, rocket launch, staging, orbital map and an injected high-altitude scene passed. |
+| Real-time layout | Chromium desktop 1440 × 960 and touch emulation at 1024 × 768, 390 × 844 and 844 × 390 passed camera, minimap, fullscreen entry, controls, canvas bounds and exit checks. Exercised keyboard and reset on desktop and touch button mapping on mobile. |
+
+After forced garbage collection, JS heap was 46.64 MB at startup. Five simulated minutes of autopilot with replay each minute measured 49.62, 50.25, 50.53, 50.56 and 50.72 MB. The replay buffer stayed at 901 samples. After 5, 10 and 15 damage, crash and replay cycles, heap measured 49.60, 49.68 and 49.72 MB. Reset cleared replay and effects and left 48.59 MB. This short run cannot exclude longer-term leaks or measure GPU memory.
+
+From the repository root with Python Playwright installed and CHROME set to the Chromium executable, run
+
+    python tests/browser.py bench tests/realism.js tests/integration.js
+    python tests/browser.py profile
+    python tests/browser.py soak
+    python tests/layout.py
+
+For comparison, run the v0.12.7 browser.py by absolute path with the profile argument from a second checkout at 3dbf749.
+
+### Assessment and v0.13.0 priorities
+
+Damage progression now gives the pilot a chance to unload a weakened wing. Tire loss, wet braking and sideslip make a runway excursion harder to arrest. Scripted landings remain achievable. The model uses tuned aerodynamic and structural approximations, procedural ground types and a separate carrier solver. Replay samples only a subset of transient particles. Hardware gamepads, physical iPad Safari, hardware GPU timings, perceived sound mix, carrier arrest, full orbital insertion and individual flybys of every landmark remain unverified.
+
+1. Profile scene submission and Auto distance on physical iPad and desktop GPUs. Target the measured draw regressions and inspect silhouette transitions.
+2. Add repeatable crosswind, asymmetric braking, engine fire and damaged approach scenarios with pilot feedback on recovery difficulty and sound.
+3. Calibrate post-stall and surface coefficients against reference performance, automate carrier recovery and orbital insertion, and extend the soak test to hour-long flights.

@@ -25,6 +25,34 @@ with sync_playwright() as pw:
   for(let d of renderDistanceOptions){renderDistance=d;out[d]=bench(draw,7)}
   renderDistance='auto';out.physics=bench(()=>{reset('free');runSteps(120)},11);
   out.approach=bench(()=>{reset('landing');runSteps(120)},11);return out}"""),flush=True)
+ if 'soak' in sys.argv:
+  cdp=tab.context.new_cdp_session(tab)
+  def heap(label):
+   cdp.send('HeapProfiler.collectGarbage')
+   print(label,round(cdp.send('Runtime.getHeapUsage')['usedSize']/1e6,2),ev('tape.count'),flush=True)
+  ev("renderDistance='5000';reset('free');toggleDirector();runSteps(8)")
+  heap('startup')
+  for i in range(5):
+   ev("runSteps(7200);enterReplay();chooseFrame(300);drawReplay(0);leaveReplay()")
+   assert ev("tape.count===901 && p.ap && !p.crashing")
+   heap('minute '+str(i+1))
+  for i in range(3):
+   ev("""()=>{for(let j=0;j<5;j++){
+    reset('free');damageEngine(0,.9);runSteps(360);p.y=18;crash('test');runSteps(480);
+    enterReplay();chooseFrame(60);drawReplay(0);leaveReplay();
+   }}""")
+   heap('crashes '+str((i+1)*5))
+  ev("reset('free');draw()")
+  assert ev("!tape.count && !p.debris && !p.damageFX && !p.groundMarks")
+  heap('reset')
+  assert not errors,errors
+  b.close()
+  sys.exit(0)
+ if 'profile' in sys.argv:
+  from pathlib import Path
+  print(ev('()=>{'+Path(__file__).with_name('profile.js').read_text()+'}'),flush=True)
+  b.close()
+  sys.exit(0)
  tab.mouse.click(200,300)
  ev('unlockAudio()')
  tab.wait_for_function("boomAudio?.state==='running'",polling=50,timeout=3000)

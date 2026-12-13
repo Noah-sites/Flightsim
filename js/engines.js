@@ -22,51 +22,63 @@ function damageEngine(i,amount){
  p.engineDamage=1-p.engines.reduce((s,e)=>s+e.health,0)/p.engines.length;
 }
 function damageAll(amount){p.engines.forEach((e,i)=>damageEngine(i,amount))}
-function engineYaw(){
+function engineYaw(ias){
+ if(!p.engineDamage||p.engines.length===1)return 0;
  let torque=0;
  for(const e of p.engines)torque+=e.x*(1-e.health);
- const airflow=clamp(airData(Math.max(0,p.y),Math.max(0,p.v)).ias/85,.25,1.2);
+ const airflow=clamp((ias??airData(p.y,p.v).ias)/85,.25,1.2);
  return torque*p.engine*(hornet()?1.75:concorde()?.38:.78)/Math.max(1,p.engines.length/2)/Math.sqrt(airflow);
 }
 function engineContact([x,y,z]){
  const zone=concorde()?[-12,9]:floatplane()?[3.5,1.6]:fighter()?[-5,4]:[0,3.5];
  if(Math.abs(z-zone[0])>zone[1]||Math.abs(y+(fighter()||floatplane()?0:1))>1.6)return false;
- const i=p.engines.findIndex(e=>Math.abs(e.x-x)<(fighter()?.8:1.45));
+ const i=p.engines.findIndex(e=>!e.detached&&Math.abs(e.x-x)<(fighter()?.8:1.45));
  if(i<0)return false;
  damageEngine(i,clamp(p.v/65,.12,1));return true;
 }
 function powerReadout(){
- return p.engines.map((e,i)=>'E'+(i+1)+' '+(e.health?Math.round(p.engine*e.health*100)+'%':'OUT')).join('   ');
+ return p.engines.map((e,i)=>'E'+(i+1)+' '+ (e.detached?'LOST':e.fire?'FIRE':e.health?Math.round(p.engine*e.health*100)+'%':'OUT')).join('   ');
 }
-function drawEngineDamage(){
- if(!external||p.broken||!p.engineDamage)return;
- for(const e of p.engines){
-  if(e.health>.7)continue;
-  const at=modelWorld([e.x,fighter()?0:-.8,concorde()?-20:floatplane()?3:fighter()?-8:-3]);
-  for(let i=0;i<7;i++){
-   const age=(waterClock*1.5+i/7)%1;
-   const q=trans(add(at,add(mul(p.travel,-age*Math.min(42,p.v*.36)),[0,age*3,0])));
-   if(q[2]<2)continue;
-   ctx.fillStyle='rgba(75,80,87,'+(.36*(1-age)*(1-e.health))+')';
-   ctx.beginPath();ctx.arc(...proj(q),Math.min(55,F*(.35+age*2)/q[2]),0,Math.PI*2);ctx.fill();
-  }
- }
+function engineWorld(e){
+ const [y,z]=concorde()?[-.85,-20.1]:floatplane()?[0,3.6]:hornet()?[-.08,-9.16]:fighter()?[0,-7.42]:[-1.2,-2.72];
+ return modelWorld([e.x,y,z]);
 }
-function engineWorld(e){return modelWorld([e.x,fighter()?0:-.8,concorde()?-20:floatplane()?3:fighter()?-8:-3])}
 function updateDamageEffects(dt){
- if(rocket()||!p.engines)return;const fx=p.damageFX??=[],far=typeof cam==='object'&&Math.hypot(cam.x-p.x,cam.z-p.z)>4500;
- for(let i=0;i<p.engines.length;i++){
-  const e=p.engines[i];if(e.health>.72&&!e.fire)continue;
-  e.fxClock=(e.fxClock||0)+dt;const rate=far?.24:e.fire?.025:.06;
-  while(e.fxClock>=rate&&fx.length<120){e.fxClock-=rate;const pos=engineWorld(e),fire=e.fire&&Math.random()<.42;
-   fx.push({pos,vel:add(mul(p.velocity,.12),[Math.sin((p.log?.time||0)*17+i)*.5,fire?1.8:.7,Math.cos((p.log?.time||0)*11+i)*.5]),life:fire?.42:2.8,max:fire?.42:2.8,fire,size:fire?.24:.42});
+ if(!p.engineDamage&&!p.damageFX?.length)return;
+ const fx=p.damageFX??=[],sparse=weather.reduced||Math.hypot(cam.x-p.x,cam.z-p.z)>250;
+ for(let i=0;i<p.engines.length&&!p.broken;i++){
+  const e=p.engines[i];
+  if(e.detached||e.health>.76&&!e.fire)continue;
+  if(e.fire){
+   e.cooling=p.engine<.08?(e.cooling||0)+dt:0;
+   if(p.water||e.cooling>5)e.fire=false;
+   else{
+    damageEngine(i,dt*.005);
+    p.structuralDamage=Math.min(1,p.structuralDamage+dt*.002);
+    if(p.structuralDamage>=1&&!p.crashing)crash('engine fire compromised the airframe');
+   }
   }
-  if(e.fire&&!p.crashing){e.health=Math.max(0,e.health-dt*.0022);p.structuralDamage=clamp(p.structuralDamage+dt*.0007,0,1);if(e.health<=0&&p.structuralDamage>.92)crash('engine fire compromised the airframe')}
+  if(p.water)continue;
+  const rate=(sparse?2:1)*(e.fire?.035:.075)*Math.max(1,p.engines.length/2);
+  e.fxClock=(e.fxClock||0)+dt;
+  if(e.fxClock<rate)continue;
+  e.fxClock%=rate;
+  if(fx.length>=120)continue;
+  const phase=p.log.time*17+i,fire=e.fire&&Math.sin(phase*3)>.15;
+  const life=fire?.36:2.8,wind=p.wind||[0,0,0];
+  fx.push({pos:engineWorld(e),vel:add(mul(p.velocity,fire?.68:.12),
+   [wind[0]+Math.sin(phase)*.5,fire?1.8:.7,wind[2]+Math.cos(phase)*.5]),life,max:life,fire,size:fire?.32:.48});
  }
- for(const f of fx){f.life-=dt;f.pos=add(f.pos,mul(f.vel,dt));f.vel[1]+=dt*(f.fire?1.2:.45);f.vel=mul(f.vel,Math.exp(-dt*.22));f.size+=dt*(f.fire?.55:1.7)}
- let n=0;for(const f of fx)if(f.life>0)fx[n++]=f;fx.length=n;
+ let n=0;
+ const damp=Math.exp(-dt*.22);
+ for(const f of fx){
+  if((f.life-=dt)<=0)continue;
+  for(let i=0;i<3;i++){f.pos[i]+=f.vel[i]*dt;f.vel[i]*=damp}
+  f.vel[1]+=dt*(f.fire?1.2:.45);f.size+=dt*(f.fire?.55:1.7);
+  fx[n++]=f;
+ }
+ fx.length=n;
 }
 function drawPersistentDamageFX(){
  for(const f of p.damageFX||[]){if(Math.hypot(f.pos[0]-cam.x,f.pos[2]-cam.z)>2600)continue;const q=trans(f.pos);if(q[2]<2)continue;const r=Math.min(64,F*f.size/q[2]),a=clamp(f.life/f.max,0,1);ctx.globalAlpha=(f.fire?.82:.34)*a;ctx.fillStyle=f.fire?'#ff8a35':'#42484c';ctx.beginPath();ctx.arc(...proj(q),Math.max(1,r),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
 }
-function extinguishEngineFires(){for(const e of p.engines||[])if(e.fire&&(p.engine<.05||e.health<=0))e.fire=false}

@@ -4,7 +4,7 @@ function metroHash(i,j,s=0){return terrainHash(i+Math.imul(s,92821),j+Math.imul(
 function metroLand(x,z){return !airportReserved(x,z)&&!metroBay(x,z)&&bayDistance(x,z)>35&&Math.hypot(x-700,z+900)>275&&!(Math.abs(x)<560&&z>-500&&z<3450)}
 function metroLotAllowed(x,z,w,d,h){
  const samples=[[x,z],[x+w,z],[x,z+d],[x+w,z+d],[x+w/2,z+d/2]];
- return !buildings.some(q=>x<q.x+q.w+8&&x+w>q.x-8&&z<q.z+q.d+8&&z+d>q.z-8)&&samples.every(([a,b])=>metroLand(a,b)&&metroAirportClear(a,b,h)&&!scenerySites.some(s=>Math.hypot(a-s.x,b-s.z)<s.r+12)&&waterAt(a,b)===null);
+ return !buildings.some(q=>x<q.x+q.w+8&&x+w>q.x-8&&z<q.z+q.d+8&&z+d>q.z-8)&&samples.every(([a,b])=>metroLand(a,b)&&metroAirportClear(a,b,h)&&!scenerySites.some(s=>(a-s.x)**2+(b-s.z)**2<(s.r+12)**2)&&waterAt(a,b)===null);
 }
 function metroChunk(i,j){const key=i+','+j;if(!metroChunks.has(key))metroChunks.set(key,{i,j,x:i*METRO_CHUNK,z:j*METRO_CHUNK,roads:[],lots:[],buildings:[]});return metroChunks.get(key)}
 function metroBlock(i,j){
@@ -17,6 +17,8 @@ const metroBlocks=[];
 for(let i=-75;i<76;i++)for(let j=-65;j<93;j++){const b=metroBlock(i,j);if(b)metroBlocks.push(b)}
 
 function segmentBox(x,z,x2,z2,b,pad=0){
+ if(Math.max(x,x2)<b.x-pad||Math.min(x,x2)>b.x+b.w+pad||
+    Math.max(z,z2)<b.z-pad||Math.min(z,z2)>b.z+b.d+pad)return false;
  let lo=0,hi=1;
  for(const [p,d,min,max] of [[x,x2-x,b.x-pad,b.x+b.w+pad],[z,z2-z,b.z-pad,b.z+b.d+pad]]){
   if(Math.abs(d)<1e-9){if(p<min||p>max)return false;continue}
@@ -28,7 +30,7 @@ function metroRoad(x,z,x2,z2,w,color='#626b70',access=false){
  const len=Math.hypot(x2-x,z2-z)||1,dx=-(z2-z)/len*w/2,dz=(x2-x)/len*w/2;
  const v=[[x+dx,z+dz],[x2+dx,z2+dz],[x2-dx,z2-dz],[x-dx,z-dz]];
  const samples=[...v,[(x+x2)/2,(z+z2)/2]];
- if(!samples.every(([a,b])=>(access||metroLand(a,b))&&waterAt(a,b)===null&&!scenerySites.some(s=>s.name&&s.style!=='bridge'&&s.style!=='harbor'&&Math.hypot(a-s.x,b-s.z)<s.r*.82))||buildings.some(b=>segmentBox(x,z,x2,z2,b,w/2)))return null;
+ if(!samples.every(([a,b])=>(access||metroLand(a,b))&&waterAt(a,b)===null&&!scenerySites.some(s=>s.name&&s.style!=='bridge'&&s.style!=='harbor'&&(a-s.x)**2+(b-s.z)**2<(s.r*.82)**2))||buildings.some(b=>segmentBox(x,z,x2,z2,b,w/2)))return null;
  return {v:v.map(([a,b])=>[a,terrainHeight(a,b)+.17,b]),color,width:w,line:[x,z,x2,z2]};
 }
 const metroRoadKeys=new Set();
@@ -64,12 +66,13 @@ function metroRoadGraph(roads){
  const parent=roads.map((_,i)=>i),bins=new Map(),size=250;
  function root(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
  function join(i,j){const a=root(i),b=root(j);if(a!==b)parent[b]=a}
- function dist(x,z,a,b,c,d){const dx=c-a,dz=d-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a-dx*t,z-b-dz*t)}
+ function dist(x,z,a,b,c,d){const dx=c-a,dz=d-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);return (x-a-dx*t)**2+(z-b-dz*t)**2}
  function touches(a,b){
   const [x,z,u,v]=a.line,[p,q,r,s]=b.line,dx=u-x,dz=v-z,ex=r-p,ez=s-q,det=dx*ez-dz*ex;
+  if(x===p&&z===q||u===r&&v===s||x===r&&z===s||u===p&&v===q)return true;
   if(Math.abs(det)>1e-9){const t=((p-x)*ez-(q-z)*ex)/det,k=((p-x)*dz-(q-z)*dx)/det;if(t>=0&&t<=1&&k>=0&&k<=1)return true}
   const tol=Math.min(a.width,b.width)/2+.1;
-  return Math.min(dist(x,z,p,q,r,s),dist(u,v,p,q,r,s),dist(p,q,x,z,u,v),dist(r,s,x,z,u,v))<=tol;
+  return Math.min(dist(x,z,p,q,r,s),dist(u,v,p,q,r,s),dist(p,q,x,z,u,v),dist(r,s,x,z,u,v))<=tol*tol;
  }
  for(let i=0;i<roads.length;i++){
   const a=roads[i],[x,z,u,v]=a.line,pad=a.width/2+1,seen=new Set();
@@ -239,7 +242,11 @@ function drawMetroBuildings(){
   if(!c.buildings.length||!metroChunkVisible(c,cityRange))continue;
   const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);
   // Do not use distant approximations anywhere near the aircraft or camera.
-  const quality=graphicQuality(),far=distance>quality.near&&Math.hypot(p.x-c.x-500,p.z-c.z-500)>quality.near;
+  const quality=graphicQuality();
+  // At short ranges use the existing block silhouettes beyond half the
+  // selected range. Keep full detail around both the plane and the camera.
+  const near=Math.min(quality.near,cityRange*.5);
+  const far=distance>near&&Math.hypot(p.x-c.x-500,p.z-c.z-500)>near;
   if(gpuFrame){
    const key=far?(distance<renderRange('far')?c.gpuFar??={}:c.gpuSkyline??={}):c.gpuNear??={};
    gpuStatic(key,()=>{const bs=far?c.towers:c.buildings,faces=bs.flatMap(b=>b.parts.flatMap(gpuBoxFaces));if(far&&distance<renderRange('far'))for(const b of c.farBlocks)faces.push(...gpuBoxFaces(b));return faces});

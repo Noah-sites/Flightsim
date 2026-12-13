@@ -30,6 +30,17 @@ function waterAt(x,z){
  const [a,b,c,d]=cell.map(q=>q[1]);return u>=v?a+(b-a)*u+(c-b)*v:a+(c-d)*u+(d-a)*v;
 }
 function waterContactPoints(){
+ const points=waterProbes();
+ if(!p.wingCuts)return points;
+ return points.filter(q=>{
+  if(q.kind!=='left'&&q.kind!=='right')return true;
+  const side=Math.sign(q.v[0]),cut=p.wingCuts[side];
+  if(cut==null)return true;
+  q.v[0]=side*Math.min(Math.abs(q.v[0]),cut);
+  return cut>wingLimits().root;
+ });
+}
+function waterProbes(){
  if(floatplane())return [-1,1].flatMap(s=>[{v:[s*1.45,-1.8,1.4],kind:'float'},{v:[s*1.45,-1.73,-2.1],kind:'float'},{v:[s*7.3,.72,0],kind:s<0?'left':'right'}]);
  const l=concorde()?30:fighter()?7:18,w=concorde()?12:fighter()?4.9:17,b=concorde()?1.5:fighter()?.85:1.9;
  return [{v:[0,-b,l*.7],kind:'nose'},{v:[0,-b,0],kind:'hull'},{v:[0,-b,-l*.7],kind:'tail'},{v:[-w,.05,-l*.16],kind:'left'},{v:[w,.05,-l*.16],kind:'right'},...(p.gear?[{v:[0,-profile().height,l*.56],kind:'gear'},{v:[0,-profile().height,-l*.25],kind:'gear'}]:[])];

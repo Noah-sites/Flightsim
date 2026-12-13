@@ -1,3 +1,10 @@
+## 0.12.7 — Physics integration and performance
+
+- Separated remaining wing area from spar health. Fixed excessive roll after tip strikes, detached nacelle contacts and Concorde flare response.
+- Matched tire counts to wheel geometry, corrected asymmetric braking and preserved sideways motion at rotation.
+- Recorded tire damage, smoke and ground marks in replay. Updated engine damage reporting and fire cooldown.
+- Cached damaged meshes, streamlined world and collision bounds, and skipped detailed debris support calculations away from the ground.
+- Added Chromium regression, performance, memory and responsive layout tests. See DEVELOPMENT_PROGRESS.md for results and timing regressions.
 
 ## 0.12.6 — Localized visual and audio effects
 

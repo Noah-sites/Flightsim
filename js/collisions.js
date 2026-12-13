@@ -12,16 +12,21 @@ function triangle(a,b,c,name){
 }
 function trianglesFrom(faces,name){
  const out=[];
- for(const {v} of faces)for(let i=1;i<v.length-1;i++){const t=triangle(v[0],v[i],v[i+1],name);if(t)out.push(t)}
+ for(const {v,station} of faces)for(let i=1;i<v.length-1;i++){
+  const t=triangle(v[0],v[i],v[i+1],name);
+  if(t){if(station)t.station=station;out.push(t)}
+ }
  return out;
 }
-function mergeBounds(a,b){return {lo:a.lo.map((v,k)=>Math.min(v,b.lo[k])),hi:a.hi.map((v,k)=>Math.max(v,b.hi[k]))}}
 function overlaps(a,b,pad=0){return a.lo.every((v,k)=>v<=b.hi[k]+pad&&a.hi[k]>=b.lo[k]-pad)}
 function sweptBounds(b,d,pad=0){return {lo:b.lo.map((x,k)=>x+Math.min(0,d[k])-pad),hi:b.hi.map((x,k)=>x+Math.max(0,d[k])+pad)}}
 function buildBVH(ts){
- const box=ts.reduce((b,t)=>mergeBounds(b,t),ts[0]);const node={lo:box.lo,hi:box.hi};
+ const lo=ts[0].lo.slice(),hi=ts[0].hi.slice(),node={lo,hi};
+ for(let i=1;i<ts.length;i++)for(let j=0;j<3;j++){
+  lo[j]=Math.min(lo[j],ts[i].lo[j]);hi[j]=Math.max(hi[j],ts[i].hi[j]);
+ }
  if(ts.length<=8){node.tris=ts;return node}
- const size=box.hi.map((v,k)=>v-box.lo[k]),axis=size.indexOf(Math.max(...size));
+ const size=hi.map((v,k)=>v-lo[k]),axis=size.indexOf(Math.max(...size));
  ts.sort((a,b)=>(a.lo[axis]+a.hi[axis])-(b.lo[axis]+b.hi[axis]));
  const mid=ts.length>>1;node.left=buildBVH(ts.slice(0,mid));node.right=buildBVH(ts.slice(mid));return node;
 }
@@ -75,22 +80,27 @@ function proxyMesh(isJet){
  const id=side<0?'leftWing':'rightWing';
  part(isJet?[[side*.7,0,1.6],[side*4.95,.05,-2.3],[side*4.95,.05,-3.1],[side*1.1,0,-3.9]]:[[side*1.3,-.45,4.8],[side*17.8,.75,-4.25],[side*17.9,.75,-6.05],[side*6.4,-.15,-6.8],[side*1.3,-.45,-5.3]],id);
  part(isJet?[[side*.65,.05,-4.35],[side*2.85,.08,-6.1],[side*2.85,.08,-6.65],[side*.6,.05,-6.6]]:[[side*.8,.18,-12.3],[side*6.8,.57,-16.5],[side*6.8,.57,-17.75],[side*.8,.18,-17.5]],'tail');
- if(!isJet)hull(side*5.55,-1.2,-2.5,3,1.1,1.1);
+ if(!isJet){
+  const first=out.length;
+  hull(side*5.55,-1.2,-2.5,3,1.1,1.1);
+  for(const t of out.slice(first))t.station=side*5.55;
+ }
  }
  part(isJet?[[0,.55,-3.1],[0,3.3,-5.35],[0,3.3,-6.25],[0,.5,-6.8]]:[[0,.5,-10.8],[0,6.5,-16.2],[0,6.5,-18],[0,.4,-18.2]],'tail');
  return out;
 }
 const rocketStageTriangles=rocketMeshes.map(mesh=>trianglesFrom(mesh,'rocket'));
 const airframeTriangles={beaver:trianglesFrom(beaverFaces.filter(f=>!beaverWingFaces.includes(f)),'body').concat(trianglesFrom(beaverWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)<0),'leftWing'),trianglesFrom(beaverWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)>0),'rightWing')),concorde:trianglesFrom(concordeFaces.filter(f=>!concordeWingFaces.includes(f)),'body').concat(trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)<0),'leftWing'),trianglesFrom(concordeWingFaces.filter(f=>f.v.reduce((a,v)=>a+v[0],0)>0),'rightWing')),'737':proxyMesh(false),f16:proxyMesh(true),hornet:trianglesFrom(hornetBody,'body').concat(trianglesFrom(hornetWingFaces.concat(hornetTips).filter(f=>f.v.reduce((s,v)=>s+v[0],0)<0),'leftWing'),trianglesFrom(hornetWingFaces.concat(hornetTips).filter(f=>f.v.reduce((s,v)=>s+v[0],0)>0),'rightWing')),rocket:trianglesFrom(rocketFaces,'rocket')};
-const foldedHornetTriangles=trianglesFrom(hornetBody,'body').concat(trianglesFrom(hornetWingFaces.concat(hornetFoldedTips),'body'));
+const foldedHornetTriangles=trianglesFrom(hornetBody,'body').concat(
+ hornetWingFaces.concat(hornetFoldedTips).flatMap(f=>trianglesFrom([f],f.v[0][0]<0?'leftWing':'rightWing')));
+function stationLost(x){return x!=null&&Math.abs(x)>p.wingCuts?.[Math.sign(x)]}
 // Shared damaged collision mesh for runway clearance, terrain, buildings and ships.
 let damagedCollisionKey='',damagedCollisionMesh=[];
 function currentAirframeTriangles(){const mesh=hornet()&&p.wingsFolded?foldedHornetTriangles:airframeTriangles[aircraft];if(!p.lostTail&&!p.wingCuts)return mesh;
  const key=[aircraft,p.wingsFolded,p.wingCuts?.[-1],p.wingCuts?.[1],JSON.stringify(p.lostTail||{})].join(':');if(key===damagedCollisionKey)return damagedCollisionMesh;
- damagedCollisionKey=key;damagedCollisionMesh=mesh.flatMap(t=>{if(p.lostTail?.[tailSurface(t.v)])return [];const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});return damagedCollisionMesh
+ damagedCollisionKey=key;damagedCollisionMesh=mesh.flatMap(t=>{if(stationLost(t.station)||p.lostTail?.[tailSurface(t.v)])return [];if(t.station)return [t];const side=componentSide(t),cut=p.wingCuts?.[side];if(!side||cut==null)return [t];if(cut<=wingLimits().root)return [];const v=clipWingPolygon(t.v,side,cut,false),out=[];for(let i=1;i<v.length-1;i++){const q=triangle(v[0],v[i],v[i+1],t.name);if(q)out.push(q)}return out});return damagedCollisionMesh
 }
 function componentSide(t){return t.name==='leftWing'?-1:t.name==='rightWing'?1:0}
-function activeTriangle(t){return !p.lostWings?.includes(componentSide(t))}
 
 const wheelTriangles={beaver:[],concorde:trianglesFrom(concordeGear,'gear'),'737':trianglesFrom(gearFaces,'gear'),f16:trianglesFrom(f16Gear,'gear'),hornet:trianglesFrom(hornetGear,'gear'),rocket:[]};
 // Exact continuous separating-axis test for two triangles when one translates.
@@ -114,7 +124,6 @@ function sweptSAT(a,b,d,pad=CONTACT){
  }
  return {time:enter,exit};
 }
-function sweptTriangle(a,b,d,pad=CONTACT){return sweptSAT(a,b,d,pad)!==null}
 function clipConvexContact(v,part,pad){
  let out=v;
  for(const {n,d} of part.planes){
@@ -143,25 +152,42 @@ function interpolatePose(a,b,t){
  return {center:interp(a.center,b.center),forward,right,up:cross(forward,right)};
 }
 function posePoint(v,q){return add(q.center,add(add(mul(q.right,v[0]),mul(q.up,v[1])),mul(q.forward,v[2])))}
-function wingSide(v){if(rocket())return 0;const x=v.reduce((s,q)=>s+q[0],0)/v.length,z=v.reduce((s,q)=>s+q[2],0)/v.length;return Math.abs(x)>(fighter()?1.45:3.5)&&z>(fighter()?-4.1:-9)?Math.sign(x):0}
 function fractureDistance(v,side,cut){return side*v[0]-cut-(fighter()?.22:.55)*(Math.sin(v[2]*1.7)+.45*Math.sin(v[2]*4.1))}
 function clipWingPolygon(v,side,cut,outer){
  const out=[];for(let i=0;i<v.length;i++){const a=v[i],b=v[(i+1)%v.length],da=fractureDistance(a,side,cut),db=fractureDistance(b,side,cut),inside=outer?da>=0:da<=0,next=outer?db>=0:db<=0;if(inside)out.push(a);if(inside!==next)out.push(a.map((x,k)=>mix(x,b[k],da/(da-db))))}return out;
 }
 function wingRegion(v){if(hornet())return hornetWingFaces.concat(hornetTips,hornetFoldedTips).some(f=>f.v===v);if(floatplane())return beaverWingFaces.some(f=>f.v===v);if(concorde())return concordeWingFaces.some(f=>f.v===v);return v.some(q=>Math.abs(q[0])>(fighter()?1.4:3.4))&&v.every(q=>q[2]>(fighter()?-4.1:-9))}
 // Clip the original mesh first. Deformation changes vertex identity and must never precede fracture classification.
-function damagedFaces(faces){if(p.wingCuts)faces=faces.flatMap(f=>{if(!wingRegion(f.v))return [f];const side=Math.sign(f.v.reduce((s,v)=>s+v[0],0)),cut=p.wingCuts[side];if(cut==null)return [f];const v=clipWingPolygon(f.v,side,cut,false);return v.length>=3?[{...f,v}]:[]});return bentAirframe(faces)}
+const damagedFaceCache=new WeakMap();
+function damagedFaces(faces){
+ if(!p.wingCuts&&!p.lostTail&&!p.dent&&!p.wingDeformation?.[-1]&&!p.wingDeformation?.[1])return faces;
+ const key=[aircraft,p.wingCuts?.[-1],p.wingCuts?.[1],p.wingDeformation?.[-1],p.wingDeformation?.[1],JSON.stringify(p.lostTail||{}),JSON.stringify(p.dent||{})].join(':');
+ return faces.flatMap(f=>{const cached=damagedFaceCache.get(f);if(cached?.key===key)return cached.faces;let out=[f];
+  if(stationLost(f.station))return [];
+  if(p.wingCuts&&!f.station&&wingRegion(f.v)){const side=Math.sign(f.v.reduce((s,v)=>s+v[0],0)),cut=p.wingCuts[side];if(cut!=null){const v=cut<=wingLimits().root?[]:clipWingPolygon(f.v,side,cut,false);out=v.length>=3?[{...f,v}]:[]}}
+  out=bentAirframe(out);damagedFaceCache.set(f,{key,faces:out});return out;
+ });
+}
+function wingLimits(){
+ return {span:floatplane()?7.3:concorde()?12.8:hornet()?6.8:fighter()?4.95:17.9,
+  root:floatplane()?.55:concorde()?1.1:fighter()?.8:1.4};
+}
 function shearWing(side,hit,point){
  if(!side)return false;
- const span=floatplane()?7.3:concorde()?12.8:hornet()?6.8:fighter()?4.95:17.9,root=floatplane()?.55:concorde()?1.1:fighter()?.8:1.4;
+ const {span,root}=wingLimits();
  const cut=clamp(Math.abs(point[0]),root,span-.2);
  p.wingCuts??={};const old=p.wingCuts[side]??span;if(cut>=old-.15)return false;
  p.wingCuts[side]=cut;
- structureState();p.wingIntegrity[String(side)]=0;p.wingDeformation[String(side)]=0;damageControl('aileron',1,side);
- if(!fighter()&&!floatplane())p.engines.forEach((e,i)=>{if(side*e.x>cut)damageEngine(i,1)});
+ const fraction=(cut-root)/(span-root);
+ p.wingIntegrity[side]=fraction?Math.max(.55,p.wingIntegrity[side]*.88):0;
+ p.wingDeformation[side]=0;
+ damageControl('aileron',Math.min(controlHealth('aileron',side),(old-cut)/(.55*(span-root))),side);
+ if(concorde())damageControl('elevator',.5*(old-cut)/(span-root));
+ if(!fighter()&&!floatplane())p.engines.forEach((e,i)=>{if(side*e.x>cut){damageEngine(i,1);e.detached=true;e.fire=false}});
  p.wingLoss=[-1,1].map(k=>clamp((span-(p.wingCuts[k]??span))/(span-root),0,1));
  const full=aircraftFaces({gear:false,effects:false});
- const faces=full.filter(f=>wingRegion(f.v)&&Math.sign(f.v.reduce((s,v)=>s+v[0],0))===side).flatMap(f=>{let v=clipWingPolygon(f.v,side,old,false);v=clipWingPolygon(v,side,cut,true);return v.length>=3?[{...f,v}]:[]});
+ const faces=full.filter(f=>!f.station&&wingRegion(f.v)&&Math.sign(f.v.reduce((s,v)=>s+v[0],0))===side).flatMap(f=>{let v=old===span?f.v:clipWingPolygon(f.v,side,old,false);if(cut>root)v=clipWingPolygon(v,side,cut,true);return v.length>=3?[{...f,v}]:[]});
+ for(const f of full)if(side*f.station>cut&&side*f.station<=old)faces.push(f);
  if(faces.length){const verts=faces.flatMap(f=>f.v),center=verts.reduce((a,v)=>add(a,mul(v,1/verts.length)),[0,0,0]);separateSection(faces,center,add(mul(p.right,side*2.8),mul(p.up,-1.2)));const fragment=p.debris.at(-1);fragment.spin=fragment.spin.map(v=>clamp(v,-1.7,1.7));}
  p.ap=false;msg('WING FRACTURE — '+hit);return true;
 }
@@ -171,7 +197,7 @@ function breakup(impactVelocity){
  const faces=damagedFaces(aircraftFaces({gear:!p.gearLost&&p.gear,effects:false}));
  const groups=new Map(),size=fighter()?1.7:3.8;
  for(const f of faces){const c=f.v.reduce((a,v)=>add(a,mul(v,1/f.v.length)),[0,0,0]);const key=c.map(x=>Math.floor(x/size)).join(',');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f)}
- const chunks=[...groups.values()];const limit=48;
+ const chunks=[...groups.values()];const limit=Math.min(48,Math.max(1,64-(p.debris?.length||0)));
  for(let i=limit;i<chunks.length;i++)chunks[i%limit].push(...chunks[i]);
  for(const fs of chunks.slice(0,limit)){
  const verts=fs.flatMap(f=>f.v),local=verts.reduce((a,v)=>add(a,mul(v,1/verts.length)),[0,0,0]),center=modelWorld(local);
@@ -202,7 +228,7 @@ function updateWreck(dt){
  p.velocity=mul(p.velocity,Math.exp(-dt*(p.y<=0?3:.35)));
  p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;p.y+=p.velocity[1]*dt;
  if(p.wreckImpulse){rotateLocal(p.pitchRate*dt,p.rollRate*dt,p.yawRate*dt);const decay=Math.exp(-dt*(p.y<=0?2:.5));p.pitchRate*=decay;p.rollRate*=decay;p.yawRate*=decay}else rotateLocal(p.crashSpin*.4*dt,p.crashSpin*dt,p.crashSpin*.3*dt);
- const bottom=Math.min(...currentAirframeTriangles().filter(activeTriangle).flatMap(t=>t.v.map(v=>profile().height+dot(v,[p.right[1],p.up[1],p.forward[1]]))));
+ const bottom=Math.min(...currentAirframeTriangles().flatMap(t=>t.v.map(v=>profile().height+dot(v,[p.right[1],p.up[1],p.forward[1]]))));
  const floor=terrainHeight(p.x,p.z)+Math.max(0,-bottom);
  if(p.y<=floor){p.y=floor;p.velocity[1]=Math.max(0,-p.velocity[1]*.12);const friction=Math.max(0,1-4.5*dt/Math.max(.01,Math.hypot(p.velocity[0],p.velocity[2])));
  p.velocity[0]*=friction;p.velocity[2]*=friction;p.crashSpin*=Math.exp(-dt*2)}
@@ -211,32 +237,55 @@ function updateWreck(dt){
 }
 function impactFX(pos,velocity){
  hitSound();
- const fx=p.impactFX??=[];if(fx.length>70)return;
+ const fx=p.impactFX??=[];if(fx.length>71)return;
  for(let i=0;i<9;i++){const spark=i<3;fx.push({pos:pos.slice(),vel:add(mul(velocity,.12),[Math.sin(i*7)*8,2+i*.65,Math.cos(i*7)*8]),life:spark?.35:1.8,max:spark?.35:1.8,spark})}
 }
+// Only project vertices when the fragment's bounding sphere can touch ground.
+function fragmentSupport(d,clearance){
+ if(!d.contactVerts){
+  d.contactVerts=[];let r2=0;
+  for(const f of d.faces)for(const v of f.v){
+   d.contactVerts.push(v);
+   r2=Math.max(r2,v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);
+  }
+  d.supportRadius=Math.sqrt(r2);
+ }
+ if(clearance>d.supportRadius+.02)return 0;
+ const [ax,ay,az]=d.angles||[0,0,d.angle];
+ const sx=Math.sin(ax),cx=Math.cos(ax),sy=Math.sin(ay),cy=Math.cos(ay),sz=Math.sin(az),cz=Math.cos(az);
+ const vx=sz*cy,vy=cz*cx+sz*sy*sx,vz=-cz*sx+sz*sy*cx;
+ let support=.02;
+ for(const v of d.contactVerts)support=Math.max(support,-v[0]*vx-v[1]*vy-v[2]*vz);
+ return support;
+}
 function updateDebris(dt){
+ if(p.debris?.length>64)p.debris.splice(0,p.debris.length-64);
  for(const f of p.impactFX||[]){f.life-=dt;f.pos=add(f.pos,mul(f.vel,dt));f.vel[1]+=(f.spark?-9.81:.8)*dt;f.vel=mul(f.vel,Math.exp(-dt*1.5))}
  if(p.impactFX?.length){
   let n=0;for(const f of p.impactFX)if(f.life>0)p.impactFX[n++]=f;p.impactFX.length=n;
  }
  for(const d of p.debris||[]){
  if(d.rest)continue;
- const verts=d.contactVerts??=d.faces.flatMap(f=>f.v).filter((v,i)=>i%3===0);
- // Rotate only the vertical component for the ground support distance.
- const [ax,ay,az]=d.angles||[0,0,d.angle];
- const sx=Math.sin(ax),cx=Math.cos(ax),sy=Math.sin(ay),cy=Math.cos(ay),sz=Math.sin(az),cz=Math.cos(az);
- const vx=sz*cy,vy=cz*cx+sz*sy*sx,vz=-cz*sx+sz*sy*cx;
- let support=.02;for(const v of verts)support=Math.max(support,-v[0]*vx-v[1]*vy-v[2]*vz);
- const previous=d.center.slice();
- d.velocity=mul(add(d.velocity,[0,-9.81*dt,0]),Math.exp(-dt*.35));
- const move=mul(d.velocity,dt),radius=Math.min(2,d.radius||.35);
- const envelope=sweptBounds({lo:previous.map(x=>x-radius),hi:previous.map(x=>x+radius)},move);
- let obstacle=null;visitSurfaceWorld(envelope,t=>{const dist=dot(add(previous,mul(t.v[0],-1)),t.n),vn=dot(move,t.n);if(Math.abs(vn)<1e-8)return false;const time=-dist/vn;if(time<0||time>1)return false;const q=add(previous,mul(move,time));if(!t.e.every((e,i)=>dot(cross(e,add(q,mul(t.v[i],-1))),t.n)>=-radius*Math.hypot(...e)))return false;if(!obstacle||time<obstacle.time)obstacle={t,time};return false});
- if(obstacle){const n=obstacle.t.n;d.center=add(previous,mul(move,Math.max(0,obstacle.time-.02)));impactFX(d.center,d.velocity);d.velocity=mul(add(d.velocity,mul(n,-1.35*dot(d.velocity,n))),.65)}else d.center=add(previous,move);
- const localFloor=support+terrainHeight(d.center[0],d.center[2]);
- const water=waterAt(d.center[0],d.center[2]);if(water!==null&&d.center[1]<=water+radius){if(!d.wet){d.wet=true;splashWater([d.center[0],water,d.center[2]],d.velocity,.45)}d.velocity=mul(d.velocity,Math.exp(-dt*4));d.velocity[1]=Math.min(-.25,d.velocity[1]);if(d.center[1]<water-8){d.rest=true;continue}}
- else if(d.center[1]<=localFloor){if(d.velocity[1]<-4)impactFX(d.center,d.velocity);d.center[1]=localFloor;d.velocity[1]=d.velocity[1]<-1?Math.abs(d.velocity[1])*.2:0;d.velocity[0]*=Math.exp(-dt*5);d.velocity[2]*=Math.exp(-dt*5);if(d.spin)d.spin=mul(d.spin,Math.exp(-dt*4));if(Math.hypot(...d.velocity)<.5){d.rest=true;continue}}
- d.angle+=dt*2.4;if(d.angles)d.angles=add(d.angles,mul(d.spin,dt));
+ if(d.center[1]<-200){d.rest=true;continue}
+ const previous=d.center,drag=Math.exp(-dt*(d.drag??.35));
+ d.velocity[1]-=9.81*dt;
+ for(let i=0;i<3;i++)d.velocity[i]*=drag;
+ const move=[d.velocity[0]*dt,d.velocity[1]*dt,d.velocity[2]*dt],radius=Math.min(2,d.radius||.35);
+ let obstacle=null;
+ if(previous[1]+Math.min(0,move[1])-radius<=Math.max(collisionBVH.hi[1],400)){
+ const envelope={lo:[0,0,0],hi:[0,0,0]};
+ for(let i=0;i<3;i++){
+  envelope.lo[i]=previous[i]+Math.min(0,move[i])-radius;
+  envelope.hi[i]=previous[i]+Math.max(0,move[i])+radius;
+ }
+ visitSurfaceWorld(envelope,t=>{const dist=dot(add(previous,mul(t.v[0],-1)),t.n),vn=dot(move,t.n);if(Math.abs(vn)<1e-8)return false;const time=-dist/vn;if(time<0||time>1)return false;const q=add(previous,mul(move,time));if(!t.e.every((e,i)=>dot(cross(e,add(q,mul(t.v[i],-1))),t.n)>=-radius*Math.hypot(...e)))return false;if(!obstacle||time<obstacle.time)obstacle={t,time};return false});
+ }
+ if(obstacle){const n=obstacle.t.n;d.center=add(previous,mul(move,Math.max(0,obstacle.time-.02)));impactFX(d.center,d.velocity);d.velocity=mul(add(d.velocity,mul(n,-(1+(d.restitution??.35))*dot(d.velocity,n))),.72);if(d.spin)d.spin=add(mul(d.spin,.55),mul(cross(n,d.velocity),.035/Math.max(.5,radius)))}else for(let i=0;i<3;i++)d.center[i]+=move[i];
+ const floor=terrainHeight(d.center[0],d.center[2]);
+ const support=fragmentSupport(d,d.center[1]-floor),localFloor=support+floor;
+ const water=d.center[1]>localFloor+radius+2?null:waterAt(d.center[0],d.center[2]);if(water!==null&&d.center[1]<=water+radius){if(!d.wet){d.wet=true;splashWater([d.center[0],water,d.center[2]],d.velocity,.45)}d.velocity=mul(d.velocity,Math.exp(-dt*4));d.velocity[1]=Math.min(-.25,d.velocity[1]);if(d.center[1]<water-8){d.rest=true;continue}}
+ else if(d.center[1]<=localFloor){if(d.velocity[1]<-4)impactFX([d.center[0],localFloor-support,d.center[2]],d.velocity);d.center[1]=localFloor;d.velocity[1]=d.velocity[1]<-1?Math.abs(d.velocity[1])*(d.restitution??.2):0;d.velocity[0]*=Math.exp(-dt*5);d.velocity[2]*=Math.exp(-dt*5);if(d.spin)d.spin=mul(d.spin,Math.exp(-dt*4));if(Math.hypot(...d.velocity)<.5){d.rest=true;continue}}
+ if(d.angles){for(let i=0;i<3;i++)d.angles[i]+=d.spin[i]*dt}else d.angle+=dt*2.4;
  }
 }
 
@@ -245,9 +294,9 @@ function collisionStep(previous){
  const next=pose(),delta=add(next.center,mul(previous.center,-1)),radius=rocket()?rocketHalf()+12:floatplane()?9:concorde()?34:hornet()?11:fighter()?9:21;
  if(navalCollisionStep(previous,next,radius))return;
  const envelope=sweptBounds({lo:previous.center.map(v=>v-radius),hi:previous.center.map(v=>v+radius)},delta,CONTACT);
- const terrainTris=p.bellySkid||airportCollisionTerrain(previous,next)?[]:terrainTrianglesIn(envelope);
+ const terrainTris=p.bellySkid||p.ground&&!rocket()&&Math.abs(p.y-groundLevel())<.5||airportCollisionTerrain(previous,next)?[]:terrainTrianglesIn(envelope);
  const visitWorld=(bounds,fn)=>visitBVH(collisionBVH,bounds,fn)||visitMetroWorld(bounds,fn)||terrainTris.some(t=>overlaps(t,bounds)&&fn(t));
- const nearGround=envelope.lo[1]<0,nearObject=visitWorld(envelope,()=>true);
+ const nearGround=envelope.lo[1]<0&&!p.ground&&!previous.ground&&!p.water&&!p.bellySkid&&!p.gearGroundResponse&&!p.tailContact,nearObject=visitWorld(envelope,()=>true);
  if(!nearGround&&!nearObject)return;
  const body=rocket()?rocketStageTriangles[p.stage]:currentAirframeTriangles();
  const all=p.gear?body.concat(gearMesh(true)):body;
@@ -259,7 +308,7 @@ function collisionStep(previous){
   const a=interpolatePose(previous,next,i/n),b=interpolatePose(previous,next,(i+1)/n),mid=interpolatePose(previous,next,(i+.5)/n);
   mid.center=a.center;
   const move=add(b.center,mul(a.center,-1));
-  if(nearGround&&!p.ground&&!previous.ground&&!p.water&&!p.bellySkid&&!p.tailContact&&!p.gearGroundResponse&&!(!p.gear&&airportAt(p.x,p.z,2)&&p.y> -5)){
+  if(nearGround&&!(!p.gear&&airportAt(p.x,p.z,2)&&p.y> -5)){
    for(const t of body){
  const contact=t.v.find(v=>[posePoint(v,a),posePoint(v,b)].some(q=>q[1]<-CONTACT&&waterAt(q[0],q[2])===null));
  if(!contact)continue;

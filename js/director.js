@@ -39,7 +39,7 @@ $('capture').onclick=captureFlight;
 $('cutAP').onclick=()=>{p.ap=false;sync()};
 $('engage').onclick=()=>{toggleDirector(true);sync()};
 function directorReady(){
- return !rocket()&&!p.ground&&!p.water&&!p.ended&&!p.crashing&&!p.bellySkid&&!p.wingCuts&&!p.engineOut&&p.engineDamage<.1&&p.structuralDamage<.18&&p.stallLevel<.12&&Math.abs(p.roll)<65&&Math.abs(p.pitch)<40;
+ return !rocket()&&!p.ground&&!p.water&&!p.ended&&!p.crashing&&!p.bellySkid&&!p.wingCuts&&Math.min(...Object.values(p.controlHealth),p.wingIntegrity[-1],p.wingIntegrity[1])>.82&&!p.engineOut&&p.engineDamage<.1&&p.structuralDamage<.18&&p.stallLevel<.12&&Math.abs(p.roll)<65&&Math.abs(p.pitch)<40;
 }
 function toggleDirector(apply=false){
  if(!apply&&p.ap){p.ap=false;return}

@@ -23,14 +23,16 @@ function rotateLocal(pitch,roll,yaw){
 }
 function reset(m=mode){
  if(p?.log)saveReport();
+ bellySupportFlight=null;bellySupportVertices=[];
+ if(mixer)mixer.plane=null;
  if(m==='carrierLaunch'||m==='carrierApproach'){if(fighter()){navalReset(m);return}m='free'}
- if(rocket()){resetRocket();return}if(floatplane()&&m==='takeoff')m='water';
+ if(rocket()){clearTape();deskFlight=null;resetRocket();return}if(floatplane()&&m==='takeoff')m='water';
 resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls.roll=controls.yaw=0;p={
  x:0,z:m==='landing'?-3400:m==='free'?100:90,y:m==='landing'?180:m==='free'?1800:0,v:m==='landing'?profile().approach:m==='free'?profile().free:0,hd:0,pitch:m==='landing'?-2.8:0,roll:0,vy:m==='landing'?-3.3:0,th:m==='landing'?profile().landingPower:m==='free'?.9:0,gear:m!=='free',flaps:m==='free'?0:20,brake:false,spoilers:false,reverse:false,trim:0,engine:m==='landing'?profile().landingPower:m==='free'?.9:0,pitchRate:0,rollRate:0,yawRate:0,
  structuralDamage:0,engineDamage:0,engineOut:false,gearCompression:0,bounced:false,ap:false,ground:m==='takeoff',ended:false,touch:false,takeoffComplete:false,ab:false,g:1,boom:0,supersonic:false,stallLevel:0,stallSide:1,
  stallPhase:0,departure:0,aoa:0,slip:0,
  wingIntegrity:{'-1':1,'1':1},wingDeformation:{'-1':0,'1':0},
- controlHealth:{aileronLeft:1,aileronRight:1,elevator:1,rudder:1},fatigue:0};
+ controlHealth:{aileronLeft:1,aileronRight:1,elevator:1,rudder:1}};
  if(floatplane()){
  p.gear=false;p.x=m==='landing'?3500:m==='water'?4400:4000;p.z=-4400;p.y=m==='landing'?85:m==='water'?.29:550;p.hd=90;p.pitch=m==='landing'?-2:0;p.v=m==='water'?0:m==='landing'?30:43;p.th=m==='water'?0:m==='landing'?.4:.7;p.engine=p.th;p.ground=false;p.flaps=m==='landing'?20:0;if(m==='water')p.water={level:.29,age:0,flood:0,severity:0,hard:false,side:0,seaplane:true};}
  spawnAirport(m);orient(p.hd,p.pitch);p.travel=p.forward.slice();p.velocity=mul(p.travel,p.v);
@@ -73,6 +75,13 @@ for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','stallr
  $('reverse').textContent=p.reverse?'REVERSE ON':'REVERSE';
  $('trimread').textContent='TRIM '+p.trim.toFixed(1)+'°';
  $('engineread').textContent=powerReadout();
- $('enginePanel').textContent=p.engines.map((e,i)=>'E'+(i+1)+'   '+Math.round(e.health*100)+'% health   /   '+Math.round(e.health*p.engine*100)+'% thrust').join('\n');
+ $('enginePanel').textContent=p.engines.map((e,i)=>'E'+(i+1)+(e.detached?' LOST':e.fire?' FIRE':'')+'   '+Math.round(e.health*100)+'% health   /   '+Math.round(e.health*p.engine*100)+'% thrust').join('\n');
+ const percent=x=>Math.round(x*100)+'%';
+ const controlsStatus=p.controlHealth;
+ const tires=p.legs?.map(l=>l.lost?'Lost':l.tires.map(t=>t.blown?'Flat':percent(t.health)).join('/'));
+ $('enginePanel').textContent+='\nWings L/R   '+[-1,1].map(side=>percent(wingEfficiency(side))).join(' / ')+
+  '\nAilerons L/R   '+[controlsStatus.aileronLeft,controlsStatus.aileronRight].map(percent).join(' / ')+
+  '\nElevator   '+percent(controlsStatus.elevator)+'   Rudder   '+percent(controlsStatus.rudder)+
+  (tires?'\nTires L · N · R   '+tires.join(' · '):'');
  $('inputread').textContent=padConnected?'GAMEPAD CONNECTED':mouseMode?'MOUSE YOKE ACTIVE':'KEYBOARD READY'}
 function finish(t){p.ended=true;msg(t)}

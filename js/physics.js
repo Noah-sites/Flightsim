@@ -14,13 +14,14 @@ function airData(h,v){
 }
 // Calibrated clean drag polar: peak L/D approximately 17 (737), 9 (F-16).
 function aeroPolar(){return hornet()?{cd0:.032,k:.105,cl0:.18,slope:4.5,area:46.5,mass:18500,span:13.6}:floatplane()?{cd0:.043,k:.065,cl0:.30,slope:4.8,area:23.2,mass:2000,span:14.6}:concorde()?{cd0:.014,k:.13,cl0:.12,slope:3.1,area:358.25,mass:135000,span:25.6}:fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
-function flightTuning(){
- return hornet()?{critical:27,postStall:.48,wingDrop:30,spin:88,yawSpin:40,pitchI:1.25,rollI:.72,yawI:1.28,stability:.72,rudder:1.08}:
- floatplane()?{critical:17,postStall:.34,wingDrop:24,spin:58,yawSpin:24,pitchI:1.9,rollI:1.65,yawI:2.35,stability:.92,rudder:.92}:
- concorde()?{critical:25,postStall:.58,wingDrop:17,spin:42,yawSpin:18,pitchI:3.1,rollI:2.9,yawI:3.6,stability:.54,rudder:.60}:
- fighter()?{critical:29,postStall:.52,wingDrop:35,spin:96,yawSpin:43,pitchI:1.08,rollI:.62,yawI:1.16,stability:.67,rudder:1.12}:
- {critical:16,postStall:.30,wingDrop:22,spin:62,yawSpin:26,pitchI:2.5,rollI:2.2,yawI:3.1,stability:.88,rudder:.82};
-}
+const tuningByType={
+ hornet:{critical:27,postStall:.48,wingDrop:30,spin:88,yawSpin:40,pitchI:1.25,rollI:.72,yawI:1.28,stability:.72,rudder:1.08},
+ beaver:{critical:17,postStall:.34,wingDrop:24,spin:58,yawSpin:24,pitchI:1.9,rollI:1.65,yawI:2.35,stability:.92,rudder:.92},
+ concorde:{critical:25,postStall:.58,wingDrop:17,spin:42,yawSpin:18,pitchI:2.4,rollI:2.9,yawI:3.6,stability:.54,rudder:.60},
+ f16:{critical:29,postStall:.52,wingDrop:35,spin:96,yawSpin:43,pitchI:1.08,rollI:.62,yawI:1.16,stability:.67,rudder:1.12},
+ 737:{critical:16,postStall:.30,wingDrop:22,spin:62,yawSpin:26,pitchI:2.5,rollI:2.2,yawI:3.1,stability:.88,rudder:.82}
+};
+function flightTuning(){return tuningByType[aircraft]}
 // Angular acceleration with aircraft-specific response and aerodynamic damping.
 // Solve steady descending flight in the same force model used by update().
 function trimLandingApproach(pathAngle=3){
@@ -74,14 +75,14 @@ function initialGlideForce(dt){
  if(g.time>=g.duration){p.initialGlide=null;}
 }
 function angularStep(rate,target,dt,axis,authority){
- const t=flightTuning(),inertia={pitch:t.pitchI,roll:t.rollI,yaw:t.yawI};
- const response=clamp(authority,.15,1.35)/inertia[axis];
+ const t=flightTuning(),inertia=axis==='pitch'?t.pitchI:axis==='roll'?t.rollI:t.yawI;
+ const response=clamp(authority,.15,1.35)/inertia;
  return rate+clamp((target-rate)*response*3,-180,180)*dt;
 }
 function update(dt,framePad){
  if(!paused&&!p.ended)advanceNaval(dt);p.gearGroundResponse=false;p.tailContact=false;
  if(rocket()){updateRocket(dt,framePad);return}
- updateWeather(dt);suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);updateDamageEffects(dt);updateGroundEffects(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt,framePad);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
+ updateWeather(dt);suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);updateDamageEffects(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt,framePad);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
  const gp=framePad||gamepad();
  if(paused||p.ended)return;
  if(!p.ground)relativeFlow();
@@ -101,10 +102,11 @@ function update(dt,framePad){
  const engineFactor=(1-(p.engineDamage||0));
  const effectivePower=p.engine*engineFactor;
  if(p.ap&&(Math.abs(power)>.05||axis('trimUp','trimDown')||p.spoilers||p.brake))p.ap=false;
+ const air=airData(p.y,p.v),ias=air.ias;
  if(p.ap&&guideFlight(dt)){
   rotateLocal(p.pitchRate*dt,p.rollRate*dt,p.yawRate*dt);
  }else{
-  const authority=clamp(airData(p.y,p.v).ias/65,.15,1.35)*(1-.65*p.stallLevel);
+  const authority=clamp(air.ias/65,.15,1.35)*(1-.65*p.stallLevel);
   const polar=aeroPolar();
   const glideAlpha=(Math.sqrt(polar.cd0/polar.k)-polar.cl0)/polar.slope/rad;
   const currentAlpha=Math.atan2(-dot(p.travel||p.forward,p.up),dot(p.travel||p.forward,p.forward))/rad;
@@ -117,7 +119,11 @@ function update(dt,framePad){
   p.rollRate=angularStep(p.rollRate,rollTarget,dt,'roll',authority);
   if(p.ground){
    // On wheels only rudder steers. Bank inputs do not steer the aircraft.
-   const heading=p.hd+(engineYaw()*clamp(p.v/50,0,1)+(p.groundYawRate||0)+controls.yaw*settings.yaw*clamp(p.v*.32,0,12))*dt;
+   const heading=p.hd+(engineYaw(ias)*clamp(p.v/50,0,1)+(p.groundYawRate||0)+controls.yaw*settings.yaw*clamp(p.v*.32,0,12))*dt;
+   // Resolve the same horizontal momentum in the new wheel axes.
+   const turn=(heading-p.hd)*rad,along=p.v,across=p.tireSlip||0;
+   p.tireSlip=across*Math.cos(turn)-along*Math.sin(turn);
+   p.v=Math.max(0,along*Math.cos(turn)+across*Math.sin(turn));
    orient(heading,clamp(p.pitch+p.pitchRate*dt,0,12));if(p.pitch>=11.99&&p.pitchRate>0)p.pitchRate=0;p.rollRate=0;
   }else{
    // Rudder authority is limited by lateral acceleration and falls with speed.
@@ -126,17 +132,16 @@ function update(dt,framePad){
    // Fade assistance in stalls so deliberate spins and damage remain possible.
    const slipAngle=Math.atan2(dot(p.travel||p.forward,p.right),dot(p.travel||p.forward,p.forward))/rad;
    const coordination=(1-p.stallLevel)*(1-p.departure)*(1-.55*Math.abs(controls.yaw))*(p.wingCuts?0:1)*flightTuning().stability;
-   const yawTarget=controls.yaw*controlHealth('rudder')*(p.lostTail?.fin?.24:1)*settings.yaw*profile().yaw*authority*flightTuning().rudder+engineYaw()+clamp(slipAngle*(fighter()?.035:.025),-.6,.6)*coordination*(1-Math.min(1,Math.abs(controls.yaw)*4));
+   const yawTarget=controls.yaw*controlHealth('rudder')*(p.lostTail?.fin?.24:1)*settings.yaw*profile().yaw*authority*flightTuning().rudder+engineYaw(ias)+clamp(slipAngle*(fighter()?.035:.025),-.6,.6)*coordination*(1-Math.min(1,Math.abs(controls.yaw)*4));
    const rudderGoal=clamp(yawTarget,-yawLimit-12*coordination,yawLimit+12*coordination);
    p.yawRate=fighter()?angularStep(p.yawRate||0,rudderGoal,dt,'yaw',authority):mix(p.yawRate||0,rudderGoal,1-Math.exp(-dt*5));
-   const lossImbalance=((p.wingLoss?.[1]||0)-(p.wingLoss?.[0]||0));
-   const healthImbalance=(p.wingIntegrity?.['-1']??1)-(p.wingIntegrity?.['1']??1);
-   const asymmetry=lossImbalance+healthImbalance*.52;
-   p.yawRate+=clamp(asymmetry*p.v*.011,-4.5,4.5)*dt;
-   rotateLocal(p.pitchRate*dt,(p.rollRate+asymmetry*Math.abs(asymmetry)*86)*dt,p.yawRate*dt);
+   const asymmetry=wingEfficiency(-1)-wingEfficiency(1);
+   const pressure=clamp(p.v/profile().free,.15,1.5);
+   p.yawRate+=asymmetry*pressure*6*dt;
+   p.rollRate=clamp(p.rollRate+asymmetry*clamp(p.g,-2,3)*pressure*95*dt,-260,260);
+   rotateLocal(p.pitchRate*dt,p.rollRate*dt,p.yawRate*dt);
   }
  }
- const air=airData(p.y,p.v),ias=air.ias;
  const stallSpeed=p.flaps>0?profile().stallDirty:profile().stallClean;
  if(p.ground){p.travel=p.forward.slice();p.stallLevel=0;p.departure=0;p.aoa=0;p.slip=0}
  else{
@@ -199,7 +204,7 @@ function update(dt,framePad){
 
  // Gameplay envelope: respect both the low-altitude CAS and high-altitude Mach limits.
  if(concorde()&&p.ground)acc=effectivePower*5.8-.000035*ias*ias-rolling;
- if(p.ground){p.v=clamp(p.v+acc*dt,0,p.wingsFolded?12:air.maxTAS);p.velocity=mul(p.forward,p.v)}
+ if(p.ground){p.v=clamp(p.v+acc*dt,0,p.wingsFolded?12:air.maxTAS);p.velocity=groundVelocity()}
  else{
   // Specific forces (N/kg): lift perpendicular to airflow, thrust along nose,
   // drag opposite velocity and gravity fixed in world coordinates.
@@ -212,12 +217,12 @@ function update(dt,framePad){
   const postStall=1-clamp((Math.abs(p.aoa)-flightTuning().critical)/32,0,1)*(1-flightTuning().postStall);
   const cl=rawCl*(1-.72*p.stallLevel)*postStall;
   const liftDir=add(p.up,mul(flow,-dot(p.up,flow)));
-  const wingHealth=((p.wingIntegrity?.['-1']??1)+(p.wingIntegrity?.['1']??1))*.5;
-  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.35*(p.structuralDamage||0))*(.38+.62*wingHealth)*(1-.48*((p.wingLoss?.[0]||0)+(p.wingLoss?.[1]||0)));
+  const wingHealth=(wingEfficiency(-1)+wingEfficiency(1))*.5;
+  const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*(p.spoilers?.65:1)*(1-.35*(p.structuralDamage||0))*wingHealth;
   const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
   const thrustAcc=floatplane()?effectivePower*3.6*Math.pow(air.density,.55):concorde()?effectivePower*5.8*Math.pow(air.density,.32):fighter()?(effectivePower*(hornet()?6.5:7.2)+(p.ab?clamp((p.engine-.85)/.15,0,1)*(hornet()?4.6:5.8)*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
   const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
-  const damageDrag=(2-wingHealth*2)*.075+Math.abs((p.wingIntegrity?.['-1']??1)-(p.wingIntegrity?.['1']??1))*.06;
+  const damageDrag=(1-wingHealth)*.12+Math.abs(wingEfficiency(-1)-wingEfficiency(1))*.025;
   const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+damageDrag+((fighter()||concorde())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
   const overspeed=Math.max(0,p.v/air.maxTAS-1);
   const drag=q*wingArea/mass*(cd+Math.min(1,overspeed*overspeed*4));
@@ -232,7 +237,7 @@ function update(dt,framePad){
   // Load demand above the flight envelope is treated as fatigue, not instantaneous breakage.
   const oldDamage=p.structuralDamage||0;
   p.structuralDamage=clamp(oldDamage+Math.min(stress,2)*dt*.035,0,1);
-  updateStructuralStress(dt,lift/9.81,overspeed);
+  updateStructuralStress(dt,q*wingArea/mass*cl/9.81,overspeed);
   if(oldDamage<.2&&p.structuralDamage>=.2)msg('STRUCTURAL DAMAGE — reduce speed and G-load.');
   if(p.structuralDamage>=1){crash('structural failure');return}
   const intakeStress=clamp((Math.abs(p.aoa)-(fighter()?35:22))/30,0,1)*effectivePower;
@@ -240,6 +245,19 @@ function update(dt,framePad){
   if(wear>0)damageAll(wear);
 
  }if(fighter()||concorde()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
-if(p.ground){p.vy=0;if(!p.wingsFolded&&!p.touch&&p.v>profile().rotation&&p.pitch>5&&effectivePower>.4&&!brake){p.ground=false;p.y=runwayGround(p).elev+runwayRotationClearance();p.groundAirport=null;p.pitchRate=0;p.rotationAssist=4;p.travel=unit([Math.sin(p.hd*rad),.04,Math.cos(p.hd*rad)]);p.velocity=mul(p.travel,p.v);msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
+if(p.ground){p.vy=0;if(!p.wingsFolded&&!p.touch&&p.v>profile().rotation&&p.pitch>5&&effectivePower>.4&&!brake){p.ground=false;p.y=groundLevel()+runwayRotationClearance();p.groundAirport=null;p.pitchRate=0;p.rotationAssist=4;p.velocity[1]=.04*p.v;relativeFlow();msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
 else{p.vy=p.velocity[1];if(checkCarrierTouchdown(dt))return;if(runwayContact(dt))return;if(checkWaterImpact(dt))return;p.y+=p.vy*dt;if(p.y<=0){if(p.gear&&!floatplane()&&waterAt(p.x,p.z)===null){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}if(!p.gear&&!floatplane()&&airportAt(p.x,p.z,2)&&p.y> -5){/* wheel reference may be below the runway until skin contact */}else{p.y=0;crash('terrain impact')}}}
-if(p.ground){p.x+=(Math.sin(p.hd*rad)*p.v+p.right[0]*p.tireSlip)*dt;p.z+=(Math.cos(p.hd*rad)*p.v+p.right[2]*p.tireSlip)*dt}else{p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt}if(p.ground){const a=runwayGround(p),[u,v]=airportLocal(a,p.x,p.z),off=Math.abs(u)>a.width/2||v>a.length||v<0;if(off&&!p.runwayExcursion){p.runwayExcursion=true;msg('RUNWAY EXCURSION — reduce power and brake carefully on '+groundSurface().key+'.')}if(Math.abs(p.groundYawRate||0)>32&&p.v>24){p.structuralDamage=clamp(p.structuralDamage+dt*.08,0,1);if(Math.abs(p.groundYawRate)>55)crash('ground loop');}}if(!p.crashing&&p.touch&&p.v<1.3)finish('SUCCESS — safely landed and stopped.');if(mode==='takeoff'&&p.y-activeAirport().elev>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
+p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;
+ if(p.ground){
+  if(!airportAt(p.x,p.z)&&!p.runwayExcursion){
+   p.runwayExcursion=true;msg('RUNWAY EXCURSION — reduce power on '+groundSurface().key+'.');
+  }
+  if(waterAt(p.x,p.z)!==null){crash('runway excursion into water');return}
+  if(Math.abs(p.groundYawRate)>32&&p.v>24){
+   p.structuralDamage=clamp(p.structuralDamage+dt*.08,0,1);
+   if(Math.abs(p.groundYawRate)>55)crash('ground loop');
+  }
+  if(!p.crashing&&p.touch&&Math.hypot(p.v,p.tireSlip)<1.3)
+   finish(airportAt(p.x,p.z)?'SUCCESS — safely landed and stopped.':'Stopped off the runway.');
+ }
+ if(mode==='takeoff'&&p.y-activeAirport().elev>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
