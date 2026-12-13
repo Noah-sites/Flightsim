@@ -15,8 +15,20 @@ function graphicQuality(){return graphicPresets[graphicsQuality]||graphicPresets
 const renderDistanceOptions=['auto','5000','10000','15000','22000','30000'];
 let renderDistance='auto';
 function renderRange(kind){
- const q=graphicQuality(),auto={terrain:q.terrain,city:q.city,far:q.far,road:q.road,landmark:q.terrain+2500,arch:q.terrain+4500,scenery:15000,building:9000,airport:18000,garden:3800,cloud:24000};
- if(renderDistance==='auto'||!renderDistanceOptions.includes(renderDistance))return auto[kind];
+ if(renderDistance==='auto'||!renderDistanceOptions.includes(renderDistance)){
+  const q=graphicQuality();
+  switch(kind){
+   case 'terrain':case 'city':case 'far':case 'road':return q[kind];
+   case 'landmark':return q.terrain+2500;
+   case 'arch':return q.terrain+4500;
+   case 'scenery':return 15000;
+   case 'building':return 9000;
+   case 'airport':return 18000;
+   case 'garden':return 3800;
+   case 'cloud':return 24000;
+  }
+  return undefined;
+ }
  const d=Number(renderDistance);
  // Distant scenery uses cheaper LODs; small features fade sooner than the
  // terrain and skyline. Never reduce any physical collision range.
