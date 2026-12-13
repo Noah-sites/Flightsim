@@ -26,7 +26,8 @@ function updateWeather(dt){
  clock.minutes=(clock.minutes+clock.rate*dt/60)%1440;
  const w=weather;
  w.time+=dt;
- for(const key in wxTarget)w[key]=Math.abs(w[key]-wxTarget[key])<.0001?wxTarget[key]:mix(w[key],wxTarget[key],1-Math.exp(-dt*.34));
+ const blend=1-Math.exp(-dt*.34);
+ for(const key in wxTarget)w[key]=Math.abs(w[key]-wxTarget[key])<.0001?wxTarget[key]:mix(w[key],wxTarget[key],blend);
  const t=w.time,h=clamp(1-(p.y-2200)/2800,0,1),r=w.turb*(.3+.7*h);
  const gust=1+r*.24*(Math.sin(t*1.6)+Math.sin(.73*t));
  const wind=p.wind??=[0,0,0];
