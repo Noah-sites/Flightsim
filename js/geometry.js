@@ -5,7 +5,7 @@ function cameraFocalLength(fov=cameraFov){return W/(2*Math.tan(clamp(fov,45,90)*
 function camera(){
  if(rocket()){rocketCamera();return}
  const f=p.forward,r=p.right,u=p.up;
- F=cameraFocalLength();if(!external&&!p.broken){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,floatplane()?1.8:concorde()?23:fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
+ F=cameraFocalLength();if(!external&&!p.broken){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,blackbird()?8:floatplane()?1.8:concorde()?23:fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
  // World-stabilized chase: follow horizontal heading, never aircraft roll or pitch.
  const horizontal=Math.hypot(f[0],f[2]);
  const now=performance.now(),dt=chase?Math.min(.1,Math.max(0,(now-chase.time)/1000)):0;
@@ -22,6 +22,11 @@ function camera(){
  const distance=zoom*F/cameraFocalLength(66);
  const pos=[target[0]-Math.sin(a)*distance*Math.cos(e),Math.max(1.8,target[1]+distance*Math.sin(e)),target[2]-Math.cos(a)*distance*Math.cos(e)];
  pos[1]=Math.max(pos[1],terrainHeight(pos[0],pos[2])+1.8);
+ // Keep the camera outside nearby solid building volumes; do not pull it
+ // through an intervening object, which should naturally occlude the plane.
+ const nearBuildings=typeof metroBuildings!=='undefined'?metroBuildings:[];
+ if(pos[1]<350){for(const b of buildings){if(pos[0]>b.x-1&&pos[0]<b.x+b.w+1&&pos[2]>b.z-1&&pos[2]<b.z+b.d+1&&pos[1]>=(b.base||0)-1&&pos[1]<(b.base||0)+b.h+1)pos[1]=(b.base||0)+b.h+1.5}
+ for(const b of nearBuildings){if(pos[0]<b.x-1||pos[0]>b.x+b.w+1||pos[2]<b.z-1||pos[2]>b.z+b.d+1)continue;for(const q of b.parts){if(pos[0]>q.x-1&&pos[0]<q.x+q.w+1&&pos[2]>q.z-1&&pos[2]<q.z+q.d+1&&pos[1]>=q.base-1&&pos[1]<q.base+q.h+1)pos[1]=q.base+q.h+1.5}}}
  const ahead=cameraMode===2?0:distance*.16;const aim=add(target,[Math.sin(heading)*ahead,distance*.05,Math.cos(heading)*ahead]);const look=unit(add(aim,mul(pos,-1)));
  let cr=unit(cross([0,1,0],look)),cu=cross(look,cr);
  if(followRoll){
@@ -41,6 +46,13 @@ let sceneBatch=null;
 // software-rendering the entire world. The WebGL backend uses real depth.
 const TERRAIN_DEPTH_STEP=6,terrainDepthW=Math.ceil(W/TERRAIN_DEPTH_STEP),terrainDepthH=Math.ceil(H/TERRAIN_DEPTH_STEP);
 const terrainDepth=new Float32Array(terrainDepthW*terrainDepthH);
+const terrainSolid=new Float32Array(terrainDepth.length);
+function sealTerrainDepth(){
+ terrainSolid.fill(0);
+ for(let j=1;j<terrainDepthH-1;j++)for(let i=1;i<terrainDepthW-1;i++){
+  const k=j*terrainDepthW+i;terrainSolid[k]=Math.min(terrainDepth[k],terrainDepth[k-1],terrainDepth[k+1],terrainDepth[k-terrainDepthW],terrainDepth[k+terrainDepthW]);
+ }
+}
 let terrainDepthActive=false;
 function clipViewNear(a){
  const out=[];let prev=a[a.length-1];
@@ -93,8 +105,8 @@ function terrainVisibilityClip(a){
  for(let j=y0;j<=y1;j++){
   let start=-1;
   for(let i=x0;i<=x1;i++){
-   const x=Math.min(W-.5,(i+.5)*s),y=Math.min(H-.5,(j+.5)*s),d=u*x+w*y+b,t=terrainDepth[j*terrainDepthW+i];
-   const blocked=d>0&&t>d*1.012&&1/d-1/t>1;
+   const x=Math.min(W-.5,(i+.5)*s),y=Math.min(H-.5,(j+.5)*s),d=u*x+w*y+b,t=terrainSolid[j*terrainDepthW+i];
+   const blocked=d>0&&t>d*1.012&&t-d>d*t;
    if(blocked){hidden++;if(start>=0){runs.push([start,j,i-start]);start=-1}}
    else{visible++;if(start<0)start=i}
   }

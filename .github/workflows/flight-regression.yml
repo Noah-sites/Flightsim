@@ -1,0 +1,24 @@
+name: FlightSim regression
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Syntax checks
+        run: for f in js/*.js; do node --check "$f" || exit 1; done
+      - name: Existing regressions and baseline
+        run: |
+          export CHROME="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          python tests/browser.py bench tests/realism.js tests/integration.js tests/development.js

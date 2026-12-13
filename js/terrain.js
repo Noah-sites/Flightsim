@@ -326,7 +326,7 @@ function drawTerrain(){
  }
  terrainDepth.fill(0);terrainDepthActive=false;
  faces.sort((a,b)=>b.d-a.d);for(const {f,v} of faces){poly(f.v,f.color,v);rasterTerrainDepth(v)}
- terrainDepthActive=true;
+ sealTerrainDepth();terrainDepthActive=true;
 }
 // Limit collision work to cells intersected by the swept aircraft envelope.
 const surfaceCells=new Map();
