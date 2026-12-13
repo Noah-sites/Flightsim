@@ -6,20 +6,44 @@ const airports=[
  {id:'coast',name:'West Coast Regional',code:'WCR',x:-11800,z:2600,hd:0,length:2200,width:46,elev:0},
  {id:'ridge',name:'Highridge Airstrip',code:'HRA',x:14500,z:15000,hd:0,length:1600,width:38,elev:420}
 ];
+// Fictional geography, real-airport-inspired airfield layouts in metres.
+// Each runway is a first-class landing surface; the airport selector chooses
+// the primary threshold. Airport campus geometry is shared with the chart.
+const airfieldLayouts=[
+ {id:'jfk',name:'New York · Kennedy International',code:'JFK',x:-5700,z:-7300,hd:40,elev:4,length:4400,width:60,region:'New York',runways:[[0,0,40,4400,60,'04L'],[820,-150,40,2560,46,'04R'],[-100,3100,130,3050,46,'13L'],[-650,2450,130,4420,60,'13R']],terminals:[[1050,1650,230,105,23],[1250,1900,240,115,22],[1500,2150,245,100,24],[1700,2400,210,105,19],[1400,2650,225,90,22]],style:'jfk'},
+ {id:'lhr',name:'London · Heathrow',code:'LHR',x:9000,z:4500,hd:90,elev:25,length:3902,width:50,region:'London',runways:[[0,0,90,3902,50,'09L'],[0,-1420,90,3658,50,'09R']],terminals:[[1750,-970,310,180,26],[2100,-720,240,125,24],[700,-730,320,165,31],[2450,-1870,310,120,23]],style:'lhr'},
+ {id:'dfw',name:'Dallas–Fort Worth International',code:'DFW',x:2000,z:-19000,hd:0,elev:185,length:4085,width:60,region:'Dallas–Fort Worth',runways:[[0,0,0,4085,60,'18L'],[-650,0,0,4085,60,'18R'],[-1550,250,0,2835,46,'17L'],[1150,0,0,4085,60,'17C'],[1750,0,0,4085,60,'17R'],[-2300,2950,135,2650,46,'13L'],[2600,300,315,2650,46,'31R']],terminals:[[470,850,155,270,20],[470,1510,155,270,20],[470,2170,155,270,20],[470,2830,155,270,20],[470,3490,155,270,20]],style:'dfw'}
+];
+for(const a of airfieldLayouts)airports.push(a);
+function airportRunways(a){
+ if(!a.runways)return [a];
+ return a.runwayObjects??=a.runways.map(([x,z,hd,length,width,designator],i)=>({id:a.id,name:a.name,code:a.code,x:a.x+x,z:a.z+z,hd,length,width,elev:a.elev,designator,index:i}));
+}
+const allRunways=airports.flatMap(airportRunways);
+function runwayName(a){return a.designator||'36'}
+function fieldBounds(a){
+ if(a.bounds)return a.bounds;
+ if(!a.runways)return null;
+ let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+ const include=(x,z)=>{x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)};
+ for(const r of airportRunways(a))for(const x of [-r.width/2-160,r.width/2+160])for(const z of [-180,r.length+180]){const q=airportWorld(r,x,z);include(q[0],q[2])}
+ for(const [x,z,w,d] of a.terminals){include(a.x+x-160,a.z+z-160);include(a.x+x+w+160,a.z+z+d+160)}
+ return a.bounds={x0:x0-200,x1:x1+200,z0:z0-200,z1:z1+200};
+}
 let selectedAirport='home';
 const activeAirport=()=>airports.find(a=>a.id===selectedAirport)||airports[0];
 function airportLocal(a,x,z){const h=a.hd*rad,dx=x-a.x,dz=z-a.z;return [dx*Math.cos(h)-dz*Math.sin(h),dx*Math.sin(h)+dz*Math.cos(h)]}
 function airportWorld(a,x,z,y=a.elev){const h=a.hd*rad;return [a.x+x*Math.cos(h)+z*Math.sin(h),y,a.z-x*Math.sin(h)+z*Math.cos(h)]}
-function airportReserved(x,z){return airports.slice(1).some(a=>{const [u,v]=airportLocal(a,x,z);return Math.abs(u)<650&&v>-4000&&v<a.length+600})}
+function airportReserved(x,z){return airports.slice(1).some(a=>{const b=fieldBounds(a);if(b&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)return true;return airportRunways(a).some(r=>{const [u,v]=airportLocal(r,x,z);return Math.abs(u)<650&&v>-4000&&v<r.length+600})})}
 function airportTerrain(x,z,y){
- for(const a of airports.slice(1)){const [u,v]=airportLocal(a,x,z),d=Math.hypot(Math.max(0,Math.abs(u)-700),Math.max(0,-4200-v,v-a.length-750));if(d<1700)y=mix(a.elev,y,terrainSmooth(d/1700))}
+ for(const a of airports.slice(1)){const b=fieldBounds(a);if(b){const d=Math.hypot(Math.max(0,b.x0-500-x,x-b.x1-500),Math.max(0,b.z0-500-z,z-b.z1-500));if(d<1300)y=mix(a.elev,y,terrainSmooth(d/1300));continue}const [u,v]=airportLocal(a,x,z),d=Math.hypot(Math.max(0,Math.abs(u)-700),Math.max(0,-4200-v,v-a.length-750));if(d<1700)y=mix(a.elev,y,terrainSmooth(d/1700))}
  return y;
 }
-function airportAt(x,z,margin=0){return airports.find(a=>{const [u,v]=airportLocal(a,x,z);return Math.abs(u)<=a.width/2+margin&&v>=-margin&&v<=a.length+margin})}
-function runwayGround(p){return airports.find(a=>a.id===p.groundAirport)||airportAt(p.x,p.z,8)||activeAirport()}
+function airportAt(x,z,margin=0){return allRunways.find(a=>{const [u,v]=airportLocal(a,x,z);return Math.abs(u)<=a.width/2+margin&&v>=-margin&&v<=a.length+margin})}
+function runwayGround(p){return airportAt(p.x,p.z,8)||airports.find(a=>a.id===p.groundAirport)||activeAirport()}
 function spawnAirport(m){
  if(floatplane()||rocket())return;
- const a=activeAirport(),z=m==='landing'?-3400:m==='free'?100:90;
+ const a=airportRunways(activeAirport())[0],z=m==='landing'?-3400:m==='free'?100:90;
  const v=airportWorld(a,0,z,a.elev+(m==='landing'?180:m==='free'?1800:0));
  p.x=v[0];p.y=v[1];p.z=v[2];p.hd=a.hd;p.groundAirport=m==='takeoff'?a.id:null;
 }
@@ -172,7 +196,7 @@ function runwayContact(dt){
  const bodyY=!wheel?bellyContactHeight():p.pitch>4||Math.abs(p.roll)>4?bodyContactHeight():0;
  const contact=a.elev+(wheel?Math.max(wheelY,bodyY):bodyY);
  if(p.y+p.velocity[1]*dt>contact||p.y<a.elev-5)return false;
- const hd=Math.abs(((p.hd-a.hd+540)%360)-180),sink=-p.velocity[1],ias=airData(p.y,p.v).ias;
+ const rawHd=Math.abs(((p.hd-a.hd+540)%360)-180),hd=Math.min(rawHd,180-rawHd),sink=-p.velocity[1],ias=airData(p.y,p.v).ias;
  if(wheel&&bodyY>wheelY+.02&&Math.abs(p.roll)>=8&&Math.abs(p.roll)<32&&sink<8){
   const {point,height}=bellySupport(),side=Math.sign(point[0])||Math.sign(p.roll),incoming=p.velocity.slice();
   p.y=Math.max(p.y,a.elev+height);
@@ -193,7 +217,7 @@ function runwayContact(dt){
   if(!p.scraped){const at=modelWorld(bellySupport().point);impactFX(at,p.velocity);addGroundMark('scrape',[at[0],a.elev+.21,at[2]],p.hd,.56);p.scraped=true;msg('Tail scrape — ease the nose down.')}
   return true;
  }
- recordContact(a.code,p.velocity,hd,...airportLocal(a,x,z),Math.min(300,a.length*.16));
+ const local=airportLocal(a,x,z);if(rawHd>90){local[0]*=-1;local[1]=a.length-local[1]}recordContact(a.code,p.velocity,hd,...local,Math.min(300,a.length*.16));
  p.x=x;p.z=z;p.y=contact;
  if(!wheel||p.legs?.some(l=>l.lost))return beginBellySlide(a.elev);
  if(sink>2.8||ias>=profile().landingMax||Math.abs(p.roll)>12||hd>15){
@@ -208,21 +232,49 @@ function airportCollisionTerrain(previous,next){
  const height=next.center[1]-profile().height-a.elev;
  return !!p.bellySkid||(!p.gear&&height<2&&height> -5)||p.tailContact||p.gearGroundResponse||(p.ground&&p.groundAirport===a.id)||(previous.ground&&!p.ground&&height>=0&&p.velocity[1]>0)||height>=-.05&&height<1.2&&p.gear&&Math.abs(p.roll)<15&&p.velocity[1]<0&&p.velocity[1]>-5.8;
 }
+// Shared runway/taxiway paint geometry. Surface rectangles are also used
+// by tire friction, so taxiways and aprons are not merely decoration.
+function airfieldPavement(a){
+ if(a.pavement)return a.pavement;
+ const out=[];const rect=(r,x,z,w,d,layer,color,paved=false)=>out.push({r,x,z,w,d,layer,color,paved,v:[[x,z],[x+w,z],[x+w,z+d],[x,z+d]].map(([u,v])=>airportWorld(r,u,v,r.elev+layer))});
+ for(const r of airportRunways(a)){
+  const w=r.width/2,L=r.length,side=w+55;
+  rect(r,-w-24,-70,r.width+48,L+140,.06,'#7b8585',true);
+  rect(r,-w,0,r.width,L,.17,'#3e474c',true);
+  for(const s of [-1,1]){
+   rect(r,s*side-13,30,26,L-60,.12,'#727a7e',true);
+   rect(r,s*side-.55,30,1.1,L-60,.24,'#e9bd55');
+   rect(r,s*(w-2)-.65,0,1.3,L,.26,'#f0f0e7');
+   for(let z=100;z<L-50;z+=Math.max(400,L/6))rect(r,Math.min(s*side,-w*s),z,side+w,24,.12,'#727a7e',true);
+  }
+  for(let z=80;z<L-70;z+=65)rect(r,-.65,z,1.3,30,.27,'#eeeee5');
+  for(const z of [12,L-36])for(let x=-w+4;x<w-3;x+=5)rect(r,x,z,2.7,24,.28,'#f4f4e9');
+  for(const z of [280,L-310])for(const s of [-1,1])rect(r,s*w*.48-2.5,z,5,30,.28,'#e9e9df');
+ }
+ const campus={x:a.x,z:a.z,hd:0,elev:a.elev};
+ const terminals=a.terminals||[[115,170,65,80,12],[150,285,45,35,16]];
+ for(const [x,z,w,d] of terminals){
+  rect(campus,x-70,z-70,w+140,d+140,.11,'#8c9294',true);
+  for(let k=0;k<Math.max(2,Math.floor(d/52));k++){const v=z+25+k*52;rect(campus,x+w+8,v,48,1.2,.25,'#e9be58');rect(campus,x+w+49,v-8,1.2,17,.25,'#e9be58')}
+ }
+ // Sort the static layers once; the runway remains continuous at taxi crossings.
+ return a.pavement=out.sort((x,y)=>x.layer-y.layer);
+}
+function airportPaved(x,z){
+ for(const a of airports.slice(1)){
+  if(Math.abs(x-a.x)>7500||Math.abs(z-a.z)>7500)continue;
+  for(const q of airfieldPavement(a)){if(!q.paved)continue;const [u,v]=airportLocal(q.r,x,z);if(u>=q.x&&u<=q.x+q.w&&v>=q.z&&v<=q.z+q.d)return true}
+ }
+ return false;
+}
 function drawAdditionalAirports(){
  for(const a of airports.slice(1)){
-  if(Math.hypot(a.x-cam.x,a.z+a.length/2-cam.z)>renderRange('airport')+a.length/2)continue;
-  const paint=()=>{const r=(x,z,w,d,y,c)=>poly([[x,z],[x+w,z],[x+w,z+d],[x,z+d]].map(([u,v])=>airportWorld(a,u,v,a.elev+y)),c);
-   r(-210,-100,420,a.length+200,.04,'#7b9161');r(-a.width/2,0,a.width,a.length,.09,'#404950');
-   for(const x of [-a.width/2+2,a.width/2-3])r(x,0,1,a.length,.12,'#e5e5dd');
-   for(let z=45;z<a.length-40;z+=65)r(-.7,z,1.4,30,.14,'#eaeae1');
-   for(let x=-a.width/2+6;x<a.width/2-4;x+=6){r(x,12,3,24,.14,'#f2f1e8');r(x,a.length-36,3,24,.14,'#f2f1e8')}
-   r(65,70,20,a.length-140,.08,'#626a6e');r(85,150,110,220,.09,'#858f92');r(a.width/2,220,65-a.width/2,18,.10,'#626a6e');r(74,70,1,a.length-140,.13,'#e7c15e');
-  };
-  if(gpuFrame)gpuStatic(a,()=>gpuCaptureFaces(paint));else paint();
-  for(const side of [-1,1])for(let z=0;z<a.length;z+=120)airportLight(airportWorld(a,side*(a.width/2+3),z,a.elev+.3),1.4,'#fffbd2');
+  if(Math.hypot(a.x-cam.x,a.z-cam.z)>renderRange('airport')+6500)continue;
+  const faces=airfieldPavement(a);
+  if(gpuFrame)gpuStatic(a,()=>faces);else for(const q of faces)poly(q.v,q.color);
+  for(const r of airportRunways(a))for(const s of [-1,1])for(let z=0;z<r.length;z+=120)airportLight(airportWorld(r,s*(r.width/2+3),z,r.elev+.4),1.4,'#fffbd2');
  }
 }
-
 // Rotate around the lowest actual wheel/body point rather than the origin.
 function runwayRotationClearance(){
  const mesh=currentAirframeTriangles().concat(p.gear?gearMesh(true):[]);let lowest=0;

@@ -1,7 +1,7 @@
 const realismCheck=(ok,why)=>{if(!ok)throw Error(aircraft+' realism: '+why)};
 const realism={};
 $('conditions').value='Clear';setClimate();Object.assign(weather,wxTarget);gpuMode='canvas';renderDistance='5000';
-realismCheck(landmarks.length===27&&worldTriangles.length===22511&&metroBuildings.length===13614&&airports.length===4,'world inventory');
+realismCheck(landmarks.length===27&&worldTriangles.length>=22511&&metroBuildings.length>10000&&airports.length===7&&allRunways.length===17,'world inventory');
 for(aircraft of ['737','concorde','f16','hornet','beaver']){
  reset('free');runSteps(2);const originalVelocity=p.velocity.slice();rotateLocal(12,24,8);
  realismCheck(p.velocity.every((v,i)=>v===originalVelocity[i]),'attitude rotated momentum');

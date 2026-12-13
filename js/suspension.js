@@ -40,7 +40,7 @@ function damageTire(legIndex,tireIndex,amount,reason='overload'){
 }
 function groundSurface(){
  const a=airportAt(p.x,p.z,0);let type='grass';
- if(a)type='asphalt';else if(Math.abs(Math.sin(p.x*.0017)+Math.cos(p.z*.0013))<.38)type='dirt';
+ if(a||airportPaved(p.x,p.z))type='asphalt';else if(Math.abs(Math.sin(p.x*.0017)+Math.cos(p.z*.0013))<.38)type='dirt';
  const wet=weather.rain>.18;return {type,wet,key:wet?'wet '+type:type};
 }
 function groundLevel(){const a=airportAt(p.x,p.z,1);return a?a.elev:terrainHeight(p.x,p.z)}

@@ -58,7 +58,7 @@ function paintLight(f){
  ctx.fillStyle=f.color;ctx.fillRect(x-r,y-r,2*r,2*r);ctx.globalAlpha=1;
 }
 function drawRunwayLights(){
- for(const a of airports){
+ for(const a of allRunways){
   if(Math.hypot(a.x-cam.x,a.z+a.length/2-cam.z)>9500)continue;
   const light=(x,z,color,r)=>lightPoint(airportWorld(a,x,z,a.elev+.45),color,r);
   for(let z=0;z<a.length;z+=45){

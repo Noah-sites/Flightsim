@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FlightSim | Aircraft & Spaceflight</title>
-<link rel="stylesheet" href="styles.css?v=0.13.4-dev">
+<link rel="stylesheet" href="styles.css?v=0.13.5-dev">
 </head>
 <body>
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.13.4-dev</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.13.5-dev</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div>
@@ -29,7 +29,7 @@
 <option value="hornet">F/A-18E Super Hornet</option>
 <option value="beaver">DHC-2 Beaver · Floatplane</option>
 <option value="rocket">Aurora V · Five-stage rocket</option>
-</select> <label for="airportSelect">Airport </label><select id="airportSelect" onchange="selectedAirport=this.value;if(!rocket()&&!floatplane())reset(mode==='landing'?'landing':mode==='takeoff'?'takeoff':'free');this.blur()"><option value="home">Metro International</option><option value="east">Eastfield International</option><option value="coast">West Coast Regional</option><option value="ridge">Highridge Airstrip</option></select> <span id="specText">
+</select> <label for="airportSelect">Airport </label><select id="airportSelect" onchange="selectedAirport=this.value;if(!rocket()&&!floatplane())reset(mode==='landing'?'landing':mode==='takeoff'?'takeoff':'free');this.blur()"><option value="home">Metro International</option><option value="east">Eastfield International</option><option value="coast">West Coast Regional</option><option value="ridge">Highridge Airstrip</option><option value="jfk">New York · JFK</option><option value="lhr">London · Heathrow</option><option value="dfw">Dallas–Fort Worth</option></select> <span id="specText">
 </span>
 </div>
 <div id="flightStage"><div class="screen">
@@ -56,7 +56,7 @@
 <div id="flightViewTools"><button id="deskButton">Flight desk</button><button id="miniToggle" aria-pressed="false" title="Toggle minimap (N)">Minimap: Off</button><button id="fullscreenToggle" aria-pressed="false" title="Toggle fullscreen (U)">Fullscreen</button><button id="fullControls" hidden aria-pressed="true" title="Show or hide touch controls">Controls</button><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
 <aside id="miniPanel" hidden aria-label="Navigation minimap"><canvas id="miniCanvas" width="240" height="200" aria-label="Aircraft location and nearby landmarks; tap to set a waypoint"></canvas><div class="miniTools"><span>MAP</span><button id="miniOut" aria-label="Minimap zoom out">−</button><button id="miniIn" aria-label="Minimap zoom in">+</button></div></aside>
 </div></div>
-<section id="navPanel" hidden style="padding:10px;background:#172631"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><strong>Navigation chart</strong><button id="navZoomOut">−</button><button id="navZoomIn">+</button><button id="navFollow">Follow</button><select id="navDestination"><option value="">Destination</option><option value="home">MTR · Metro</option><option value="east">EFI · Eastfield</option><option value="coast">WCR · West Coast</option><option value="ridge">HRA · Highridge</option></select><button id="navClear">Clear waypoint</button></div><canvas id="navCanvas" width="990" height="480" style="width:100%;height:auto;aspect-ratio:990/480;cursor:crosshair"></canvas><div id="navReadout" style="padding:8px;color:#b8d3df;font-size:12px"></div></section>
+<section id="navPanel" hidden style="padding:10px;background:#172631"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><strong>Navigation chart</strong><button id="navZoomOut">−</button><button id="navZoomIn">+</button><button id="navFollow">Follow</button><select id="navDestination"><option value="">Destination</option><option value="home">MTR · Metro</option><option value="east">EFI · Eastfield</option><option value="coast">WCR · West Coast</option><option value="ridge">HRA · Highridge</option><option value="jfk">JFK · New York</option><option value="lhr">LHR · London</option><option value="dfw">DFW · Dallas–Fort Worth</option></select><button id="navClear">Clear waypoint</button></div><canvas id="navCanvas" width="990" height="480" style="width:100%;height:auto;aspect-ratio:990/480;cursor:crosshair"></canvas><div id="navReadout" style="padding:8px;color:#b8d3df;font-size:12px"></div></section>
 <div class="readings">
 <div class="read">
 <small>INDICATED AIRSPEED</small>
@@ -167,49 +167,49 @@
 </section>
 <div class="hint">W/S pitch down/up · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space brakes · C camera presets · M mouse yoke · F-16: X afterburner arm. Right-drag to orbit, scroll to zoom, double-click to recenter. Open Controls for all bindings. Aurora V: Space ignition/cutoff · J separate · K time warp · M orbital map · auto staging toggle. Touch pitch: ▲ nose down, ▼ nose up. Original simplified simulator.</div>
 </main>
-<script src="js/core.js?v=0.13.4-dev">
+<script src="js/core.js?v=0.13.5-dev">
 </script>
-<script src="js/flight-state.js?v=0.13.4-dev">
+<script src="js/flight-state.js?v=0.13.5-dev">
 </script>
-<script src="js/physics.js?v=0.13.4-dev">
+<script src="js/physics.js?v=0.13.5-dev">
 </script>
-<script src="js/airports.js?v=0.13.4-dev"></script>
-<script src="js/terrain.js?v=0.13.4-dev">
+<script src="js/airports.js?v=0.13.5-dev"></script>
+<script src="js/terrain.js?v=0.13.5-dev">
 </script>
-<script src="js/geometry.js?v=0.13.4-dev">
+<script src="js/geometry.js?v=0.13.5-dev">
 </script>
-<script src="js/gpu-renderer.js?v=0.13.4-dev"></script>
-<script src="js/aircraft-models.js?v=0.13.4-dev">
+<script src="js/gpu-renderer.js?v=0.13.5-dev"></script>
+<script src="js/aircraft-models.js?v=0.13.5-dev">
 </script>
-<script src="js/landmarks.js?v=0.13.4-dev">
+<script src="js/landmarks.js?v=0.13.5-dev">
 </script>
-<script src="js/rocket.js?v=0.13.4-dev">
+<script src="js/rocket.js?v=0.13.5-dev">
 </script>
-<script src="js/orbit-map.js?v=0.13.4-dev">
+<script src="js/orbit-map.js?v=0.13.5-dev">
 </script>
-<script src="js/scenery.js?v=0.13.4-dev">
+<script src="js/scenery.js?v=0.13.5-dev">
 </script>
-<script src="js/water.js?v=0.13.4-dev">
+<script src="js/water.js?v=0.13.5-dev">
 </script>
-<script src="js/metro.js?v=0.13.4-dev"></script>
-<script src="js/collisions.js?v=0.13.4-dev">
+<script src="js/metro.js?v=0.13.5-dev"></script>
+<script src="js/collisions.js?v=0.13.5-dev">
 </script>
-<script src="js/naval.js?v=0.13.4-dev"></script>
-<script src="js/cockpit.js?v=0.13.4-dev"></script>
-<script src="js/navigation.js?v=0.13.4-dev"></script>
-<script src="js/renderer.js?v=0.13.4-dev">
+<script src="js/naval.js?v=0.13.5-dev"></script>
+<script src="js/cockpit.js?v=0.13.5-dev"></script>
+<script src="js/navigation.js?v=0.13.5-dev"></script>
+<script src="js/renderer.js?v=0.13.5-dev">
 </script>
-<script src="js/director.js?v=0.13.4-dev"></script>
-<script src="js/reports.js?v=0.13.4-dev"></script>
-<script src="js/sound.js?v=0.13.4-dev"></script>
-<script src="js/suspension.js?v=0.13.4-dev"></script>
-<script src="js/engines.js?v=0.13.4-dev"></script>
-<script src="js/structure.js?v=0.13.4-dev"></script>
-<script src="js/replay.js?v=0.13.4-dev"></script>
-<script src="js/weather.js?v=0.13.4-dev"></script>
-<script src="js/light.js?v=0.13.4-dev"></script>
-<script src="js/challenges.js?v=0.13.4-dev"></script>
-<script src="js/main.js?v=0.13.4-dev">
+<script src="js/director.js?v=0.13.5-dev"></script>
+<script src="js/reports.js?v=0.13.5-dev"></script>
+<script src="js/sound.js?v=0.13.5-dev"></script>
+<script src="js/suspension.js?v=0.13.5-dev"></script>
+<script src="js/engines.js?v=0.13.5-dev"></script>
+<script src="js/structure.js?v=0.13.5-dev"></script>
+<script src="js/replay.js?v=0.13.5-dev"></script>
+<script src="js/weather.js?v=0.13.5-dev"></script>
+<script src="js/light.js?v=0.13.5-dev"></script>
+<script src="js/challenges.js?v=0.13.5-dev"></script>
+<script src="js/main.js?v=0.13.5-dev">
 </script>
 </body>
 </html>

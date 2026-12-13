@@ -15,7 +15,7 @@ function showPage(id){
 $('deskButton').onclick=()=>{if($('consoleDeck').hidden)showPage('ap');else $('consoleDeck').hidden=true};
 $('closeDesk').onclick=()=>{$('consoleDeck').hidden=true};
 deskPage('ap','Guidance',`
-<label>Course<select id="course"><option value="hold">Heading hold</option><option value="route">Direct to waypoint</option><option value="final">Runway 36 approach</option></select></label>
+<label>Course<select id="course"><option value="hold">Heading hold</option><option value="route">Direct to waypoint</option><option value="final">Primary runway approach</option></select></label>
 <label>Heading · degrees<input id="setHd" type="number" min="0" max="360"></label>
 <label>Altitude · ft MSL<input id="setAlt" type="number" min="0" max="60000" step="100"></label>
 <label>Indicated speed · kt<input id="setSpeed" type="number" min="1"></label>
@@ -49,7 +49,7 @@ function toggleDirector(apply=false){
  const course=$('course').value;
  if(course==='route'&&!navTarget){msg('Choose a waypoint on the minimap first.');return}
  const airport=airports.find(a=>a.code===navTarget?.name)||activeAirport();
- if(course==='final'&&(floatplane()||airportLocal(airport,p.x,p.z)[1]>=0)){msg('Approach needs a runway ahead. Join south of the threshold.');return}
+ if(course==='final'&&(floatplane()||airportLocal(airport,p.x,p.z)[1]>=0)){msg('Approach needs a runway ahead. Join before the threshold.');return}
  const min=(p.flaps?profile().stallDirty:profile().stallClean)*1.08;
  p.director={course,airport,hd:clamp(+$('setHd').value,0,360)%360,alt:clamp(+$('setAlt').value,0,blackbird()?100000:60000)/3.28084,
  speed:clamp(+$('setSpeed').value/KT,min,profile().vmo/KT),integral:0};

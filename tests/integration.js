@@ -28,8 +28,8 @@ aircraft='737';reset('landing');p.initialGlide=null;p.gear=false;p.y=bellyContac
 damageEngine(0,1);runSteps(1);check(p.bellySkid&&!p.broken,'engine out belly landing');
 runSteps(3600);check(p.ended&&p.bellySkid.stopped,'skid stop');
 for(const a of airports){
- selectedAirport=a.id;reset('landing');check(p.y>a.elev&&p.z<a.z,'airport spawn');
- p.initialGlide=null;p.y=a.elev+.01;p.z=a.z+250;p.velocity=[0,-1,70];p.v=70;orient(0,0);p.travel=unit(p.velocity);
+ selectedAirport=a.id;reset('landing');check(p.y>a.elev&&airportLocal(a,p.x,p.z)[1]<0,'airport spawn');
+ p.initialGlide=null;const q=airportWorld(a,0,250,a.elev+.01);[p.x,p.y,p.z]=q;p.velocity=[Math.sin(a.hd*rad)*70,-1,Math.cos(a.hd*rad)*70];p.v=70;orient(a.hd,0);p.travel=unit(p.velocity);
  runSteps(1);check(p.touch&&p.groundAirport===a.id,'local touchdown '+a.code);
 }
 selectedAirport='home';reset('free');toggleMinimap();toggleNavigation();draw();

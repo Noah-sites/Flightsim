@@ -34,7 +34,7 @@ function paintNavChart(c,mini=false){
  g.drawImage(navBackground(w,h,t,mini),0,0);g.font=(mini?'13px':'12px')+' system-ui';g.textBaseline='middle';g.lineWidth=1.5;
  const label=(name,x,y,color)=>{g.fillStyle=color;g.fillText(name,x+8,y-7)};
  for(const l of landmarks){const [x,y]=point(l.x,l.z);g.fillStyle='#bcc8c5';g.fillRect(x-2,y-2,4,4);if(!mini&&navScale>1.3)label(l.name,x,y,'#c9d4d5')}
- for(const a of airports){const [x,y]=point(a.x,a.z),[u,v]=point(a.x,a.z+a.length);g.strokeStyle='#fff4d0';g.lineWidth=3;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();g.fillStyle='#163444';g.fillRect(x-5,y-5,10,10);g.strokeRect(x-5,y-5,10,10);label(a.code,x,y,'#fff4d0')}
+ for(const a of airports){const [x,y]=point(a.x,a.z);g.strokeStyle='#fff4d0';g.lineWidth=2;for(const r of airportRunways(a)){const end=airportWorld(r,0,r.length),[u,v]=point(end[0],end[2]),[rx,ry]=point(r.x,r.z);g.beginPath();g.moveTo(rx,ry);g.lineTo(u,v);g.stroke();}g.fillStyle='#163444';g.fillRect(x-5,y-5,10,10);g.strokeRect(x-5,y-5,10,10);label(a.code,x,y,'#fff4d0')}
  for(const s of ships){const q=shipPose(s),[x,y]=point(q.x,q.z);g.fillStyle='#76d3ef';g.fillRect(x-3,y-3,6,6);if(s===carrier)label('CV-01',x,y,'#8ce5ff')}
  const [px,py]=point(p.x,p.z);
  if(navTarget){const [x,y]=point(navTarget.x,navTarget.z);g.strokeStyle='#f0bb62';g.setLineDash([6,4]);g.beginPath();g.moveTo(px,py);g.lineTo(x,y);g.stroke();g.setLineDash([]);g.strokeRect(x-5,y-5,10,10);label(navTarget.name,x,y,'#ffe0a4')}
