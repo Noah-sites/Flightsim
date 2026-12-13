@@ -52,7 +52,9 @@ function relativeFlow(){
 function windCorrection(course){
  if(!p.wind)return 0;
  const across=p.wind[0]*Math.cos(course*rad)-p.wind[2]*Math.sin(course*rad);
- return -Math.asin(clamp(across/Math.max(10,p.v),-.5,.5))/rad;
+ // Allow up to 45 degrees of crab in strong crosswinds; keep a bounded
+ // command when the desired ground track is physically unattainable.
+ return -Math.asin(clamp(across/Math.max(10,p.v),-Math.SQRT1_2,Math.SQRT1_2))/rad;
 }
 function windLabel(){
  if(!p.wind)return '';
