@@ -17,7 +17,7 @@ function baySection(z,sections=BAY_SECTIONS){
 }
 function bayDistance(x,z){const s=baySection(z),r=baySection(z,RIVER_SECTIONS);return Math.min(s?Math.abs(x-s[0])-s[1]:Infinity,r?Math.abs(x-r[0])-r[1]:Infinity)}
 function libertyLand(x,z){return ((x-LIBERTY_ISLAND.x)/LIBERTY_ISLAND.rx)**2+((z-LIBERTY_ISLAND.z)/LIBERTY_ISLAND.rz)**2<=1}
-function metroBay(x,z){return bayDistance(x,z)<0&&!libertyLand(x,z)}
+function metroBay(x,z){return bayDistance(x,z)<0&&!libertyLand(x,z)&&!airportReserved(x,z)}
 const LANDMARK_SITES={
  "Eiffel Tower": [
   -2350,

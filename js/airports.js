@@ -10,9 +10,9 @@ const airports=[
 // Each runway is a first-class landing surface; the airport selector chooses
 // the primary threshold. Airport campus geometry is shared with the chart.
 const airfieldLayouts=[
- {id:'jfk',name:'New York · Kennedy International',code:'JFK',x:-5700,z:-7300,hd:40,elev:4,length:4400,width:60,region:'New York',runways:[[0,0,40,4400,60,'04L'],[820,-150,40,2560,46,'04R'],[-100,3100,130,3050,46,'13L'],[-650,2450,130,4420,60,'13R']],terminals:[[1050,1650,230,105,23],[1250,1900,240,115,22],[1500,2150,245,100,24],[1700,2400,210,105,19],[1400,2650,225,90,22]],style:'jfk'},
- {id:'lhr',name:'London · Heathrow',code:'LHR',x:9000,z:4500,hd:90,elev:25,length:3902,width:50,region:'London',runways:[[0,0,90,3902,50,'09L'],[0,-1420,90,3658,50,'09R']],terminals:[[1750,-970,310,180,26],[2100,-720,240,125,24],[700,-730,320,165,31],[2450,-1870,310,120,23]],style:'lhr'},
- {id:'dfw',name:'Dallas–Fort Worth International',code:'DFW',x:2000,z:-19000,hd:0,elev:185,length:4085,width:60,region:'Dallas–Fort Worth',runways:[[0,0,0,4085,60,'18L'],[-650,0,0,4085,60,'18R'],[-1550,250,0,2835,46,'17L'],[1150,0,0,4085,60,'17C'],[1750,0,0,4085,60,'17R'],[-2300,2950,135,2650,46,'13L'],[2600,300,315,2650,46,'31R']],terminals:[[470,850,155,270,20],[470,1510,155,270,20],[470,2170,155,270,20],[470,2830,155,270,20],[470,3490,155,270,20]],style:'dfw'}
+ {id:'jfk',name:'New York · Kennedy International',code:'JFK',x:-4800,z:-9000,hd:40,elev:4,length:4400,width:60,region:'New York',runways:[[0,0,40,4400,60,'04L'],[2200,-600,40,2560,46,'04R'],[-500,2900,130,3050,46,'13L'],[-900,4200,130,4420,60,'13R']],terminals:[[1350,1350,200,110,23],[1630,1600,215,105,22],[1850,1900,240,110,24],[2050,2200,200,110,19],[1700,2400,225,100,22]],style:'jfk'},
+ {id:'lhr',name:'London · Heathrow',code:'LHR',x:9000,z:4500,hd:90,elev:25,length:3902,width:50,region:'London',runways:[[0,0,90,3902,50,'09L'],[0,-1420,90,3658,50,'09R']],terminals:[[1750,-970,310,180,26],[2100,-720,240,125,24],[700,-730,320,165,31],[2450,-1050,310,120,23]],style:'lhr'},
+ {id:'dfw',name:'Dallas–Fort Worth International',code:'DFW',x:2000,z:-19000,hd:0,elev:185,length:4085,width:60,region:'Dallas–Fort Worth',runways:[[0,0,0,4085,60,'36L'],[-650,0,0,4085,60,'36R'],[-1550,250,0,2835,46,'36'],[1550,0,0,4085,60,'36C'],[2150,0,0,4085,60,'36R'],[-3000,4200,135,2650,46,'14L'],[2750,-1800,315,2650,46,'32R']],terminals:[[650,450,180,290,20],[650,1170,180,290,20],[650,1890,180,290,20],[650,2610,180,290,20],[650,3330,180,290,20]],style:'dfw'}
 ];
 for(const a of airfieldLayouts)airports.push(a);
 function airportRunways(a){
@@ -234,6 +234,55 @@ function airportCollisionTerrain(previous,next){
 }
 // Shared runway/taxiway paint geometry. Surface rectangles are also used
 // by tire friction, so taxiways and aprons are not merely decoration.
+function airportBuildingSafe(a,x,z,w,d){
+ const cx=a.x+x+w/2,cz=a.z+z+d/2,radius=Math.hypot(w,d)/2+35;
+ return airportRunways(a).every(r=>{const [u,v]=airportLocal(r,cx,cz);return Math.abs(u)>r.width/2+radius+35||v< -radius-60||v>r.length+radius+60});
+}
+function airportCampus(a){
+ if(a.campus)return a.campus;
+ const blocks=[],stands=[],roads=[],aprons=[];
+ const add=(x,z,w,d,h,col='#aebcc3',roof='#8199a5',detail='windows')=>{if(airportBuildingSafe(a,x,z,w,d))blocks.push({x,z,w,d,h,col,roof,detail})};
+ const road=(x,z,u,v,width=27)=>roads.push([x,z,u,v,width]);
+ const terminal=(x,z,w,d,h)=>{add(x,z,w,d,h);aprons.push([x-95,z-95,w+190,d+190])};
+ for(const [x,z,w,d,h] of a.terminals||[[115,170,65,80,12],[150,285,45,35,16]]){
+  terminal(x,z,w,d,h);
+  if(a.style==='dfw'){
+   // Stepped semicircular concourses surrounding a central landside court.
+   for(let k=0;k<7;k++){const t=(k-3)*Math.PI/8,xx=x-25+Math.cos(t)*145,zz=z+d/2+Math.sin(t)*145;add(xx-22,zz-23,44,46,h-3,'#aab9bf','#b8c6ca');}
+   road(x-95,z-120,x-95,z+d+120,34);
+  }else if(a.style==='jfk'){
+   add(x+30,z+d,w*.25,125,h-5);add(x+w*.66,z-90,w*.22,90,h-5);
+   add(x-65,z+25,65,55,h-4);
+  }else if(a.style==='lhr'){
+   add(x+w*.25,z-115,45,115,h-5);add(x+w*.68,z+d,48,105,h-5);
+   add(x-55,z+d*.22,55,d*.56,h-3);
+  }else add(x+w,z+d*.2,35,35,Math.max(5,h-4));
+  if(a.style)for(let k=0;k<Math.max(2,Math.floor(d/62));k++){
+   const v=z+30+k*62;
+   if(airportBuildingSafe(a,x+w+5,v,38,8)&&airportBuildingSafe(a,x+w+50,v-20,64,42)){
+    add(x+w+5,v,38,8,5,'#94a6af','#71838a','');stands.push({x:x+w+84,z:v+4,hd:270});
+   }
+  }
+  road(x-95,z+d/2,x+w+95,z+d/2,26);
+  road(x+w+95,z-100,x+w+95,z+d+100,26);
+ }
+ // Connect each terminal apron to its nearest runway-side taxiway. Each
+ // segment is a genuine paved rectangle, not a decorative centreline.
+ for(const [x,z,w,d] of a.terminals||[[115,170,65,80],[150,285,45,35]]){
+  const px=x+w+95,pz=z+d/2;let best=null;
+  for(const r of airportRunways(a)){
+   const [u,v]=airportLocal(r,a.x+px,a.z+pz),side=Math.sign(u||1)*(r.width/2+55),along=clamp(v,40,r.length-40),q=airportWorld(r,side,along),tx=q[0]-a.x,tz=q[2]-a.z,dist=Math.hypot(px-tx,pz-tz);
+   if(!best||dist<best.dist)best={tx,tz,dist};
+  }
+  if(best)road(px,pz,best.tx,best.tz,28);
+ }
+ const ts=a.terminals||[[115,170,65,80,12],[150,285,45,35,16]];
+ for(let i=1;i<ts.length;i++){const p=ts[i-1],q=ts[i];road(p[0]-95,p[1]+p[3]/2,q[0]-95,q[1]+q[3]/2,32)}
+ const t=ts[0];add(t[0]-75,t[1]-135,18,18,a.style?52:24,'#b0b9bc','#526e7d');add(t[0]-80,t[1]-140,28,28,8,'#718b98','#c5d1d4');
+ add(t[0]-190,t[1]-110,85,60,13,'#939fa5','#b5bfc1','hangar');
+ add(t[0]-190,t[1]-35,85,48,11,'#89989f','#aebabc','hangar');
+ return a.campus={blocks,stands,roads,aprons};
+}
 function airfieldPavement(a){
  if(a.pavement)return a.pavement;
  const out=[];const rect=(r,x,z,w,d,layer,color,paved=false)=>out.push({r,x,z,w,d,layer,color,paved,v:[[x,z],[x+w,z],[x+w,z+d],[x,z+d]].map(([u,v])=>airportWorld(r,u,v,r.elev+layer))});
@@ -245,13 +294,17 @@ function airfieldPavement(a){
    rect(r,s*side-13,30,26,L-60,.12,'#727a7e',true);
    rect(r,s*side-.55,30,1.1,L-60,.24,'#e9bd55');
    rect(r,s*(w-2)-.65,0,1.3,L,.26,'#f0f0e7');
-   for(let z=100;z<L-50;z+=Math.max(400,L/6))rect(r,Math.min(s*side,-w*s),z,side+w,24,.12,'#727a7e',true);
+   for(let z=100;z<L-50;z+=Math.max(400,L/6))rect(r,s<0?-side:w,z,side-w,24,.12,'#727a7e',true);
   }
   for(let z=80;z<L-70;z+=65)rect(r,-.65,z,1.3,30,.27,'#eeeee5');
   for(const z of [12,L-36])for(let x=-w+4;x<w-3;x+=5)rect(r,x,z,2.7,24,.28,'#f4f4e9');
   for(const z of [280,L-310])for(const s of [-1,1])rect(r,s*w*.48-2.5,z,5,30,.28,'#e9e9df');
  }
  const campus={x:a.x,z:a.z,hd:0,elev:a.elev};
+ const plan=airportCampus(a);
+ for(const [x,z,w,d] of plan.aprons)rect(campus,x,z,w,d,.105,'#9ca3a4',true);
+ for(const [x,z,u,v,width] of plan.roads){const len=Math.hypot(u-x,v-z);if(len<1)continue;const r={x:a.x+x,z:a.z+z,elev:a.elev,hd:Math.atan2(u-x,v-z)/rad};rect(r,-width/2,0,width,len,.135,'#747f83',true);rect(r,-.55,0,1.1,len,.245,'#e5bc52');}
+ for(const g of plan.stands){rect(campus,g.x-32,g.z-25,64,50,.145,'#abb0af',true);rect(campus,g.x-28,g.z-.65,56,1.3,.29,'#edc655');rect(campus,g.x-28,g.z-8,1.3,16,.29,'#edc655');}
  const terminals=a.terminals||[[115,170,65,80,12],[150,285,45,35,16]];
  for(const [x,z,w,d] of terminals){
   rect(campus,x-70,z-70,w+140,d+140,.11,'#8c9294',true);

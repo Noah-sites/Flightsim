@@ -129,18 +129,21 @@ for(let i=0;i<240;i++){
  if(terrainHeight(x,z)>105&&!terrainWater(x,z)&&!metroBay(x,z))sceneTree(x,z,8+terrainHash(i,183)*13,'broad');
 }
 sceneryGround.sort((a,b)=>a.layer-b.layer);
-// Terminal buildings use the existing solid building meshes and collision BVH.
+// Shared airport architecture and collision boxes.
 for(const a of airports.slice(1)){
- const terminals=a.terminals||[[115,170,65,80,12],[150,285,45,35,16]];
- for(const [x,z,w,d,h] of terminals){
-  sceneBuilding(a.x+x,a.z+z,w,d,h,'#aebcc3','windows','#788e9b');
-  if(a.style){for(let k=0;k<Math.max(2,Math.floor(d/62));k++){const q=z+15+k*62;sceneBuilding(a.x+x+w,a.z+q,28,8,5,'#9caab0','', '#738692')}
-  if(a.style==='dfw'){sceneBuilding(a.x+x-35,a.z+z+20,38,d-40,h-4,'#9aafb8','windows');sceneBuilding(a.x+x-15,a.z+z-20,w-15,35,h-4,'#aab7be','windows')}
-  }
- }
- const t=terminals[0];sceneBuilding(a.x+t[0]-35,a.z+t[1]-45,16,16,a.style?48:22,'#a5b2bc','windows','#536f83');
- sceneBuilding(a.x+t[0]-65,a.z+t[1]-115,55,45,10,'#8f9b9f','hangar');
+ for(const b of airportCampus(a).blocks)sceneBuilding(a.x+b.x,a.z+b.z,b.w,b.d,b.h,b.col,b.detail,b.roof);
 }
+// Small, deterministic suburban centres outside the DFW airport boundary.
+for(const [cx,cz] of [[-3800,-19000],[9500,-18800]]){
+ for(let i=0;i<9;i++)for(let j=0;j<8;j++){
+  const x=cx+(i-4)*135,z=cz+(j-4)*140;if(airportReserved(x,z)||terrainWater(x,z))continue;
+  const h=12+terrainHash(i+cx,j+cz)*35;
+  sceneBuilding(x+12,z+15,62,65,h,'#a4a7a3','windows','#8e9594');
+  if(j<7)groundRoad(x,z,x,z+140,12,'#687277',2);
+  if(i<8)groundRoad(x,z,x+135,z,12,'#687277',2);
+ }
+}
+sceneryGround.sort((a,b)=>a.layer-b.layer);
 function drawSceneryGround(){
  for(const g of sceneryGround){if(Math.hypot(g.x-cam.x,g.z-cam.z)>renderRange('scenery')+g.r)continue;const q=trans([g.x,g.centerY??=(terrainHeight(g.x,g.z)),g.z]);if(q[2]+g.r<2)continue;poly(g.v,g.color)}
 }
