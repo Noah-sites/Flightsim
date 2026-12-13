@@ -237,24 +237,22 @@ function drawMetroPart(b,detail=false,detailsOnly=false){
  }
 }
 function drawMetroBuildings(){
- const cityRange=renderRange('city');
+ const cityRange=renderRange('city'),farRange=renderRange('far'),quality=graphicQuality(),near=Math.min(quality.near,cityRange*.5);
  for(const c of metroChunks.values()){
   if(!c.buildings.length||!metroChunkVisible(c,cityRange))continue;
   const distance=Math.hypot(cam.x-c.x-500,cam.z-c.z-500);
   // Do not use distant approximations anywhere near the aircraft or camera.
-  const quality=graphicQuality();
   // At short ranges use the existing block silhouettes beyond half the
   // selected range. Keep full detail around both the plane and the camera.
-  const near=Math.min(quality.near,cityRange*.5);
   const far=distance>near&&Math.hypot(p.x-c.x-500,p.z-c.z-500)>near;
   if(gpuFrame){
-   const key=far?(distance<renderRange('far')?c.gpuFar??={}:c.gpuSkyline??={}):c.gpuNear??={};
-   gpuStatic(key,()=>{const bs=far?c.towers:c.buildings,faces=bs.flatMap(b=>b.parts.flatMap(gpuBoxFaces));if(far&&distance<renderRange('far'))for(const b of c.farBlocks)faces.push(...gpuBoxFaces(b));return faces});
+   const key=far?(distance<farRange?c.gpuFar??={}:c.gpuSkyline??={}):c.gpuNear??={};
+   gpuStatic(key,()=>{const bs=far?c.towers:c.buildings,faces=bs.flatMap(b=>b.parts.flatMap(gpuBoxFaces));if(far&&distance<farRange)for(const b of c.farBlocks)faces.push(...gpuBoxFaces(b));return faces});
    if(!far&&distance<1500)for(const b of c.buildings)if(Math.hypot(cam.x-b.x-b.w/2,cam.z-b.z-b.d/2)<quality.detail&&metroVisibleBuilding(b))for(const part of b.parts)drawMetroPart(part,true,true);
    continue;
   }
-  if(!far||distance<renderRange('far')||c.towers.length)metroTouchRender(c);
-  if(far&&distance<renderRange('far'))for(const b of c.farBlocks)if(metroVisibleBuilding(b))drawMetroPart(b);
+  if(!far||distance<farRange||c.towers.length)metroTouchRender(c);
+  if(far&&distance<farRange)for(const b of c.farBlocks)if(metroVisibleBuilding(b))drawMetroPart(b);
   const bs=far?c.towers:c.buildings;
   for(const b of bs){
    if(!metroVisibleBuilding(b))continue;
