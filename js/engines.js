@@ -1,5 +1,5 @@
 'use strict';
-const engineStations={'737':[-5.55,5.55],concorde:[-6.1,-4.1,4.1,6.1],hornet:[-.88,.88],f16:[0],beaver:[0]};
+const engineStations={sr71:[-5.25,5.25],'737':[-5.55,5.55],concorde:[-6.1,-4.1,4.1,6.1],hornet:[-.88,.88],f16:[0],beaver:[0]};
 deskPage('power','Engines','<output id="enginePanel"></output><p>Failure practice · left to right. Damage lasts until the flight resets.</p><div id="failures"></div>');
 function initPower(){
  p.engines=engineStations[aircraft].map(x=>({x,health:1}));
@@ -30,7 +30,7 @@ function engineYaw(ias){
  return torque*p.engine*(hornet()?1.75:concorde()?.38:.78)/Math.max(1,p.engines.length/2)/Math.sqrt(airflow);
 }
 function engineContact([x,y,z]){
- const zone=concorde()?[-12,9]:floatplane()?[3.5,1.6]:fighter()?[-5,4]:[0,3.5];
+ const zone=blackbird()?[-5,10]:concorde()?[-12,9]:floatplane()?[3.5,1.6]:fighter()?[-5,4]:[0,3.5];
  if(Math.abs(z-zone[0])>zone[1]||Math.abs(y+(fighter()||floatplane()?0:1))>1.6)return false;
  const i=p.engines.findIndex(e=>!e.detached&&Math.abs(e.x-x)<(fighter()?.8:1.45));
  if(i<0)return false;
@@ -40,7 +40,7 @@ function powerReadout(){
  return p.engines.map((e,i)=>'E'+(i+1)+' '+ (e.detached?'LOST':e.fire?'FIRE':e.health?Math.round(p.engine*e.health*100)+'%':'OUT')).join('   ');
 }
 function engineWorld(e){
- const [y,z]=concorde()?[-.85,-20.1]:floatplane()?[0,3.6]:hornet()?[-.08,-9.16]:fighter()?[0,-7.42]:[-1.2,-2.72];
+ const [y,z]=blackbird()?[0,-14.22]:concorde()?[-.85,-20.1]:floatplane()?[0,3.6]:hornet()?[-.08,-9.16]:fighter()?[0,-7.42]:[-1.2,-2.72];
  return modelWorld([e.x,y,z]);
 }
 function updateDamageEffects(dt){

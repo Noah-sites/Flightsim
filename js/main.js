@@ -26,10 +26,10 @@ document.querySelectorAll('[data-hold]').forEach(b=>{
 });
 $('throttle').oninput=e=>{p.ap=false;if(p.water&&!p.water.seaplane){e.target.value=0;return}p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
 $('gear').onclick=()=>{if(!p.ground&&!floatplane()&&!p.gearLost&&!p.bellySkid)p.gear=!p.gear;sync()};
-$('flaps').onclick=()=>{p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
+$('flaps').onclick=()=>{if(blackbird())return;p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
 $('brake').onclick=()=>{p.brake=!p.brake;sync()};
 $('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
-$('reverse').onclick=()=>{if(fighter())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
+$('reverse').onclick=()=>{if(fighter()||blackbird())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
 $('autopilot').onclick=()=>{toggleDirector();sync()};
 $('level').onclick=()=>{orient(p.hd,rocket()?90:0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
 $('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
@@ -41,7 +41,7 @@ $('rollFollow').onclick=()=>{followRoll=!followRoll;const b=$('rollFollow');b.te
 $('launch').onclick=()=>{if(rocket())igniteRocket()};
 $('mapToggle').onclick=toggleOrbitMap;$('mapIn').onclick=()=>changeMapZoom(1.4);$('mapOut').onclick=()=>changeMapZoom(1/1.4);$('mapFit').onclick=fitOrbitMap;$('mapFollow').onclick=toggleMapFollow;
 $('stage').onclick=separateRocket;$('warp').onclick=cycleRocketWarp;$('autostage').onclick=toggleRocketAuto;
-$('afterburner').onclick=()=>{if(fighter()){unlockAudio();p.ab=!p.ab;sync()}};
+$('afterburner').onclick=()=>{if(fighter()||blackbird()){unlockAudio();p.ab=!p.ab;sync()}};
 $('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':floatplane()?'water':'free');$('aircraftSelect').blur()};
 $('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpit';
 
@@ -83,7 +83,7 @@ document.addEventListener('keydown',e=>{
  if(!getAction(code)&&code==='KeyU'){e.preventDefault();if(!e.repeat)toggleFlightFullscreen();return}
  if(rocket()&&code==='KeyM'){e.preventDefault();if(!e.repeat)toggleOrbitMap();return}
  if(rocket()&&(code==='KeyJ'||code==='KeyK')){e.preventDefault();if(!e.repeat)(code==='KeyJ'?separateRocket:cycleRocketWarp)();return}
- if(code==='Space'&&rocket()){e.preventDefault();if(!e.repeat)igniteRocket();return}if(code==='KeyX'&&fighter()&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
+ if(code==='Space'&&rocket()){e.preventDefault();if(!e.repeat)igniteRocket();return}if(code==='KeyX'&&(fighter()||blackbird())&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
  if(continuous.has(a)){keys[a]=true;return}if(!e.repeat)action(a)
 });
 document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});

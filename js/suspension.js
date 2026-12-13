@@ -14,7 +14,7 @@ function gearLayout(){
    l.tris=trianglesFrom(l.faces,'gear');
    // Use the bottom center of each wheel represented in the model.
    const [,y,z]=l.point;
-   l.contacts=aircraft==='737'?[l.side*3-.27,l.side*3+.27].map((u,i)=>[l.side?u:(i?.23:-.23),y,z]):
+   l.contacts=blackbird()?[[l.side*4.1,y,l.side?-5:9]]:aircraft==='737'?[l.side*3-.27,l.side*3+.27].map((u,i)=>[l.side?u:(i?.23:-.23),y,z]):
     concorde()&&l.side?[[l.side*4,y,-10],[l.side*4,y,-9]]:
     hornet()&&!l.side?[[0,y,4.83],[0,y,5.17]]:
     [[l.side?l.side*(hornet()?1.26:concorde()?4:.8):0,y,l.side?(hornet()?-1.9:-1.6):concorde()?22:4]];

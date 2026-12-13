@@ -50,7 +50,7 @@ function toggleDirector(apply=false){
  const airport=airports.find(a=>a.code===navTarget?.name)||activeAirport();
  if(course==='final'&&(floatplane()||airportLocal(airport,p.x,p.z)[1]>=0)){msg('Approach needs a runway ahead. Join south of the threshold.');return}
  const min=(p.flaps?profile().stallDirty:profile().stallClean)*1.08;
- p.director={course,airport,hd:clamp(+$('setHd').value,0,360)%360,alt:clamp(+$('setAlt').value,0,60000)/3.28084,
+ p.director={course,airport,hd:clamp(+$('setHd').value,0,360)%360,alt:clamp(+$('setAlt').value,0,blackbird()?100000:60000)/3.28084,
  speed:clamp(+$('setSpeed').value/KT,min,profile().vmo/KT),integral:0};
  $('setSpeed').value=Math.round(p.director.speed*KT);
  p.ap=true;p.initialGlide=null;msg('Autopilot engaged. Manual input disconnects.');
@@ -91,7 +91,7 @@ function guideFlight(dt){
  const err=Math.min(d.speed,airData(p.y,air.maxTAS).ias)-air.ias;
  d.integral=clamp(d.integral+err*dt*.012,-.4,.5);
  const drag=q*(polar.cd0+polar.k*targetCL**2+.0012*p.flaps+(p.gear?.025:0));
- const power=floatplane()?3.6:concorde()?5.8:hornet()?6.5:fighter()?7.2:3.8;
+ const power=blackbird()?5.5:floatplane()?3.6:concorde()?5.8:hornet()?6.5:fighter()?7.2:3.8;
  const throttle=(drag+9.81*climb/speed)/(power*air.density**.35)+err*.11+d.integral;
  p.th+=clamp(clamp(throttle,0,1)-p.th,-dt*.45,dt*.45);
  return true;

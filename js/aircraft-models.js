@@ -107,7 +107,7 @@ function beaverPropeller(){
  return fs;
 }
 // Heading-aware silhouette follows terrain and carrier deck, not sea level.
-const shadowDimensions={ '737':[18.1,19.05,1.9],concorde:[12.8,30.8,1.5],f16:[4.95,7.48,1.05],hornet:[6.8,9.15,1.55],beaver:[7.3,4.56,.74]};
+const shadowDimensions={ sr71:[8.45,16.35,1.12], '737':[18.1,19.05,1.9],concorde:[12.8,30.8,1.5],f16:[4.95,7.48,1.05],hornet:[6.8,9.15,1.55],beaver:[7.3,4.56,.74]};
 function shadowSurface(x,z){
  const q=shipPose(carrier),l=shipLocal(q,[x,0,z]);
  return deckArea(l[0],l[2])?carrier.deck:Math.max(terrainHeight(x,z),waterAt(x,z)??-Infinity);
@@ -180,7 +180,35 @@ function toggleWingFold(){
  p.wingsFolded=!p.wingsFolded;syncNaval();msg(p.wingsFolded?'WINGS FOLDED — taxi only.':'WINGS EXTENDED — ready for flight.');return true;
 }
 
+// SR-71: 32.7 m long, 16.9 m span, chines, delta wing and twin canted fins.
+const sr71Body=[],sr71WingFaces=[],sr71Gear=[];
+tube(sr71Body,[[0,0,-16.35,.05,.05],[0,0,-12, .85,.64],[0,0,-5,1.12,.83],[0,0,3,1.12,.88],[0,0,9,.9,.78],[0,-.05,13,.55,.42],[0,-.10,16.35,.025,.025]],20,(j,i)=>i>10?'#202329':'#34383e');
+for(const s of [-1,1]){
+ slab(sr71Body,[[0,0,16.2],[s*1.8,0,8],[s*2.7,0,1],[s*1.1,0,-12],[0,0,-15]],.16,'#34383e','#22262b','#43484e');
+ slab(sr71WingFaces,[[s*1.05,0,7],[s*4.4,0,1],[s*8.45,0,-8.4],[s*8.45,0,-11.1],[s*3.1,0,-13],[s*1.05,0,-12]],.24,'#353a40','#22262b','#464b51');
+ const x=s*5.25,first=sr71Body.length;
+ tube(sr71Body,[[x,0,-14.2,.78,.78],[x,0,-12,1.15,1.15],[x,0,-3,1.25,1.25],[x,0,2,1.16,1.16],[x,0,3.1,1.03,1.03]],20,'#30343a');
+ disc(sr71Body,x,0,3.12,1.01,1.01,'#15191d');
+ tube(sr71Body,[[x,0,2.9,.65,.65],[x,0,5.1,.025,.025]],16,'#474b50');
+ disc(sr71Body,x,0,-14.22,.72,.72,'#171b20');
+ for(const f of sr71Body.slice(first))f.station=x;
+ const fin=[[x,.65,-7.3],[x-s*.85,3.8,-10.6],[x-s*.85,3.8,-12.1],[x,.65,-13.2]];
+ for(const off of [-.07,.07])face(sr71Body,fin.map(v=>[v[0]+off,v[1],v[2]]),'#3c4147');
+}
+tube(sr71Body,[[0,.65,5.4,.48,.06],[0,.81,6.5,.58,.42],[0,.81,8.8,.52,.40],[0,.66,10.1,.22,.12]],16,'#293e4c');
+for(const [x,z] of [[0,9],[-4.1,-5],[4.1,-5]]){
+ slab(sr71Gear,[[x-.12,-1.4,z-.12],[x+.12,-1.4,z-.12],[x+.12,-1.4,z+.12],[x-.12,-1.4,z+.12]],1.8,'#a6a9aa','#777c80','#92989d');
+ tube(sr71Gear,[[x,-2.28,z-.27,.36,.47],[x,-2.28,z+.27,.36,.47]],16,'#30363a');
+ disc(sr71Gear,x,-2.28,z-.28,.36,.47,'#343b40');disc(sr71Gear,x,-2.28,z+.28,.36,.47,'#343b40');
+}
+function sr71Dynamic(effects=true){
+ const out=[];
+ if(effects&&p.ab&&p.engine>.85)for(const e of p.engines){if(!e.health||e.detached)continue;const len=4+8*clamp((p.engine-.85)/.15,0,1);tube(out,[[e.x,0,-14.25-len,.02,.02],[e.x,0,-14.25-len*.5,.42,.42],[e.x,0,-14.25,.7,.7]],14,'rgba(255,139,53,.70)')}
+ return out;
+}
+
 const aircraftMeshRegistry={
+ sr71:{body:sr71Body.concat(sr71WingFaces),gear:sr71Gear,dynamic:sr71Dynamic},
  '737':{body:jetFaces,gear:gearFaces},
  concorde:{body:concordeFaces,gear:concordeGear},
  f16:{body:f16Faces,gear:f16Gear,dynamic:fighterDynamic},

@@ -1,5 +1,6 @@
 'use strict';
 function tailSurface(v){
+ if(blackbird())return v.every(q=>q[2]<-7)&&v.some(q=>q[1]>2)?'fin':'';
  const aft=floatplane()?-2.7:concorde()?-13:hornet()?-4.7:fighter()?-3:-10;
  if(!v.every(q=>q[2]<aft))return '';
  const tip=floatplane()?1.25:fighter()?2.1:3;
@@ -48,7 +49,7 @@ function damageWing(side,amount,reason='stress'){
 }
 function updateStructuralStress(dt,load,overspeed){
  if(p.ground||p.water||p.crashing||p.broken)return;
- const limit=fighter()?7.4:concorde()?2.4:floatplane()?3.1:2.7;
+ const limit=blackbird()?2.5:fighter()?7.4:concorde()?2.4:floatplane()?3.1:2.7;
  const demand=Math.abs(load)/limit+Math.max(0,overspeed-.02)*2;
  if(demand<.4)return;
  const bias=clamp(p.rollRate*.0015+controls.roll*.1,-.25,.25);
