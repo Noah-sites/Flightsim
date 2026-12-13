@@ -49,7 +49,8 @@ function lightPoint(v,color,size=1,aircraftLight=false){
  const q=trans(v),z=q[2];if(z<3||z>9000||haze*z>3||Math.abs(q[0])*F>z*(cx+5)||Math.abs(q[1])*F>z*(H-cy+5))return;
  const r=size*clamp(1500/z,.63,1.6);
  if(gpuFrame){gpuBillboard(v,r,'!'+color);return}
- sceneBatch.push({lamp:true,aircraftLight,depth:z-.25,view:q,color,size:r});
+ const rgba=gpuColor(color),alpha=(aircraftLight?1:clamp(dark*2,0,1))*Math.exp(-haze*z);
+ worldSprite(v,r,'rgba('+rgba.slice(0,3).map(x=>Math.round(x*255)).join(',')+','+alpha+')',false);
 }
 function paintLight(f){
  const [x,y]=proj(f.view),r=f.size;

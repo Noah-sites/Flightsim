@@ -35,6 +35,83 @@ function camera(){
 function trans(v){const x=v[0]-cam.x,y=v[1]-cam.y,z=v[2]-cam.z,r=cam.right,u=cam.up,f=cam.forward;return [x*r[0]+y*r[1]+z*r[2],x*u[0]+y*u[1]+z*u[2],x*f[0]+y*f[1]+z*f[2]]}
 function proj(v){return [cx+F*v[0]/v[2],cy-F*v[1]/v[2]]}
 let sceneBatch=null;
+// Canvas terrain occlusion: a bounded screen-space reciprocal-depth grid.
+// Rasterize the same terrain triangles used by the visible terrain pass.
+// Small tiles trade precise edge coverage for a much cheaper fallback than
+// software-rendering the entire world. The WebGL backend uses real depth.
+const TERRAIN_DEPTH_STEP=6,terrainDepthW=Math.ceil(W/TERRAIN_DEPTH_STEP),terrainDepthH=Math.ceil(H/TERRAIN_DEPTH_STEP);
+const terrainDepth=new Float32Array(terrainDepthW*terrainDepthH);
+let terrainDepthActive=false;
+function clipViewNear(a){
+ const out=[];let prev=a[a.length-1];
+ for(const q of a){
+  if((q[2]>=2)!==(prev[2]>=2)){const t=(2-prev[2])/(q[2]-prev[2]);out.push([mix(prev[0],q[0],t),mix(prev[1],q[1],t),2])}
+  if(q[2]>=2)out.push(q);prev=q;
+ }
+ return out;
+}
+function depthProjected(a){
+ return clipViewNear(a).map(q=>[cx+F*q[0]/q[2],cy-F*q[1]/q[2],1/q[2]]);
+}
+function depthPlane(a,b,c){
+ const dx=b[0]-a[0],dy=b[1]-a[1],ex=c[0]-a[0],ey=c[1]-a[1],d=dx*ey-dy*ex;
+ if(Math.abs(d)<1e-7)return null;
+ const u=((b[2]-a[2])*ey-(c[2]-a[2])*dy)/d,v=(dx*(c[2]-a[2])-ex*(b[2]-a[2]))/d;
+ return [u,v,a[2]-u*a[0]-v*a[1]];
+}
+function depthBounds(v){
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(const q of v){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])}
+ const s=TERRAIN_DEPTH_STEP;
+ return [Math.max(0,Math.floor(x0/s)),Math.max(0,Math.floor(y0/s)),Math.min(terrainDepthW-1,Math.floor(x1/s)),Math.min(terrainDepthH-1,Math.floor(y1/s))];
+}
+function rasterTerrainDepth(a){
+ const v=depthProjected(a),s=TERRAIN_DEPTH_STEP;
+ for(let k=1;k<v.length-1;k++){
+  const t=[v[0],v[k],v[k+1]],plane=depthPlane(...t);if(!plane)continue;
+  const [x0,y0,x1,y1]=depthBounds(t),[u,w,b]=plane;
+  for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++){
+   const x=Math.min(W-.5,(i+.5)*s),y=Math.min(H-.5,(j+.5)*s);
+   let pos=false,neg=false;
+   for(let n=0;n<3;n++){const q=t[n],r=t[(n+1)%3],e=(r[0]-q[0])*(y-q[1])-(r[1]-q[1])*(x-q[0]);if(e>0)pos=true;if(e<0)neg=true}
+   if(pos&&neg)continue;
+   const d=u*x+w*y+b,idx=j*terrainDepthW+i;if(d>terrainDepth[idx])terrainDepth[idx]=d;
+  }
+ }
+}
+// A depth margin avoids fighting ground decals or near-coplanar surfaces.
+// Clip only cells where terrain is materially nearer; leave unsampled cells
+// visible so a coarse depth grid does not erase thin skyline detail.
+function terrainVisibilityClip(a){
+ if(!terrainDepthActive)return 0;
+ const v=depthProjected(a);if(v.length<3)return 0;
+ let plane=null;for(let i=1;i<v.length-1&&!plane;i++)plane=depthPlane(v[0],v[i],v[i+1]);
+ if(!plane)return 0;
+ const [u,w,b]=plane,[x0,y0,x1,y1]=depthBounds(v),s=TERRAIN_DEPTH_STEP;
+ if(x0>x1||y0>y1)return 0;
+ let hidden=0,visible=0;const runs=[];
+ for(let j=y0;j<=y1;j++){
+  let start=-1;
+  for(let i=x0;i<=x1;i++){
+   const x=Math.min(W-.5,(i+.5)*s),y=Math.min(H-.5,(j+.5)*s),d=u*x+w*y+b,t=terrainDepth[j*terrainDepthW+i];
+   const blocked=d>0&&t>d*1.012&&1/d-1/t>1;
+   if(blocked){hidden++;if(start>=0){runs.push([start,j,i-start]);start=-1}}
+   else{visible++;if(start<0)start=i}
+  }
+  if(start>=0)runs.push([start,j,x1+1-start]);
+ }
+ if(!hidden)return 0;if(!visible)return -1;
+ ctx.save();ctx.beginPath();for(const [i,j,n] of runs)ctx.rect(i*s,j*s,n*s,s);ctx.clip();return 1;
+}
+// World-space sprites participate in the same terrain and object depth pass.
+function worldSprite(point,size,color,round=true){
+ const q=trans(point);if(q[2]<2)return;
+ const r=size*q[2]/F,v=[],n=round?12:4;
+ for(let i=0;i<n;i++){const a=round?i*Math.PI*2/n:Math.PI/4+i*Math.PI/2,scale=round?1:Math.SQRT2;
+  v.push(add(point,add(mul(cam.right,r*Math.cos(a)*scale),mul(cam.up,r*Math.sin(a)*scale))))}
+ poly(v,color);
+}
+
 function visiblePolygon(v){
  const kx=Math.max(cx,W-cx)/F,kyTop=cy/F,kyBottom=(H-cy)/F;
  let near=true,left=true,right=true,top=true,bottom=true;
@@ -58,6 +135,7 @@ function poly(v,color,view){
  paintPolygon(a,haze||dark||dusk?mistColor(color,a[0][2]):color);
 }
 function paintPolygon(a,color){
+ const clip=terrainVisibilityClip(a);if(clip<0)return;
  // Clip directly into the path. Most faces need no intersection.
  ctx.beginPath();
  let prev=a[a.length-1],count=0;
@@ -71,6 +149,7 @@ function paintPolygon(a,color){
   prev=q;
  }
  if(count>=3){ctx.closePath();ctx.fillStyle=color;ctx.fill()}
+ if(clip>0)ctx.restore();
 }
 function rect(x,z,w,d,color,y=0){poly([[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d]],color)}
 function buildingMesh(b){

@@ -80,5 +80,5 @@ function updateDamageEffects(dt){
  fx.length=n;
 }
 function drawPersistentDamageFX(){
- for(const f of p.damageFX||[]){if(Math.hypot(f.pos[0]-cam.x,f.pos[2]-cam.z)>2600)continue;const q=trans(f.pos);if(q[2]<2)continue;const r=Math.min(64,F*f.size/q[2]),a=clamp(f.life/f.max,0,1);ctx.globalAlpha=(f.fire?.82:.34)*a;ctx.fillStyle=f.fire?'#ff8a35':'#42484c';ctx.beginPath();ctx.arc(...proj(q),Math.max(1,r),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+ for(const f of p.damageFX||[]){if(Math.hypot(f.pos[0]-cam.x,f.pos[2]-cam.z)>2600)continue;const q=trans(f.pos);if(q[2]<2)continue;const r=Math.min(64,F*f.size/q[2]),a=clamp(f.life/f.max,0,1);worldSprite(f.pos,Math.max(1,r),'rgba('+(f.fire?'255,138,53':'66,72,76')+','+(f.fire?.82:.34)*a+')')}
 }

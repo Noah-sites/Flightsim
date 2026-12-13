@@ -81,8 +81,7 @@ function drawAirportGround(){
 }
 function airportLight(point,size,color){
  if(dark>.08)return;
- if(gpuFrame){gpuBillboard(point,size,color);return}
- const q=trans(point);if(q[2]>5){const a=proj(q);ctx.fillStyle=color;ctx.fillRect(a[0]-size,a[1]-size,2*size,2*size)}
+ if(trans(point)[2]>5)worldSprite(point,size,color,false);
 }
 // A curated landscape for each original landmark, with themed ground,
  // walkways, water, trees and small surrounding buildings.

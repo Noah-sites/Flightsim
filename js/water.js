@@ -117,7 +117,7 @@ function splashWater(pos,velocity,amount=1){if(amount>=.7)addWaterRipple(pos,amo
 let waterClock=0;
 function updateWaterFX(dt){waterClock+=dt;for(const r of p.waterRipples||[])r.age+=dt;if(p.waterRipples)p.waterRipples=p.waterRipples.filter(r=>r.age<2.5);for(const w of p.waterWake||[])w.age+=dt;if(p.waterWake)p.waterWake=p.waterWake.filter(w=>w.age<4);for(const f of p.waterFX||[]){f.life-=dt;f.pos=add(f.pos,mul(f.vel,dt));f.vel[1]-=9.81*dt;f.vel=mul(f.vel,Math.exp(-dt*.8));const h=waterAt(f.pos[0],f.pos[2]);if(h!==null&&f.pos[1]<h)f.life=0}if(p.waterFX)p.waterFX=p.waterFX.filter(f=>f.life>0)}
 function drawWaterWakes(){for(const w of p.waterWake||[]){if(waterAt(w.x,w.z)===null)continue;const a=w.heading,spread=2+w.age*3,len=3+w.age*5,dx=Math.cos(a),dz=-Math.sin(a),fx=Math.sin(a),fz=Math.cos(a),alpha=(1-w.age/4)*.45;for(const s of [-1,1]){const x=w.x+s*spread*dx,z=w.z+s*spread*dz;poly([[x,w.y+.045,z],[x+s*len*dx-fx*len,w.y+.045,z+s*len*dz-fz*len],[x+s*(len+.7)*dx-fx*len,w.y+.045,z+s*(len+.7)*dz-fz*len]],'rgba(220,247,255,'+alpha+')')}}}
-function drawWaterFX(){for(const f of p.waterFX||[]){const q=trans(f.pos);if(q[2]<2)continue;const [x,y]=proj(q);ctx.globalAlpha=clamp(f.life/f.max,0,1)*.8;ctx.fillStyle='#d9f4ff';ctx.beginPath();ctx.arc(x,y,clamp(F*.17/q[2],1,7),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
+function drawWaterFX(){for(const f of p.waterFX||[]){const q=trans(f.pos);if(q[2]<2)continue;worldSprite(f.pos,clamp(F*.17/q[2],1,7),'rgba(217,244,255,'+clamp(f.life/f.max,0,1)*.8+')')}}
 
 // Clip visible airframe and wreck geometry at the waterline, not at land.
 function clipSubmerged(vertices){

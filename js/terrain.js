@@ -312,7 +312,7 @@ function drawTerrain(){
  for(let i=ix-n;i<=ix+n;i++)for(let j=iz-n;j<=iz+n;j++){
   const x=(i+.5)*TERRAIN_TILE,z=(j+.5)*TERRAIN_TILE;
   if(Math.hypot(x-cam.x,z-cam.z)>r+1500)continue;
-  const q=trans([x,900,z]),radius=2600;
+  const q=trans([x,900,z]),radius=3400;
   if(q[2]+radius<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+radius*1.5||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+radius*1.5)continue;
   tiles.push(terrainTile(i,j));
  }
@@ -321,10 +321,12 @@ function drawTerrain(){
  const projectVertex=q=>{let v=projected.get(q);if(!v){v=trans(q);projected.set(q,v)}return v};
  for(const tile of tiles)for(const f of tile.faces){
   const v=f.v.map(projectVertex);if(v.every(q=>q[2]<2))continue;
-  if(v.every(q=>q[0]>Math.max(2,q[2])*W/(2*F))||v.every(q=>q[0]<-Math.max(2,q[2])*W/(2*F))||v.every(q=>q[1]>Math.max(2,q[2])*H/(2*F))||v.every(q=>q[1]<-Math.max(2,q[2])*H/(2*F)))continue;
+  if(!visiblePolygon(v))continue;
   faces.push({f,v,d:(v[0][2]+v[1][2]+v[2][2])/3});
  }
- faces.sort((a,b)=>b.d-a.d);for(const {f,v} of faces)poly(f.v,f.color,v);
+ terrainDepth.fill(0);terrainDepthActive=false;
+ faces.sort((a,b)=>b.d-a.d);for(const {f,v} of faces){poly(f.v,f.color,v);rasterTerrainDepth(v)}
+ terrainDepthActive=true;
 }
 // Limit collision work to cells intersected by the swept aircraft envelope.
 const surfaceCells=new Map();
