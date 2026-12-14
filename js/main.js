@@ -150,4 +150,4 @@ $('fullscreenToggle').onclick=toggleFlightFullscreen;
 $('fullControls').onclick=()=>{fsRoot.classList.toggle('hide-flight-controls');syncFullscreenControls();fitFlightScreen();$('fullControls').blur()};
 document.addEventListener('fullscreenchange',fullscreenChanged);document.addEventListener('webkitfullscreenchange',fullscreenChanged);
 window.addEventListener('resize',fitFlightScreen);if(typeof ResizeObserver==='function')new ResizeObserver(fitFlightScreen).observe(stage);
-initNavigation();drawSettings();reset();draw();requestAnimationFrame(loop);
+initNavigation();drawSettings();selectCamera(1);reset();draw();requestAnimationFrame(loop);
