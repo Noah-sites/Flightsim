@@ -75,9 +75,27 @@ function initialGlideForce(dt){
  p.velocity[1]+=clamp((desired-p.velocity[1])*2.5,-2.2,2.2)*dt;
  if(g.time>=g.duration){p.initialGlide=null;}
 }
-function angularStep(rate,target,dt,axis,authority){
+// The 737 profile gives full manual rates in deg/s. Keep the existing
+// input filter and integrate body rates, including a smooth roll-out.
+// Only pilot commands are scaled. The aircraft can still stall or tumble.
+function airlinerPitch(input,ias,approachBlend){
+ const speedFraction=clamp(ias/profile().rotation,0,1);
+ if(p.ground)return input*3.6*speedFraction*speedFraction;
+ // At higher TAS the same pitch rate would demand more normal acceleration.
+ // This is a handling cue, not a hard limit on the simulated G load.
+ const limit=Math.min(profile().pitch,1.5*9.81/(Math.max(55,p.v)*rad));
+ // Keep small flare corrections effective at approach speeds. Blend back
+ // to the clean response between 150 and 180 KIAS even with flaps out.
+ // This curve stays increasing across the entire stick travel.
+ const flap=clamp(p.flaps/20,0,1)*approachBlend;
+ const remaining=1-Math.abs(input);
+ const shaped=input*(1+2.5*flap*remaining*remaining);
+ return shaped*speedFraction*limit*(input<0 ? .68 : 1);
+}
+function angularStep(rate,target,dt,axis,authority,damping=1){
  const t=flightTuning(),inertia=axis==='pitch'?t.pitchI:axis==='roll'?t.rollI:t.yawI;
- const response=clamp(authority,.15,1.35)/inertia;
+ const slowing=rate*(target-rate)<0;
+ const response=clamp(authority,.15,1.35)/inertia*(slowing?damping:1);
  return rate+clamp((target-rate)*response*3,-180,180)*dt;
 }
 function update(dt,framePad){
@@ -110,17 +128,30 @@ function update(dt,framePad){
  if(p.ap&&guideFlight(dt)){
   rotateLocal(p.pitchRate*dt,p.rollRate*dt,p.yawRate*dt);
  }else{
-  const authority=clamp(air.ias/65,.15,1.35)*(1-.65*p.stallLevel);
+  const stallAuthority=1-.65*p.stallLevel;
+  const authority=clamp(air.ias/65,.15,1.35)*stallAuthority;
   const polar=aeroPolar();
   const glideAlpha=(Math.sqrt(polar.cd0/polar.k)-polar.cl0)/polar.slope/rad;
   const currentAlpha=Math.atan2(-dot(p.travel||p.forward,p.up),dot(p.travel||p.forward,p.forward))/rad;
   const glideWeight=!p.ground&&!(p.approachPitch!=null&&p.flaps>0&&(p.gear||floatplane())&&p.engine>.06&&!p.engineOut)?clamp((.35-effectivePower)/.3,0,1)*clamp(1-Math.abs(controls.pitch)*3,0,1)*(1-p.stallLevel)*(1-p.departure):0;
   const stabilityPitch=clamp((glideAlpha+p.trim*.6-currentAlpha)*1.4,-12,12)*glideWeight;
   const elevator=controlHealth('elevator'),ailerons=(controlHealth('aileron',-1)+controlHealth('aileron',1))*.5;
-  const pitchTarget=stabilityPitch+controls.pitch*elevator*(1-.36*((p.lostTail?.left?1:0)+(p.lostTail?.right?1:0)))*profile().pitch*settings.pitch*authority*(controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1)+p.trim*.32*(1-p.stallLevel);
-  const rollTarget=controls.roll*ailerons*(1-.62*Math.max(...(p.wingLoss||[0])))*profile().roll*settings.roll*authority;
-  const gRate=fighter()?8*9.81/Math.max(55,p.v)/rad:Infinity;const limited=clamp(pitchTarget,-gRate*.5,gRate);p.pitchRate=angularStep(p.pitchRate,limited,dt,'pitch',authority);
-  p.rollRate=angularStep(p.rollRate,rollTarget,dt,'roll',authority);
+  const is737=aircraft==='737';
+  const approachBlend=is737?clamp((180-ias*KT)/30,0,1):0;
+  const tailFactor=1-.36*((p.lostTail?.left?1:0)+(p.lostTail?.right?1:0));
+  const stallFactor=controls.pitch>0?1-clamp(p.stallLevel*2,0,.98):1;
+  const pitchCommand=is737
+   ? airlinerPitch(controls.pitch,ias,approachBlend)*elevator*tailFactor*settings.pitch*stallAuthority
+   : controls.pitch*elevator*tailFactor*profile().pitch*settings.pitch*authority;
+  const pitchTarget=stabilityPitch+pitchCommand*stallFactor+p.trim*.32*(1-p.stallLevel);
+  const rollAuthority=is737?authority/1.35:authority;
+  const rollTarget=controls.roll*ailerons*(1-.62*Math.max(...(p.wingLoss||[0])))*profile().roll*settings.roll*rollAuthority;
+  const gRate=fighter()?8*9.81/Math.max(55,p.v)/rad:Infinity;
+  const limited=clamp(pitchTarget,-gRate*.5,gRate);
+  // Reduce carry-over on release or reversal without slowing initial response.
+  const pitchDamping=is737?1+.6*(1-approachBlend):1;
+  p.pitchRate=angularStep(p.pitchRate,limited,dt,'pitch',authority,pitchDamping);
+  p.rollRate=angularStep(p.rollRate,rollTarget,dt,'roll',authority,is737?1.8:1);
   if(p.ground){
    // On wheels only rudder steers. Bank inputs do not steer the aircraft.
    const heading=p.hd+(engineYaw(ias)*clamp(p.v/50,0,1)+(p.groundYawRate||0)+controls.yaw*settings.yaw*clamp(p.v*.32,0,12))*dt;
@@ -250,7 +281,10 @@ function update(dt,framePad){
   if(wear>0)damageAll(wear);
 
  }if(fighter()||concorde()||blackbird()){const sup=airData(p.y,p.v).mach>=1;if(sup&&!p.supersonic){p.boom=1;sonicBoom()}p.supersonic=sup;p.boom=Math.max(0,p.boom-dt)}
-if(p.ground){p.vy=0;if(!p.wingsFolded&&!p.touch&&p.v>profile().rotation&&p.pitch>5&&effectivePower>.4&&!brake){p.ground=false;p.y=groundLevel()+runwayRotationClearance();p.groundAirport=null;p.pitchRate=0;p.rotationAssist=4;p.velocity[1]=.04*p.v;relativeFlow();msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
+if(p.ground){p.vy=0;if(!p.wingsFolded&&!p.touch&&p.v>profile().rotation&&p.pitch>5&&effectivePower>.4&&!brake){p.ground=false;p.y=groundLevel()+runwayRotationClearance();p.groundAirport=null;
+ // Carry the 737's slower rotation through liftoff.
+ if(aircraft!=='737')p.pitchRate=0;
+ p.rotationAssist=4;p.velocity[1]=.04*p.v;relativeFlow();msg('Positive rate of climb. Raise gear and retract flaps as you gain speed.')}}
 else{p.vy=p.velocity[1];if(checkCarrierTouchdown(dt))return;if(runwayContact(dt))return;if(checkWaterImpact(dt))return;p.y+=p.vy*dt;if(p.y<=0){if(p.gear&&!floatplane()&&waterAt(p.x,p.z)===null){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}if(!p.gear&&!floatplane()&&airportAt(p.x,p.z,2)&&p.y> -5){/* wheel reference may be below the runway until skin contact */}else{p.y=0;crash('terrain impact')}}}
 p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;
  if(p.ground){

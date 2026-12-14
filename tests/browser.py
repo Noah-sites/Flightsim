@@ -57,6 +57,11 @@ with sync_playwright() as pw:
  tab.mouse.click(200,300)
  ev('unlockAudio()')
  tab.wait_for_function("boomAudio?.state==='running'",polling=50,timeout=3000)
+ print('737 handling passed',ev('()=>{'+open('tests/handling.js').read()+'}'),flush=True)
+ if 'handling' in sys.argv:
+  assert not errors,errors
+  b.close()
+  sys.exit(0)
  ev('()=>{'+open('tests/flight.js').read()+'}')
  print('Flight regression suite passed',flush=True)
  for arg in sys.argv[1:]:

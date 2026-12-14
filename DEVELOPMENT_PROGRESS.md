@@ -182,3 +182,26 @@ Added three inspired airports: JFK near the existing New York landmark district,
 
 ## v0.13.5.1-dev — airport redesign
 Reworked campus layouts after user visual critique. Heathrow central terminal placement, JFK concourse piers, segmented DFW concourses, linked paved taxiway routes, gate stand markings, larger apron areas, airport chart terminal/taxiway detail, runway exclusion checks for all campus structures, and two suburban districts outside DFW. Revised JFK position and DFW runway geometry to reduce conflicts. Existing terrain water exclusions now cover airport reservations. Airports remain procedural interpretations, not surveyed replicas; full gate connectivity, shoreline mesh overlap, appearance and collision testing pending. No screenshots or live visual validation performed in this turn.
+
+## v0.13.6-dev — Boeing 737-800 manual handling
+
+The old speed multiplier reached 1.35 at 171 KIAS, raising the 737's manual roll and pitch targets to 101.25 and 32.4 deg/s at default sensitivity. A held roll completed a full revolution in 4.33 s at starting speeds of 180, 205, 250 and 300 KIAS.
+
+- Manual roll now tops out at a target of 24 deg/s at default sensitivity. Pitch commands taper with true airspeed from a maximum nose-up target of 8.5 deg/s. The model still integrates angular acceleration and keeps pilot inputs separate from impact, stall and damage effects.
+- Faster damping reduces rotation after release or reversal. Ground pitch authority builds with speed and the nose keeps rotating smoothly through liftoff. With flaps extended, a progressive input curve preserves small flare corrections and fades out between 150 and 180 KIAS.
+- These rates are gameplay choices. [Boeing's discussion of manual turns](https://data.ntsb.gov/Docket/Document/docBLOB?FileExtension=pdf&FileName=Systems+9X-I++737+Directional+Control+System+Reprinted+from+Airliner+Oct-Dec+1995+++A+quarterly+publication+of+th-Master-Rel.pdf&ID=8072778) and [the AAIB's summary of 737 rotation guidance](https://assets.publishing.service.gov.uk/media/66b23fc5a3c2a28abb50dddc/AAIB_Bulletin_8-2024.pdf#page=83) provide context for ordinary maneuvers. This simplified model has no validated 737-800 flight-test envelope.
+
+Measured in headless Chromium at 120 physics steps/s, Metro free flight, clear weather, default sensitivity, starting at 205 KIAS. Each row uses one axis from a fresh reset. Angles show total change three seconds after release.
+
+| Input | 0.13.5.1-dev | 0.13.6-dev |
+| --- | ---: | ---: |
+| Right roll, 0.2 s | 16.1° | 2.8° |
+| Nose up, 0.2 s | 5.1° | 0.9° |
+| Right roll, 1 s | 93.9° | 18.0° |
+| Nose up, 1 s | 22.9° | 5.5° |
+
+Run `python tests/browser.py handling` with CHROME set to Chromium. The new checks also run before the full flight suite. They passed at default sensitivity, including roll reversals, both pitch directions, an airspeed sweep, partial stick inputs, takeoff and flare. Synthetic touch and keyboard results matched. Physical controllers and iPad Safari remain untested.
+
+All seven airport starts cleared the first five seconds of climb. Six assisted approaches with manual flare touched down without bouncing. The Metro touchdown sink rate changed from 2.25 to 2.52 m/s. On both builds the DFW approach spawned below terrain, and extended straight-ahead Highridge departures intersected rising terrain. Highridge has very little runway margin with the new rotation timing.
+
+The full suite stops at the same SR-71 speed-hold failure on both builds. A separate local run excluding SR-71 cases from the aircraft loops in flight.js passed the remaining flight, realism, integration and development checks. The committed suite retains all existing checks.

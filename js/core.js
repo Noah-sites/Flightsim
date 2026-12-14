@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),c=$('flightview'),ctx=c.getContext('2d')
 const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 let p,mode='landing',paused=false,external=false,keys={},last=0,cameraMode=0,followRoll=false;
 const profiles={
- '737':{label:'737',spec:'Mach 0.82 max · 340 KIAS operating limit · twin turbofan',vmo:340,mmo:.82,height:3.48,eye:3.48,zoom:90,elev:12,near:42,far:155,approach:67,free:115,landingPower:.48,rotation:68,landingMax:86,stallClean:62,stallDirty:51,pitch:24,roll:75,yaw:18},
+ '737':{label:'737',spec:'Mach 0.82 max · 340 KIAS operating limit · twin turbofan',vmo:340,mmo:.82,height:3.48,eye:3.48,zoom:90,elev:12,near:42,far:155,approach:67,free:115,landingPower:.48,rotation:68,landingMax:86,stallClean:62,stallDirty:51,pitch:8.5,roll:24,yaw:18},
  sr71:{label:'SR-71 BLACKBIRD',spec:'Mach 3.2 class · 85,000 ft cruise · twin J58-inspired engines',vmo:500,mmo:3.2,height:2.75,eye:3.65,zoom:78,elev:12,near:38,far:190,approach:92,free:220,landingPower:.52,rotation:105,landingMax:120,stallClean:83,stallDirty:83,pitch:16,roll:45,yaw:10},
  concorde:{label:'Concorde',spec:'Mach 2.04 cruise · 400 KIAS limit · four Olympus turbojets',vmo:400,mmo:2.04,height:4.2,eye:5.1,zoom:125,elev:12,near:65,far:210,approach:83,free:155,landingPower:.55,rotation:100,landingMax:110,stallClean:78,stallDirty:78,pitch:18,roll:48,yaw:12},
  f16:{label:'F-16C',spec:'Mach 2 at altitude · 50,000+ ft ceiling · 9 G design limit · single engine',vmo:800,mmo:2,height:1.85,eye:2.9,zoom:32,elev:10,near:18,far:90,approach:78,free:180,landingPower:.40,rotation:75,landingMax:100,stallClean:72,stallDirty:60,pitch:46,roll:160,yaw:22},
