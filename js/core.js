@@ -2,7 +2,7 @@
 // Flightsim — core
 const $=id=>document.getElementById(id),c=$('flightview'),ctx=c.getContext('2d'),W=c.width,H=c.height,cx=W/2,cy=H*.47;let F=760;
 const rad=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
-let p,mode='landing',paused=false,external=false,keys={},last=0,cameraMode=0,followRoll=false;
+let p,mode='landing',paused=false,external=true,keys={},last=0,cameraMode=1,followRoll=false;
 const profiles={
  '737':{label:'737',spec:'Mach 0.82 max · 340 KIAS operating limit · twin turbofan',vmo:340,mmo:.82,height:3.48,eye:3.48,zoom:90,elev:12,near:42,far:155,approach:67,free:115,landingPower:.48,rotation:68,landingMax:86,stallClean:62,stallDirty:51,pitch:8.5,roll:24,yaw:18},
  sr71:{label:'SR-71 BLACKBIRD',spec:'Mach 3.2 class · 85,000 ft cruise · twin J58-inspired engines',vmo:500,mmo:3.2,height:2.75,eye:3.65,zoom:78,elev:12,near:38,far:190,approach:92,free:220,landingPower:.52,rotation:105,landingMax:120,stallClean:83,stallDirty:83,pitch:16,roll:45,yaw:10},
