@@ -205,3 +205,7 @@ Run `python tests/browser.py handling` with CHROME set to Chromium. The new chec
 All seven airport starts cleared the first five seconds of climb. Six assisted approaches with manual flare touched down without bouncing. The Metro touchdown sink rate changed from 2.25 to 2.52 m/s. On both builds the DFW approach spawned below terrain, and extended straight-ahead Highridge departures intersected rising terrain. Highridge has very little runway margin with the new rotation timing.
 
 The full suite stops at the same SR-71 speed-hold failure on both builds. A separate local run excluding SR-71 cases from the aircraft loops in flight.js passed the remaining flight, realism, integration and development checks. The committed suite retains all existing checks.
+
+## v0.13.7-dev — Default third-person camera
+
+Initialize Chase camera state and select it at startup; synchronize the camera button and bump asset cache versions. Existing camera switching and reset behavior retained. JavaScript syntax and repository contents verified; live browser deployment not tested.
