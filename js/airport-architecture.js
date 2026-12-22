@@ -159,6 +159,7 @@ function airportBuildings(a){
   }
   airportTower(a,1605,2760,64,10,m,a.style);
  }
+ airportLandsideBuildings(a,m);
  airportRampStructures(a,m);
  airportLightStructures(a,m);
  return a.structures;

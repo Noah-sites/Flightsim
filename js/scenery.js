@@ -23,7 +23,7 @@ function sceneTree(x,z,h=12,kind='broad'){
 }
 // Bay strips use the same section geometry as the shoreline mask. They share
 // edges exactly; no giant decorative rectangle or invisible water gaps.
-for(const sections of [BAY_SECTIONS,RIVER_SECTIONS])for(let i=1;i<sections.length;i++){
+for(const sections of [BAY_SECTIONS,RIVER_SECTIONS,JFK_INLET_SECTIONS])for(let i=1;i<sections.length;i++){
  const [za,xa,wa]=sections[i-1],[zb,xb,wb]=sections[i];
  groundPatch([[xa-wa,za],[xa+wa,za],[xb+wb,zb],[xb-wb,zb]],'#477e95',2);
 }

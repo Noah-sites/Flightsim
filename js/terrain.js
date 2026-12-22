@@ -8,6 +8,8 @@ const fields=[],buildings=[],trees=[];
 const TERRAIN_CELL=500,TERRAIN_TILE=2000,TERRAIN_VIEW=14500;
 // Shared geographic plan: the bay widens away from its bridge narrows.
 const BAY_SECTIONS=[[-8500,-8600,0],[-7500,-8800,850],[-5800,-8650,1750],[-3800,-8400,2050],[-1500,-8200,1720],[0,-8300,1450],[1800,-8300,983],[3400,-8500,1470],[5200,-8700,2020],[7100,-9000,1680],[8900,-9000,750],[10000,-8800,0]];
+// Tidal inlet beyond the JFK-inspired campus, in the fictional world.
+const JFK_INLET_SECTIONS=[[-13400,1190,0],[-13100,990,930],[-12400,740,1470],[-11700,563,1860],[-11000,795,1400],[-10570,1240,830],[-10340,1290,0]];
 const LIBERTY_ISLAND={x:-8250,z:-2250,rx:235,rz:185};
 const RIVER_SECTIONS=[[-4600,6100,80],[-3500,6220,90],[-1700,6500,115],[500,6360,100],[2400,6100,85],[4200,6200,77.5],[5900,6540,100],[7700,6900,60],[8700,7100,0]];
 function baySection(z,sections=BAY_SECTIONS){
@@ -15,7 +17,8 @@ function baySection(z,sections=BAY_SECTIONS){
  for(let i=1;i<sections.length;i++){const a=sections[i-1],b=sections[i];if(z<=b[0]){const t=(z-a[0])/(b[0]-a[0]);return [mix(a[1],b[1],t),mix(a[2],b[2],t)]}}
  return null;
 }
-function bayDistance(x,z){const s=baySection(z),r=baySection(z,RIVER_SECTIONS);return Math.min(s?Math.abs(x-s[0])-s[1]:Infinity,r?Math.abs(x-r[0])-r[1]:Infinity)}
+function jfkInletDistance(x,z){const s=baySection(z,JFK_INLET_SECTIONS);return s?Math.abs(x-s[0])-s[1]:Infinity}
+function bayDistance(x,z){const s=baySection(z),r=baySection(z,RIVER_SECTIONS);return Math.min(s?Math.abs(x-s[0])-s[1]:Infinity,r?Math.abs(x-r[0])-r[1]:Infinity,jfkInletDistance(x,z))}
 function libertyLand(x,z){return ((x-LIBERTY_ISLAND.x)/LIBERTY_ISLAND.rx)**2+((z-LIBERTY_ISLAND.z)/LIBERTY_ISLAND.rz)**2<=1}
 function metroBay(x,z){return bayDistance(x,z)<0&&!libertyLand(x,z)&&!airportReserved(x,z)}
 const LANDMARK_SITES={
@@ -237,7 +240,7 @@ function naturalTerrainVertexHeight(x,z){
  const basin=terrainSmooth((terrainNoise(x+47000,z-12000,7600)-.25)/.19);
  return Math.max(hill,Math.max(relief*mask*basin,local*(25+85*terrainNoise(x+8500,z-7000,3900)+28*terrainNoise(x,z,1200))*(1-mask))*terrainSmooth((coast-650)/1700));
 }
-function terrainVertexHeight(x,z){return airportTerrain(x,z,naturalTerrainVertexHeight(x,z))}
+function terrainVertexHeight(x,z){return jfkInletDistance(x,z)<0?0:airportTerrain(x,z,naturalTerrainVertexHeight(x,z))}
 const terrainVertices=new Map(),terrainCells=new Map();
 function cachedTerrainVertex(i,j){
  const key=i+','+j;if(terrainVertices.has(key))return terrainVertices.get(key);
