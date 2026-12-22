@@ -130,7 +130,7 @@ for(let i=0;i<240;i++){
 }
 sceneryGround.sort((a,b)=>a.layer-b.layer);
 // Shared airport architecture and collision boxes.
-for(const a of airports.slice(1)){
+for(const a of airports.slice(1).filter(a=>!a.style)){
  for(const b of airportCampus(a).blocks)sceneBuilding(a.x+b.x,a.z+b.z,b.w,b.d,b.h,b.col,b.detail,b.roof);
 }
 // Small, deterministic suburban centres outside the DFW airport boundary.

@@ -28,6 +28,7 @@ function camera(){
  if(pos[1]<350){const i=Math.floor(pos[0]/METRO_CHUNK),j=Math.floor(pos[2]/METRO_CHUNK);for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){const chunk=metroChunks.get(x+','+z);if(chunk)nearBuildings.push(...chunk.buildings)}}
  if(pos[1]<350){for(const b of buildings){if(pos[0]>b.x-1&&pos[0]<b.x+b.w+1&&pos[2]>b.z-1&&pos[2]<b.z+b.d+1&&pos[1]>=(b.base||0)-1&&pos[1]<(b.base||0)+b.h+1)pos[1]=(b.base||0)+b.h+1.5}
  for(const b of nearBuildings){if(pos[0]<b.x-1||pos[0]>b.x+b.w+1||pos[2]<b.z-1||pos[2]>b.z+b.d+1)continue;for(const q of b.parts){if(pos[0]>q.x-1&&pos[0]<q.x+q.w+1&&pos[2]>q.z-1&&pos[2]<q.z+q.d+1&&pos[1]>=q.base-1&&pos[1]<q.base+q.h+1)pos[1]=q.base+q.h+1.5}}}
+ pos[1]=airportCameraHeight(pos[0],pos[1],pos[2]);
  const ahead=cameraMode===2?0:distance*.16;const aim=add(target,[Math.sin(heading)*ahead,distance*.05,Math.cos(heading)*ahead]);const look=unit(add(aim,mul(pos,-1)));
  let cr=unit(cross([0,1,0],look)),cu=cross(look,cr);
  if(followRoll){

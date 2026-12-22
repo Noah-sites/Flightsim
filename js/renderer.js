@@ -64,6 +64,7 @@ drawTerrain();
 drawSceneryGround();drawMetroGround();drawWaterSurface();drawAirportGround();drawAdditionalAirports();if(!rocket()){drawGroundMarks();drawWaterWakes();drawWaterRipples()}
 for(let i=0;i<4;i++){let q=trans([-43-i*4,.7,280]);if(q[2]>4){let a=proj(q);let glide=Math.atan2(p.y,Math.max(1,280-p.z))/rad;const color=glide>3.7?'#fff':glide<2.5?'#ff4945':i<2?'#fff':'#ff4945';worldSprite([-43-i*4,.7,280],3.4,color)}}
 sceneBatch=[];
+drawAirportBuildings();
 drawMetroBuildings();
 drawWorldScenery();
 drawArch();drawNaval();
