@@ -47,6 +47,13 @@ function airportRampStructures(a,m){
   airportPrism(a,'Gate '+g.id+' boarding cab',airportLocalBox(x+dx*reach,z+dz*reach,5.9,6,hd),6.65,steel,{base:3.15});
   airportPrism(a,'Jet bridge support',airportLocalBox(x+dx*reach*.69,z+dz*reach*.69,1.8,2.2,hd),3.65,steel,{glass:false});
   const side=[dz,-dx],front=.1+reach*.68;
+  for(const s of [-1,1]){
+   for(let offset=3;offset<reach-4;offset+=3.5){
+    const pane=(v,h)=>[x+dx*v+side[0]*s*2.0,h,z+dz*v+side[1]*s*2.0];
+    airportAddFace(a,bridge.detail,[pane(offset,4.45),pane(offset+3.14,4.45),pane(offset+3.14,5.78),pane(offset,5.78)],
+     s===1?'#54717e':'#40586a',[side[0]*s,0,side[1]*s]);
+   }
+  }
   const center=[x+dx*front+side[0]*2.07,z+dz*front+side[1]*2.07];
   const sign=[center[0]-dx*2,center[1]-dz*2];
   const panel=(u,y,w,h,c)=>airportAddFace(a,bridge.detail,
@@ -77,6 +84,9 @@ function airportParkedJet(a,g,livery){
   slab(faces,[[s*.8,.18,-12.3],[s*6.8,.57,-16.5],[s*6.8,.57,-17.75],[s*.8,.18,-17.5]],.2,'#d5d9d7','#a9b3b5','#8b9fa1');
   tube(faces,[[s*5.55,-1.2,-2.6,.86,.83],[s*5.55,-1.2,-1.3,1.27,1.22],[s*5.55,-1.2,2.9,1.25,1.2]],8,livery);
   disc(faces,s*5.55,-1.2,2.91,1.03,1,'#25323a',8);
+  for(let z=-9;z<12;z+=1.7){
+   face(faces,[[s*1.83,.35,z],[s*1.83,.35,z+.61],[s*1.83,.64,z+.61],[s*1.83,.64,z]],'#3e535c');
+  }
   face(faces,[[s*1.42,.62,15.3],[s*.69,.53,17.58],[s*.53,1.03,16.55],[s*1.23,1.23,15.15]],'#263c47');
   slab(faces,[[s*2.15,-1.65,-2.5],[s*2.15,-1.65,-1.9],[s*2.15,-3.27,-1.9],[s*2.15,-3.27,-2.5]],.1,'#485357','#4a5759','#384549');
  }
@@ -99,8 +109,8 @@ function airportRampPaint(a){
  }
  const rect=(x,z,w,d,c,y)=>shape(airportFootprint(x,z,w,d),c,y);
  for(const [x,z,w,d] of airportAirside[a.style].aprons){
-  for(let u=12;u<w;u+=12)for(let v=0;v<d;v+=24)rect(x+u,z+v,.14,Math.min(24,d-v),'#868b87',.108);
-  for(let u=0;u<w;u+=12)for(let v=(u%24===0?12:24);v<d;v+=24)rect(x+u,z+v,Math.min(12,w-u),.12,'#858b86',.108);
+  for(let u=16;u<w;u+=16)for(let v=0;v<d;v+=64)rect(x+u,z+v,.12,Math.min(64,d-v),'#868b87',.108);
+  for(let u=0;u<w;u+=32)for(let v=(u%64===0?16:32);v<d;v+=32)rect(x+u,z+v,Math.min(32,w-u),.12,'#858b86',.108);
   for(let u=0;u<w-12;u+=24)for(let v=0;v<d-12;v+=24)if(terrainHash(u+x,v+z)>.81){
    rect(x+u+1,z+v+1,11.6,11.6,'#929691',.101);
   }
@@ -129,7 +139,7 @@ function drawAirportRampPaint(){
   if(Math.hypot(a.x-cam.x,a.z-cam.z)>6100)continue;
   for(const tile of airportRampPaint(a)){
    const distance=Math.hypot(tile.x-cam.x,tile.z-cam.z,cam.y-a.elev);
-   if(distance>graphicQuality().detail*2+410)continue;
+   if(distance>graphicQuality().detail*.87+350)continue;
    const q=trans([tile.x,a.elev,tile.z]);
    if(q[2]<-170||Math.abs(q[0])>q[2]*Math.max(cx,W-cx)/F+235)continue;
    if(gpuFrame)gpuStatic(tile,()=>tile.faces);

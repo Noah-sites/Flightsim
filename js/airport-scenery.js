@@ -137,11 +137,12 @@ function airfieldPavement(a){
  const campus={x:a.x,z:a.z,hd:0,elev:a.elev};
  function surface(r,points,layer,color,physical=false){
   const v=points.map(([u,z])=>airportWorld(r,u,z,r.elev+layer));
-  const f={v,layer,color};faces.push(f);
+  const xs=v.map(q=>q[0]),zs=v.map(q=>q[2]),x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+Math.max(...zs))/2;
+  const radius=Math.max(...v.map(q=>Math.hypot(q[0]-x,q[2]-z)));
+  const f={v,layer,color,x,z,radius,range:physical||layer<.27?Infinity:radius<5?2200:radius<12?4200:Infinity};faces.push(f);
   if(!physical)return;
-  const x=v.map(q=>q[0]),z=v.map(q=>q[2]);
-  for(let i=Math.floor(Math.min(...x)/250);i<=Math.floor(Math.max(...x)/250);i++){
-   for(let j=Math.floor(Math.min(...z)/250);j<=Math.floor(Math.max(...z)/250);j++){
+  for(let i=Math.floor(Math.min(...xs)/250);i<=Math.floor(Math.max(...xs)/250);i++){
+   for(let j=Math.floor(Math.min(...zs)/250);j<=Math.floor(Math.max(...zs)/250);j++){
     const key=i+','+j;if(!paved.has(key))paved.set(key,[]);paved.get(key).push(v);
    }
   }
@@ -171,6 +172,9 @@ function airfieldPavement(a){
   const w=r.width/2,L=r.length;
   rect(r,-w-10,-60,r.width+20,L+120,.13,'#737872',true);
   rect(r,-w-2,0,r.width+4,L,.24,'#394047',true);
+  for(const z of [130,L-410]){
+   for(const side of [-1,1])rect(r,side*2.5-1.7,z,3.4,210,.275,'#3c4146');
+  }
   for(let z=0;z<L;z+=132){
    const d=Math.min(132,L-z);
    rect(r,-w,z,r.width,d,.25,Math.floor(z/132)%3===1?'#4b5054':'#474d52');
@@ -224,6 +228,16 @@ function drawAdditionalAirports(){
  for(const a of airports.slice(1)){
   if(Math.hypot(a.x-cam.x,a.z-cam.z)>renderRange('airport')+4700)continue;
   const faces=airfieldPavement(a);
-  if(gpuFrame)gpuStatic(a,()=>faces);else for(const q of faces)poly(q.v,q.color);
+  if(gpuFrame)gpuStatic(a,()=>faces);
+  else{
+   for(const f of faces){
+    const dx=f.x-cam.x,dz=f.z-cam.z,dy=a.elev-cam.y;
+    if(f.range<Infinity&&dx*dx+dy*dy+dz*dz>f.range*f.range)continue;
+    const depth=dx*cam.forward[0]+dy*cam.forward[1]+dz*cam.forward[2];
+    const lateral=dx*cam.right[0]+dy*cam.right[1]+dz*cam.right[2];
+    if(depth+f.radius<2||Math.abs(lateral)>depth*Math.max(cx,W-cx)/F+f.radius*1.25)continue;
+    poly(f.v,f.color);
+   }
+  }
  }
 }

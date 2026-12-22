@@ -147,7 +147,7 @@ function visiblePolygon(v){
 function flushScene(){
  const batch=sceneBatch;sceneBatch=null;if(gpuFrame){gpuFinish();return}
  batch.sort((a,b)=>b.depth-a.depth);
- for(const f of batch)if(f.lamp)paintLight(f);else paintPolygon(f.view,haze||dark||dusk?mistColor(f.color,f.depth):f.color);
+ for(const f of batch)if(f.lamp)paintLight(f);else paintPolygon(f.view,!f.emissive&&(haze||dark||dusk)?mistColor(f.color,f.depth):f.color);
 }
 function poly(v,color,view){
  if(gpuCapture){gpuCapture.push({v,color});return}if(gpuFrame){gpuPoly(v,color);return}

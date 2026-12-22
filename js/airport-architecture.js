@@ -28,7 +28,7 @@ function airportAddFace(a,faces,points,color,normal=null){
 function airportStructure(a,name,footprint,height,base=0){
  const xs=footprint.map(p=>p[0]),zs=footprint.map(p=>p[1]);
  const x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+Math.max(...zs))/2;
- const part={name,footprint,height,base,x:a.x+x,z:a.z+z,radius:Math.max(...footprint.map(p=>Math.hypot(p[0]-x,p[1]-z))),shell:[],detail:[],lights:[]};
+ const part={name,footprint,height,base,x:a.x+x,z:a.z+z,radius:Math.max(...footprint.map(p=>Math.hypot(p[0]-x,p[1]-z))),shell:[],detail:[],glow:[],lights:[]};
  a.structures.push(part);return part;
 }
 function airportFacade(a,part,from,to,base,topA,topB,m,glass=true){
@@ -50,7 +50,10 @@ function airportFacade(a,part,from,to,base,topA,topB,m,glass=true){
   const l=i/bays,r=(i+1)/bays;
   if(i>0)face(part.detail,l-mullion,l+mullion,low,low,high,high,.152,m.frame);
   if(i%3!==1)face(part.detail,l+.11/bays,r-.1/bays,low+.35,low+.35,mix(low,high,.66),mix(low,high,.66),.12,i%3===0?m.pane:m.glass);
-  if(i%3===1)part.lights.push([from[0]+dx*(l+r)/2+out[0]*.35,low+1.1,from[1]+dz*(l+r)/2+out[2]*.35]);
+  if(i%3===1){
+   face(part.glow,l+.13/bays,r-.13/bays,low+.38,low+.38,mix(low,high,.48),mix(low,high,.48),.25,
+    i%2===0?'#8b754d':'#758a8a');
+  }
  }
  const middle=mix(low,high,.48);
  face(part.detail,.02,.98,middle,middle,middle+.15,middle+.15,.16,m.frame);
@@ -179,7 +182,21 @@ function drawAirportBuildings(){
     }
    };
    draw(part.shell);
-   if(distance<Math.min(830,graphicQuality().detail+120)+part.radius)draw(part.detail);
+   if(distance<Math.min(650,graphicQuality().detail+55)+part.radius&&cam.y<a.elev+370)draw(part.detail);
+   if(dark>.56&&distance<1600){
+    for(const f of part.glow){
+     const [x,y,z]=f.v[0],n=f.normal;
+     if(n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)<=0)continue;
+     if(gpuFrame){
+      const color=gpuColor(f.color);
+      const hex='#'+color.slice(0,3).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+      poly(f.v,'!'+hex);
+     }else{
+      const view=f.v.map(trans);
+      if(visiblePolygon(view))sceneBatch.push({color:f.color,view,depth:Math.min(...view.map(p=>p[2]))-.04,emissive:true});
+     }
+    }
+   }
   }
  }
 }

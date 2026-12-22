@@ -5,7 +5,7 @@ function papiWhites(glide){
 }
 function airportRunwayLights(r){
  if(r.airfieldLights)return r.airfieldLights;
- const aim=clamp(r.length*.091,160,300),lights=[];
+ const aim=clamp(r.length*.091,160,300),lights=[],signals=[];
  const place=(direction,x,z,c,size,y=.45)=>lights.push({p:airportWorld(direction,x,z,r.elev+y),c,size});
  const ends=[r,reverseRunway(r)];
  for(let z=30;z<r.length;z+=60){
@@ -14,8 +14,7 @@ function airportRunwayLights(r){
  }
  for(const end of ends){
   for(let x=-r.width/2;x<=r.width/2;x+=5){
-   place(end,x,-.5,'#55f8a2',1.4,.55);
-   place(end,x,.65,'#f35243',1.18,.49);
+   signals.push({end,p:airportWorld(end,x,0,r.elev+.52)});
   }
   for(let z=-45;z>=-720;z-=45){
    const cross=z===-300||z===-600,num=cross?5:z> -280?3:1;
@@ -23,15 +22,19 @@ function airportRunwayLights(r){
   }
   for(let i=0;i<7;i++)for(const side of [-1,1])place(end,side*r.width*.22,37+i*30,'#f7e5bf',.82);
  }
- return r.airfieldLights={lights,ends,aim};
+ return r.airfieldLights={lights,ends,aim,signals};
 }
 function drawAirfieldRunwayLights(){
  for(const r of allRunways){
   const [side,along]=airportLocal(r,cam.x,cam.z);
   if(Math.abs(side)>4200||along< -9200||along>r.length+9200)continue;
-  const {lights,ends,aim}=airportRunwayLights(r);
+  const {lights,ends,aim,signals}=airportRunwayLights(r);
   if(dark>.08){
    for(const l of lights)lightPoint(l.p,l.c,l.size);
+   for(const end of ends){
+    const [,z]=airportLocal(end,cam.x,cam.z);
+    for(const signal of signals)if(signal.end===end)lightPoint(signal.p,z<0?'#55f8a2':'#f35243',z<0?1.4:1.18);
+   }
   }
   for(const end of ends){
    const [x,z]=airportLocal(end,cam.x,cam.z);
