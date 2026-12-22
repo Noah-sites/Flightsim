@@ -57,18 +57,6 @@ function paintLight(f){
  ctx.globalAlpha=(f.aircraftLight?1:clamp(dark*2,0,1))*Math.exp(-haze*f.depth);
  ctx.fillStyle=f.color;ctx.fillRect(x-r,y-r,2*r,2*r);ctx.globalAlpha=1;
 }
-function drawRunwayLights(){
- for(const a of allRunways){
-  if(Math.hypot(a.x-cam.x,a.z+a.length/2-cam.z)>9500)continue;
-  const light=(x,z,color,r)=>lightPoint(airportWorld(a,x,z,a.elev+.45),color,r);
-  for(let z=0;z<a.length;z+=45){
-   light(0,z,z>a.length-300?'#ff454a':'#fffbe0',.9);
-   for(const side of [-1,1])light(side*(a.width/2+1),z,z>a.length-600?'#ffd078':'#c8e6ff',1.1);
-  }
-  for(let x=-a.width/2;x<=a.width/2;x+=4){light(x,0,'#47ffa4',1.4);light(x,a.length,'#ff5553',1.4)}
-  for(let z=-720;z<0;z+=45)for(let x=-1;x<=1;x++)light(x*(z%180?3:13),z,'#ffe3a7',1);
- }
-}
 function cityLights(){
  const range=Math.min(renderRange('city'),graphicQuality().near+1000);
  for(const c of metroChunks.values()){
@@ -100,7 +88,8 @@ function cityLights(){
 }
 function drawLights(){
  if(rocket())return;
- if(dark>.08){drawRunwayLights();cityLights()}
+ drawAirfieldRunwayLights();
+ if(dark>.08){drawAirportNightLights();cityLights()}
  if(!external||p.broken)return;
  const [span,len]=shadowDimensions[aircraft];
  const t=waterClock%1.2;

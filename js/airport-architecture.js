@@ -160,6 +160,7 @@ function airportBuildings(a){
   airportTower(a,1605,2760,64,10,m,a.style);
  }
  airportRampStructures(a,m);
+ airportLightStructures(a,m);
  return a.structures;
 }
 function drawAirportBuildings(){
