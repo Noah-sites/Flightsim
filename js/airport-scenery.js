@@ -7,54 +7,30 @@ function airportBuildingSafe(a,x,z,w,d){
 }
 function airportCampus(a){
  if(a.campus)return a.campus;
- const blocks=[],stands=[],roads=[],aprons=[];
- const add=(x,z,w,d,h,col='#aebcc3',roof='#8199a5',detail='windows')=>{if(airportBuildingSafe(a,x,z,w,d))blocks.push({x,z,w,d,h,col,roof,detail})};
- const road=(x,z,u,v,width=27)=>roads.push([x,z,u,v,width]);
- const terminal=(x,z,w,d,h)=>{add(x,z,w,d,h);aprons.push([x-95,z-95,w+190,d+190])};
- for(const [x,z,w,d,h] of a.terminals||[[115,170,65,80,12],[150,285,45,35,16]]){
-  terminal(x,z,w,d,h);
-  if(a.style==='dfw'){
-   // Stepped semicircular concourses surrounding a central landside court.
-   for(let k=0;k<7;k++){const t=(k-3)*Math.PI/8,xx=x-25+Math.cos(t)*145,zz=z+d/2+Math.sin(t)*145;add(xx-22,zz-23,44,46,h-3,'#aab9bf','#b8c6ca');}
-   road(x-95,z-120,x-95,z+d+120,34);
-  }else if(a.style==='jfk'){
-   add(x+30,z+d,w*.25,125,h-5);add(x+w*.66,z-90,w*.22,90,h-5);
-   add(x-65,z+25,65,55,h-4);
-  }else if(a.style==='lhr'){
-   add(x+w*.25,z-115,45,115,h-5);add(x+w*.68,z+d,48,105,h-5);
-   add(x-55,z+d*.22,55,d*.56,h-3);
-  }else add(x+w,z+d*.2,35,35,Math.max(5,h-4));
-  if(a.style)for(let k=0;k<Math.max(2,Math.floor(d/62));k++){
-   const v=z+30+k*62;
-   if(airportBuildingSafe(a,x+w+5,v,38,8)&&airportBuildingSafe(a,x+w+50,v-20,64,42)){
-    add(x+w+5,v,38,8,5,'#94a6af','#71838a','');stands.push({x:x+w+84,z:v+4,hd:270});
-   }
-  }
-  road(x-95,z+d/2,x+w+95,z+d/2,26);
-  road(x+w+95,z-100,x+w+95,z+d+100,26);
+ const blocks=[],roads=[],aprons=[];
+ const add=(x,z,w,d,h,col='#aebcc3',roof='#8199a5',detail='windows')=>{
+  if(airportBuildingSafe(a,x,z,w,d))blocks.push({x,z,w,d,h,col,roof,detail});
+ };
+ const terminals=[[115,170,65,80,12],[150,285,45,35,16]];
+ for(const [x,z,w,d,h] of terminals){
+  add(x,z,w,d,h);
+  add(x+w,z+d*.2,35,35,Math.max(5,h-4));
+  aprons.push([x-95,z-95,w+190,d+190]);
+  roads.push([x-95,z+d/2,x+w+95,z+d/2,26],[x+w+95,z-100,x+w+95,z+d+100,26]);
+  roads.push([x+w+95,z+d/2,a.width/2+55,z+d/2,28]);
  }
- // Connect each terminal apron to its nearest runway-side taxiway. Each
- // segment is a genuine paved rectangle, not a decorative centreline.
- for(const [x,z,w,d] of a.terminals||[[115,170,65,80],[150,285,45,35]]){
-  const px=x+w+95,pz=z+d/2;let best=null;
-  for(const r of airportRunways(a)){
-   const [u,v]=airportLocal(r,a.x+px,a.z+pz),side=Math.sign(u||1)*(r.width/2+55),along=clamp(v,40,r.length-40),q=airportWorld(r,side,along),tx=q[0]-a.x,tz=q[2]-a.z,dist=Math.hypot(px-tx,pz-tz);
-   if(!best||dist<best.dist)best={tx,tz,dist};
-  }
-  if(best)road(px,pz,best.tx,best.tz,28);
- }
- const ts=a.terminals||[[115,170,65,80,12],[150,285,45,35,16]];
- for(let i=1;i<ts.length;i++){const p=ts[i-1],q=ts[i];road(p[0]-95,p[1]+p[3]/2,q[0]-95,q[1]+q[3]/2,32)}
- const t=ts[0];add(t[0]-75,t[1]-135,18,18,a.style?52:24,'#b0b9bc','#526e7d');add(t[0]-80,t[1]-140,28,28,8,'#718b98','#c5d1d4');
- add(t[0]-190,t[1]-110,85,60,13,'#939fa5','#b5bfc1','hangar');
- add(t[0]-190,t[1]-35,85,48,11,'#89989f','#aebabc','hangar');
- return a.campus={blocks,stands,roads,aprons};
+ roads.push([20,210,55,302.5,32]);
+ const [x,z]=terminals[0];
+ add(x-75,z-135,18,18,24,'#b0b9bc','#526e7d');add(x-80,z-140,28,28,8,'#718b98','#c5d1d4');
+ add(x-190,z-110,85,60,13,'#939fa5','#b5bfc1','hangar');
+ add(x-190,z-35,85,48,11,'#89989f','#aebabc','hangar');
+ return a.campus={blocks,roads,aprons};
 }
 // Airside routes and their width are shared by the paint, chart and surface queries.
 const airportAirside={
  jfk:{sides:[1,-1,1,1],aprons:[[1840,850,660,500],[1980,1370,820,495],[2080,1870,795,620]],
   routes:[[[1940,920],[2050,745],[2360,745],[2520,755]],[[1900,1280],[2040,1335],[2450,1335],[2740,1420],[2770,1830],[2730,2250],[2580,2470],[2260,2470]],[[2070,1280],[2150,1490],[2110,1800],[2200,1940],[2590,1930],[2770,1810]],[[2520,755],[2650,1060],[2740,1420]]],
-  links:[[0,2050,0,0],[1,1540,0,-1],[2,2210,0,0],[3,3510,1,-1]]},
+  links:[[0,2050,0,0],[1,1540,0,-1],[2,2210,0,0],[3,2320,0,0]]},
  lhr:{sides:[1,-1],aprons:[[485,-1140,1030,660],[1700,-1090,1070,652],[2700,-1242,460,430]],
   routes:[[[530,-1165],[640,-1050],[900,-977],[1460,-975],[1675,-940],[1810,-945],[2500,-936],[2770,-974],[3060,-1070]],[[530,-1165],[470,-845],[500,-625],[690,-545],[1540,-535],[1860,-545],[2650,-555],[2970,-660],[3060,-1070]],[[1640,-940],[1630,-680],[1540,-535]],[[2450,-940],[2690,-1140],[3010,-1180]]],
   links:[[0,600,1,0],[0,1770,1,2],[0,3140,1,-1],[1,425,0,0],[1,2800,0,-1]]},
@@ -170,6 +146,20 @@ function airfieldPavement(a){
  }
  for(const r of airportRunways(a)){
   const w=r.width/2,L=r.length;
+  if(a.style){
+   for(const side of [-1,1])for(let i=0;i<7;i++){
+    const u=side*(w+14+i*16);
+    rect(r,Math.min(u,u+side*16),30,16,L-60,.028,
+     (a.style==='dfw'?['#788b5e','#798e61']:['#758c61','#778e63'])[i%2]);
+   }
+  }else{
+   const side=w+55;
+   for(const s of [-1,1]){
+    rect(r,s*side-13,30,26,L-60,.12,'#727a7e',true);
+    rect(r,s*side-.55,30,1.1,L-60,.19,'#e9bd55');
+    for(let z=100;z<L-50;z+=Math.max(400,L/6))rect(r,s<0?-side:w,z,side-w,24,.12,'#727a7e',true);
+   }
+  }
   rect(r,-w-10,-60,r.width+20,L+120,.13,'#737872',true);
   rect(r,-w-2,0,r.width+4,L,.24,'#394047',true);
   for(const z of [130,L-410]){
@@ -230,13 +220,14 @@ function drawAdditionalAirports(){
   const faces=airfieldPavement(a);
   if(gpuFrame)gpuStatic(a,()=>faces);
   else{
+   const level=airportLevelView(a);
    for(const f of faces){
     const dx=f.x-cam.x,dz=f.z-cam.z,dy=a.elev-cam.y;
     if(f.range<Infinity&&dx*dx+dy*dy+dz*dz>f.range*f.range)continue;
     const depth=dx*cam.forward[0]+dy*cam.forward[1]+dz*cam.forward[2];
     const lateral=dx*cam.right[0]+dy*cam.right[1]+dz*cam.right[2];
     if(depth+f.radius<2||Math.abs(lateral)>depth*Math.max(cx,W-cx)/F+f.radius*1.25)continue;
-    poly(f.v,f.color);
+    poly(f.v,f.color,undefined,airportLevelFace(level,f.v,a.elev));
    }
   }
  }

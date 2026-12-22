@@ -137,13 +137,14 @@ function airportRampPaint(a){
 function drawAirportRampPaint(){
  for(const a of airfieldLayouts){
   if(Math.hypot(a.x-cam.x,a.z-cam.z)>6100)continue;
+  const level=airportLevelView(a);
   for(const tile of airportRampPaint(a)){
    const distance=Math.hypot(tile.x-cam.x,tile.z-cam.z,cam.y-a.elev);
    if(distance>graphicQuality().detail*.87+350)continue;
    const q=trans([tile.x,a.elev,tile.z]);
    if(q[2]<-170||Math.abs(q[0])>q[2]*Math.max(cx,W-cx)/F+235)continue;
    if(gpuFrame)gpuStatic(tile,()=>tile.faces);
-   else for(const f of tile.faces)poly(f.v,f.color);
+   else for(const f of tile.faces)poly(f.v,f.color,undefined,airportLevelFace(level,f.v,a.elev));
   }
  }
 }

@@ -169,6 +169,7 @@ function airportBuildings(a){
 }
 function drawAirportBuildings(){
  for(const a of airfieldLayouts){
+  const level=airportLevelView(a);
   for(const part of airportBuildings(a)){
    const distance=Math.hypot(part.x-cam.x,part.z-cam.z),range=Math.min(renderRange('airport'),9400);
    if(distance>range+part.radius)continue;
@@ -178,7 +179,7 @@ function drawAirportBuildings(){
     if(gpuFrame){gpuStatic(faces,()=>faces);return}
     for(const f of faces){
      const [x,y,z]=f.v[0],n=f.normal;
-     if(f.twoSided||n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)>0)poly(f.v,f.color);
+     if(f.twoSided||n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)>0)poly(f.v,f.color,undefined,airportLevelFace(level,f.v,a.elev));
     }
    };
    draw(part.shell);
@@ -193,7 +194,7 @@ function drawAirportBuildings(){
       poly(f.v,'!'+hex);
      }else{
       const view=f.v.map(trans);
-      if(visiblePolygon(view))sceneBatch.push({color:f.color,view,depth:Math.min(...view.map(p=>p[2]))-.04,emissive:true});
+      if(visiblePolygon(view))sceneBatch.push({color:f.color,view,depth:Math.min(...view.map(p=>p[2]))-.04,emissive:true,skipTerrain:airportLevelFace(level,f.v,a.elev)});
      }
     }
    }

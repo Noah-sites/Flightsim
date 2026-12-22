@@ -19,6 +19,12 @@ with sync_playwright() as pw:
  afterStep(1/120);
  if(!Number.isFinite(p.x+p.y+p.z+p.v+p.pitch+p.roll))throw Error(aircraft+' invalid state')
  }};void 0""")
+ if 'airports' in sys.argv:
+  from pathlib import Path
+  print(ev('()=>{'+Path(__file__).with_name('airports.js').read_text()+'}'),flush=True)
+  assert not errors,errors
+  b.close()
+  sys.exit(0)
  if 'bench' in sys.argv:
   print('load ms',ev('performance.getEntriesByType("navigation")[0].loadEventEnd'))
   print(ev("""()=>{let out={};function bench(fn,n){let t=[];for(let i=0;i<n+3;i++){let s=performance.now();fn();if(i>=3)t.push(performance.now()-s)}return t.sort((a,b)=>a-b)[n>>1].toFixed(2)}

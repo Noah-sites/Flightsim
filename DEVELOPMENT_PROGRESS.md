@@ -1,5 +1,7 @@
 # FlightSim expansion
 
+Browser airport overhaul v0.14.0 completed. See [AIRPORT_OVERHAUL.md](AIRPORT_OVERHAUL.md) for the implementation, performance comparison and airport-specific verification.
+
 Start 15cb107 • v0.9.2.3 • main. Resume at first unchecked row after reviewing git log and any later expansion-checkpoints branch. Stable releases are on main. Run python tests/browser.py from the root with Playwright and CHROME set to a Chromium executable.
 
 - [x] 0.9.3 Flight director

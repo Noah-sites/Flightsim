@@ -51,8 +51,8 @@ function airportLandsideBuildings(a,m){
    }
   }else{
    const part=airportPrism(a,name,airportFootprint(x,z,w,d,3),h,material);
-   if(garage)for(let y=2.7;y<h-.3;y+=2.65)for(const [left,right,n] of [[z-.22,z+d+.22,1]]){
-    for(const [edge,side] of [[left,-n],[right,n]]){
+   if(garage)for(let y=2.7;y<h-.3;y+=2.65){
+    for(const [edge,side] of [[z-.22,-1],[z+d+.22,1]]){
      airportAddFace(a,part.shell,[[x+2,y,edge],[x+w-2,y,edge],[x+w-2,y+.49,edge],[x+2,y+.49,edge]],'#b6b6a8',[0,0,side]);
      part.shell.at(-1).physical=false;
     }
@@ -64,7 +64,8 @@ function airportLandsideFaces(a){
  if(a.landsideFaces)return a.landsideFaces;
  const {roads,lots,fences}=airportLandside[a.style],base=[],detail=[],mesh=[];
  const surface=(target,points,color,height)=>{
-  target.push({v:points.map(([x,z])=>[a.x+x,terrainHeight(a.x+x,a.z+z)+height,a.z+z]),color});
+  const v=points.map(([x,z])=>[a.x+x,terrainHeight(a.x+x,a.z+z)+height,a.z+z]),center=v.reduce((sum,q)=>add(sum,mul(q,1/v.length)),[0,0,0]);
+  target.push({v,color,center,radius:Math.max(...v.map(q=>Math.hypot(q[0]-center[0],q[2]-center[2])))});
  };
  for(const [i,route] of roads.entries()){
   const path=roundedTaxiPath(route),width=i===0?23:13.5;
@@ -108,7 +109,14 @@ function drawAirportLandside(structures=false){
   if(structures)draw(mesh);
   else{
    draw(base);
-   if(range<2800)draw(detail);
+   if(range<2650){
+    if(gpuFrame)draw(detail);
+    else for(const f of detail){
+     const [x,z,depth]=trans(f.center);
+     if(depth> -f.radius&&depth<650+f.radius&&Math.abs(x)<depth*Math.max(cx,W-cx)/F+f.radius*1.35&&
+      Math.abs(z)<depth*(H-cy)/F+f.radius)poly(f.v,f.color);
+    }
+   }
   }
  }
 }

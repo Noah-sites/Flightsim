@@ -29,6 +29,12 @@ function drawAirfieldRunwayLights(){
   const [side,along]=airportLocal(r,cam.x,cam.z);
   if(Math.abs(side)>4200||along< -9200||along>r.length+9200)continue;
   const {lights,ends,aim,signals}=airportRunwayLights(r);
+  if(dark<=.08&&r.id!=='home'&&Math.abs(side)<1300&&along> -1100&&along<r.length+1100){
+   for(let z=35;z<r.length;z+=115)for(const s of [-1,1]){
+    const point=airportWorld(r,s*(r.width/2+1.1),z,r.elev+.43);
+    if(trans(point)[2]<1650)airportLight(point,.85,'#e3e1d8');
+   }
+  }
   if(dark>.08){
    for(const l of lights)lightPoint(l.p,l.c,l.size);
    for(const end of ends){

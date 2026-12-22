@@ -17,3 +17,30 @@ The local Chromium regression command reproduced the upstream failure in the SR-
 5. Add approach arrays and reciprocal threshold lamps, aircraft-angle PAPI indications, colored taxiway guidance, hold signs, terminal lamps and floodlit stands using existing day/night controls. PAPI indications are a simulation cue and the lighting is stylized.
 6. Lay out landside access, garages, hotels, parking, industrial sheds and fences. JFK has a tidal inlet that uses the existing shoreline and water physics. DFW uses a central access spine between landside courtyards.
 7. Refine bridge glazing, roof and apron materials, runway wear, emissive terminal windows, directional threshold lights and chart footprints. Cull small ground and facade details by camera distance and use conservative view rejection for pavement.
+8. Verify the normal airport selector, flight and camera entry points. Correct the JFK stand clearance, keep paved taxiing out of the excursion state, and bump the visible browser version and asset cache keys to v0.14.0.
+
+## Verification
+
+- Chromium airport suite passed 15 primary-runway departures and 65 simulated touchdown cases across all 13 runways at the three airports. It also checked paved taxiing, stand clearance, runway surfaces and approach clearance, terminal collision contacts, camera clearance, PAPI colors and both renderers. Run `CHROME=/path/to/chromium python tests/browser.py airports` from the repository root.
+- Realism, integration and development suites passed when started independently of the full flight suite. The full flight suite stops at the same SR-71 speed-hold assertion on the base commit and this build.
+- Updated the layout test to expect the existing Chase camera on startup and Free Orbit after cycling. The test passed at 1440×960, 1024×768, 390×844 and 844×390.
+- Captured and reviewed daytime apron, overhead, approach, runway, cockpit, WebGL and nighttime views in Chromium at all three airports. The simulated layouts use the original fictional world coordinates and adapted airport geometry.
+- GitHub Pages served v0.13.7-dev at the release check. v0.14.0 was prepared on a review branch.
+
+## Rendering measurements
+
+Median milliseconds per synchronous Canvas frame over eight measured calls in the same headless Chromium environment. The camera, viewport and 10 km render distance were matched before and after. These measurements include the surrounding world and exclude presentation, so they are unsuitable as an FPS claim.
+
+| Airport | Apron before | Apron after | Overhead before | Overhead after |
+| --- | ---: | ---: | ---: | ---: |
+| JFK | 37.1 | 41.8 | 17.1 | 18.5 |
+| Heathrow | 87.7 | 97.2 | 18.0 | 25.8 |
+| Dallas/Fort Worth | 13.6 | 16.0 | 17.2 | 26.6 |
+
+Distance gates cap apron details and glass subdivisions. The Canvas renderer skips repeated terrain-occlusion work for faces fully within a level airfield pad. Heathrow remains the most expensive apron view in this environment.
+
+## Design references
+
+- JFK runway orientation and designators follow the [Port Authority configuration diagrams](https://www.panynj.gov/content/dam/port-authority/aircraft-noise/jfkac-presentation-sep-2022.pdf#page=32). The Flight Center shells reference the [NYC landmark designation](https://s-media.nyc.gov/agencies/lpc/lp/1915.pdf).
+- Heathrow uses the layout described by [Heathrow airport](https://www.heathrow.com/company/about-heathrow/our-history/terminals-and-airfield) and the roof and glazing in [RSHP’s Terminal 5 project](https://rshp.com/projects/transport/terminal-5-heathrow-airport/).
+- Dallas/Fort Worth follows the [FAA airfield diagram](https://www.faa.gov/air_traffic/flight_info/aeronav/iac/media/IAC9/IAC-9-20MAY2025-complete.pdf#page=39) and [DFW terminal map](https://www.dfwairport.com/map/).

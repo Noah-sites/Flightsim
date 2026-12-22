@@ -147,16 +147,16 @@ function visiblePolygon(v){
 function flushScene(){
  const batch=sceneBatch;sceneBatch=null;if(gpuFrame){gpuFinish();return}
  batch.sort((a,b)=>b.depth-a.depth);
- for(const f of batch)if(f.lamp)paintLight(f);else paintPolygon(f.view,!f.emissive&&(haze||dark||dusk)?mistColor(f.color,f.depth):f.color);
+ for(const f of batch)if(f.lamp)paintLight(f);else paintPolygon(f.view,!f.emissive&&(haze||dark||dusk)?mistColor(f.color,f.depth):f.color,f.skipTerrain);
 }
-function poly(v,color,view){
+function poly(v,color,view,skipTerrain=false){
  if(gpuCapture){gpuCapture.push({v,color});return}if(gpuFrame){gpuPoly(v,color);return}
  const a=view||v.map(trans);if(!visiblePolygon(a))return;
- if(sceneBatch){sceneBatch.push({color,view:a,depth:a.reduce((s,q)=>s+q[2],0)/a.length});return}
- paintPolygon(a,haze||dark||dusk?mistColor(color,a[0][2]):color);
+ if(sceneBatch){sceneBatch.push({color,view:a,skipTerrain,depth:a.reduce((s,q)=>s+q[2],0)/a.length});return}
+ paintPolygon(a,haze||dark||dusk?mistColor(color,a[0][2]):color,skipTerrain);
 }
-function paintPolygon(a,color){
- const clip=terrainVisibilityClip(a);if(clip<0)return;
+function paintPolygon(a,color,skipTerrain=false){
+ const clip=skipTerrain?0:terrainVisibilityClip(a);if(clip<0)return;
  // Clip directly into the path. Most faces need no intersection.
  ctx.beginPath();
  let prev=a[a.length-1],count=0;

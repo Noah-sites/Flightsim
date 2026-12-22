@@ -11,7 +11,7 @@ const airports=[
 // the primary threshold. Airport campus geometry is shared with the chart.
 const airfieldLayouts=[
  {id:'jfk',name:'New York · Kennedy International',code:'JFK',x:-4800,z:-9000,hd:40,elev:4,length:3460,width:46,
-  runways:[[0,0,40,3460,46,'04L'],[2200,-600,40,2560,61,'04R'],[-500,3050,130,3050,46,'13L'],[-900,4800,130,4420,61,'13R']],
+  runways:[[0,0,40,3460,46,'04L'],[2200,-600,40,2560,61,'04R'],[-500,3050,130,3050,46,'13L'],[-1040,890,130,4420,61,'13R']],
   terminals:[[2205,1590,198,142,18],[2090,1060,246,110,22],[2420,1970,230,90,18],[2600,1350,150,82,15],[2580,2330,188,89,18]],
   style:'jfk'},
  {id:'lhr',name:'London · Heathrow',code:'LHR',x:9000,z:4500,hd:90,elev:25,length:3902,width:50,
@@ -38,6 +38,18 @@ function fieldBounds(a){
  for(const r of airportRunways(a))for(const x of [-r.width/2-160,r.width/2+160])for(const z of [-180,r.length+180]){const q=airportWorld(r,x,z);include(q[0],q[2])}
  for(const [x,z,w,d] of a.terminals){include(a.x+x-160,a.z+z-160);include(a.x+x+w+160,a.z+z+d+160)}
  return a.bounds={x0:x0-200,x1:x1+200,z0:z0-200,z1:z1+200};
+}
+function airportLevelView(a){
+ const b=fieldBounds(a);
+ if(!b)return false;
+ const z0=a.style==='jfk'?Math.max(b.z0,a.z-950):b.z0;
+ // The pad extends another 500 m beyond these bounds, enough to cover a
+ // complete terrain cell. Keep the new coastal transition out of this fast path.
+ return cam.x>=b.x0&&cam.x<=b.x1&&cam.z>=z0&&cam.z<=b.z1&&cam.y>=a.elev?
+  {x0:b.x0,x1:b.x1,z0,z1:b.z1}:null;
+}
+function airportLevelFace(b,v,elev){
+ return b&&v.every(q=>q[0]>=b.x0&&q[0]<=b.x1&&q[2]>=b.z0&&q[2]<=b.z1&&q[1]>=elev);
 }
 let selectedAirport='home';
 const activeAirport=()=>airports.find(a=>a.id===selectedAirport)||airports[0];
