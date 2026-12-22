@@ -159,6 +159,7 @@ function airportBuildings(a){
   }
   airportTower(a,1605,2760,64,10,m,a.style);
  }
+ airportRampStructures(a,m);
  return a.structures;
 }
 function drawAirportBuildings(){
@@ -172,7 +173,7 @@ function drawAirportBuildings(){
     if(gpuFrame){gpuStatic(faces,()=>faces);return}
     for(const f of faces){
      const [x,y,z]=f.v[0],n=f.normal;
-     if(n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)>0)poly(f.v,f.color);
+     if(f.twoSided||n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)>0)poly(f.v,f.color);
     }
    };
    draw(part.shell);
