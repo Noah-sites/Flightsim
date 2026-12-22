@@ -10,9 +10,18 @@ const airports=[
 // Each runway is a first-class landing surface; the airport selector chooses
 // the primary threshold. Airport campus geometry is shared with the chart.
 const airfieldLayouts=[
- {id:'jfk',name:'New York · Kennedy International',code:'JFK',x:-4800,z:-9000,hd:40,elev:4,length:4400,width:60,region:'New York',runways:[[0,0,40,4400,60,'04L'],[2200,-600,40,2560,46,'04R'],[-500,2900,130,3050,46,'13L'],[-900,4200,130,4420,60,'13R']],terminals:[[1350,1350,200,110,23],[1630,1600,215,105,22],[1850,1900,240,110,24],[2050,2200,200,110,19],[1700,2400,225,100,22]],style:'jfk'},
- {id:'lhr',name:'London · Heathrow',code:'LHR',x:9000,z:4500,hd:90,elev:25,length:3902,width:50,region:'London',runways:[[0,0,90,3902,50,'09L'],[0,-1420,90,3658,50,'09R']],terminals:[[1750,-970,310,180,26],[2100,-720,240,125,24],[700,-730,320,165,31],[2450,-1050,310,120,23]],style:'lhr'},
- {id:'dfw',name:'Dallas–Fort Worth International',code:'DFW',x:2000,z:-19000,hd:0,elev:185,length:4085,width:60,region:'Dallas–Fort Worth',runways:[[0,0,0,4085,60,'36L'],[-650,0,0,4085,60,'36R'],[-1550,250,0,2835,46,'36'],[1550,0,0,4085,60,'36C'],[2150,0,0,4085,60,'36R'],[-3000,4200,135,2650,46,'14L'],[2750,-1800,315,2650,46,'32R']],terminals:[[650,450,180,290,20],[650,1170,180,290,20],[650,1890,180,290,20],[650,2610,180,290,20],[650,3330,180,290,20]],style:'dfw'}
+ {id:'jfk',name:'New York · Kennedy International',code:'JFK',x:-4800,z:-9000,hd:40,elev:4,length:3460,width:46,
+  runways:[[0,0,40,3460,46,'04L'],[2200,-600,40,2560,61,'04R'],[-500,3050,130,3050,46,'13L'],[-900,4800,130,4420,61,'13R']],
+  terminals:[[2205,1590,198,142,18],[2090,1060,246,110,22],[2420,1970,230,90,18],[2600,1350,150,82,15],[2580,2330,188,89,18]],
+  style:'jfk'},
+ {id:'lhr',name:'London · Heathrow',code:'LHR',x:9000,z:4500,hd:90,elev:25,length:3902,width:50,
+  runways:[[0,0,90,3902,50,'09L'],[190,-1420,90,3658,50,'09R']],
+  terminals:[[652,-906,296,200,24],[1115,-893,78,174,17],[1337,-866,80,170,16],[2040,-812,270,132,22],[2515,-800,250,117,20],[2770,-1104,214,83,16]],
+  style:'lhr'},
+ {id:'dfw',name:'Dallas–Fort Worth International',code:'DFW',x:2000,z:-19000,hd:0,elev:185,length:4085,width:61,
+  runways:[[0,0,0,4085,61,'36L'],[620,85,0,4085,46,'36R'],[2940,0,355,4085,46,'35L'],[3540,0,355,4085,46,'35C'],[4200,380,355,2591,46,'35R'],[-2450,3900,135,2834,46,'13R'],[3650,-910,135,2744,61,'13L']],
+  terminals:[[1905,735,166,286,19],[1240,735,166,286,18],[1905,1550,166,286,22],[1238,1550,173,286,23],[1905,2390,166,286,18]],
+  style:'dfw'}
 ];
 for(const a of airfieldLayouts)airports.push(a);
 function airportRunways(a){

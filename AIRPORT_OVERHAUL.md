@@ -11,3 +11,4 @@ The local Chromium regression command reproduced the upstream failure in the SR-
 ## Checkpoints
 
 1. Separate airport scenery from runway contacts and spawning. Preserve the existing renderer and simulation interfaces.
+2. Rework the three runway groups and add connected, curved taxiways, reciprocal runway markings and a spatial surface index. Dimensions and names are drawn from the Port Authority, Heathrow and FAA diagrams, with separation and some geometry adapted to the existing fictional map.
