@@ -28,6 +28,7 @@ function camera(){
  if(pos[1]<350){const i=Math.floor(pos[0]/METRO_CHUNK),j=Math.floor(pos[2]/METRO_CHUNK);for(let x=i-1;x<=i+1;x++)for(let z=j-1;z<=j+1;z++){const chunk=metroChunks.get(x+','+z);if(chunk)nearBuildings.push(...chunk.buildings)}}
  if(pos[1]<350){for(const b of buildings){if(pos[0]>b.x-1&&pos[0]<b.x+b.w+1&&pos[2]>b.z-1&&pos[2]<b.z+b.d+1&&pos[1]>=(b.base||0)-1&&pos[1]<(b.base||0)+b.h+1)pos[1]=(b.base||0)+b.h+1.5}
  for(const b of nearBuildings){if(pos[0]<b.x-1||pos[0]>b.x+b.w+1||pos[2]<b.z-1||pos[2]>b.z+b.d+1)continue;for(const q of b.parts){if(pos[0]>q.x-1&&pos[0]<q.x+q.w+1&&pos[2]>q.z-1&&pos[2]<q.z+q.d+1&&pos[1]>=q.base-1&&pos[1]<q.base+q.h+1)pos[1]=q.base+q.h+1.5}}}
+ pos[1]=airportCameraHeight(pos[0],pos[1],pos[2]);
  const ahead=cameraMode===2?0:distance*.16;const aim=add(target,[Math.sin(heading)*ahead,distance*.05,Math.cos(heading)*ahead]);const look=unit(add(aim,mul(pos,-1)));
  let cr=unit(cross([0,1,0],look)),cu=cross(look,cr);
  if(followRoll){
@@ -146,16 +147,16 @@ function visiblePolygon(v){
 function flushScene(){
  const batch=sceneBatch;sceneBatch=null;if(gpuFrame){gpuFinish();return}
  batch.sort((a,b)=>b.depth-a.depth);
- for(const f of batch)if(f.lamp)paintLight(f);else paintPolygon(f.view,haze||dark||dusk?mistColor(f.color,f.depth):f.color);
+ for(const f of batch)if(f.lamp)paintLight(f);else paintPolygon(f.view,!f.emissive&&(haze||dark||dusk)?mistColor(f.color,f.depth):f.color,f.skipTerrain);
 }
-function poly(v,color,view){
+function poly(v,color,view,skipTerrain=false){
  if(gpuCapture){gpuCapture.push({v,color});return}if(gpuFrame){gpuPoly(v,color);return}
  const a=view||v.map(trans);if(!visiblePolygon(a))return;
- if(sceneBatch){sceneBatch.push({color,view:a,depth:a.reduce((s,q)=>s+q[2],0)/a.length});return}
- paintPolygon(a,haze||dark||dusk?mistColor(color,a[0][2]):color);
+ if(sceneBatch){sceneBatch.push({color,view:a,skipTerrain,depth:a.reduce((s,q)=>s+q[2],0)/a.length});return}
+ paintPolygon(a,haze||dark||dusk?mistColor(color,a[0][2]):color,skipTerrain);
 }
-function paintPolygon(a,color){
- const clip=terrainVisibilityClip(a);if(clip<0)return;
+function paintPolygon(a,color,skipTerrain=false){
+ const clip=skipTerrain?0:terrainVisibilityClip(a);if(clip<0)return;
  // Clip directly into the path. Most faces need no intersection.
  ctx.beginPath();
  let prev=a[a.length-1],count=0;

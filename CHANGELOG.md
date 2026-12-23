@@ -1,3 +1,9 @@
+## 0.14.0 — Browser airport overhaul
+
+- Rebuilt JFK, Heathrow and Dallas/Fort Worth with their own runway groups, curved taxiways, recognizable terminals and landside campuses.
+- Added numbered aircraft stands, jet bridges, parked jets, ramp equipment, airport lighting and PAPI indications.
+- Shared authored scenery with collision, surface and navigation systems. Added focused Chromium airport regression coverage.
+
 ## 0.12.7 — Physics integration and performance
 
 - Separated remaining wing area from spar health. Fixed excessive roll after tip strikes, detached nacelle contacts and Concorde flare response.

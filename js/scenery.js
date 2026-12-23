@@ -23,7 +23,7 @@ function sceneTree(x,z,h=12,kind='broad'){
 }
 // Bay strips use the same section geometry as the shoreline mask. They share
 // edges exactly; no giant decorative rectangle or invisible water gaps.
-for(const sections of [BAY_SECTIONS,RIVER_SECTIONS])for(let i=1;i<sections.length;i++){
+for(const sections of [BAY_SECTIONS,RIVER_SECTIONS,JFK_INLET_SECTIONS])for(let i=1;i<sections.length;i++){
  const [za,xa,wa]=sections[i-1],[zb,xb,wb]=sections[i];
  groundPatch([[xa-wa,za],[xa+wa,za],[xb+wb,zb],[xb-wb,zb]],'#477e95',2);
 }
@@ -130,7 +130,7 @@ for(let i=0;i<240;i++){
 }
 sceneryGround.sort((a,b)=>a.layer-b.layer);
 // Shared airport architecture and collision boxes.
-for(const a of airports.slice(1)){
+for(const a of airports.slice(1).filter(a=>!a.style)){
  for(const b of airportCampus(a).blocks)sceneBuilding(a.x+b.x,a.z+b.z,b.w,b.d,b.h,b.col,b.detail,b.roof);
 }
 // Small, deterministic suburban centres outside the DFW airport boundary.

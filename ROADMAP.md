@@ -1,6 +1,10 @@
 # FlightSim development roadmap
 
-## Current priority: aircraft
+## Browser airport overhaul
+
+Completed in v0.14.0. JFK, Heathrow and Dallas/Fort Worth now have distinct architecture, operational taxi surfaces, terminal aprons and airport lighting. See [AIRPORT_OVERHAUL.md](AIRPORT_OVERHAUL.md) for layout adaptations and verification.
+
+## Aircraft development
 
 Owner decision (2026-12-11): work on planes first. Defer spaceflight feature expansion until the owner chooses to return to it. The following spaceflight ideas were positively received and are retained for later, not authorized for immediate implementation.
 

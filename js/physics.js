@@ -288,7 +288,7 @@ if(p.ground){p.vy=0;if(!p.wingsFolded&&!p.touch&&p.v>profile().rotation&&p.pitch
 else{p.vy=p.velocity[1];if(checkCarrierTouchdown(dt))return;if(runwayContact(dt))return;if(checkWaterImpact(dt))return;p.y+=p.vy*dt;if(p.y<=0){if(p.gear&&!floatplane()&&waterAt(p.x,p.z)===null){hardGearResponse(terrainHeight(p.x,p.z),p.velocity,2);return}if(!p.gear&&!floatplane()&&airportAt(p.x,p.z,2)&&p.y> -5){/* wheel reference may be below the runway until skin contact */}else{p.y=0;crash('terrain impact')}}}
 p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;
  if(p.ground){
-  if(!airportAt(p.x,p.z)&&!p.runwayExcursion){
+  if(!p.runwayExcursion&&!airportAt(p.x,p.z)&&!airportPaved(p.x,p.z)){
    p.runwayExcursion=true;msg('RUNWAY EXCURSION — reduce power on '+groundSurface().key+'.');
   }
   if(waterAt(p.x,p.z)!==null){crash('runway excursion into water');return}

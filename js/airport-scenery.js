@@ -1,0 +1,234 @@
+'use strict';
+// Shared runway/taxiway paint geometry. Surface rectangles are also used
+// by tire friction, so taxiways and aprons are not merely decoration.
+function airportBuildingSafe(a,x,z,w,d){
+ const cx=a.x+x+w/2,cz=a.z+z+d/2,radius=Math.hypot(w,d)/2+35;
+ return airportRunways(a).every(r=>{const [u,v]=airportLocal(r,cx,cz);return Math.abs(u)>r.width/2+radius+35||v< -radius-60||v>r.length+radius+60});
+}
+function airportCampus(a){
+ if(a.campus)return a.campus;
+ const blocks=[],roads=[],aprons=[];
+ const add=(x,z,w,d,h,col='#aebcc3',roof='#8199a5',detail='windows')=>{
+  if(airportBuildingSafe(a,x,z,w,d))blocks.push({x,z,w,d,h,col,roof,detail});
+ };
+ const terminals=[[115,170,65,80,12],[150,285,45,35,16]];
+ for(const [x,z,w,d,h] of terminals){
+  add(x,z,w,d,h);
+  add(x+w,z+d*.2,35,35,Math.max(5,h-4));
+  aprons.push([x-95,z-95,w+190,d+190]);
+  roads.push([x-95,z+d/2,x+w+95,z+d/2,26],[x+w+95,z-100,x+w+95,z+d+100,26]);
+  roads.push([x+w+95,z+d/2,a.width/2+55,z+d/2,28]);
+ }
+ roads.push([20,210,55,302.5,32]);
+ const [x,z]=terminals[0];
+ add(x-75,z-135,18,18,24,'#b0b9bc','#526e7d');add(x-80,z-140,28,28,8,'#718b98','#c5d1d4');
+ add(x-190,z-110,85,60,13,'#939fa5','#b5bfc1','hangar');
+ add(x-190,z-35,85,48,11,'#89989f','#aebabc','hangar');
+ return a.campus={blocks,roads,aprons};
+}
+// Airside routes and their width are shared by the paint, chart and surface queries.
+const airportAirside={
+ jfk:{sides:[1,-1,1,1],aprons:[[1840,850,660,500],[1980,1370,820,495],[2080,1870,795,620]],
+  routes:[[[1940,920],[2050,745],[2360,745],[2520,755]],[[1900,1280],[2040,1335],[2450,1335],[2740,1420],[2770,1830],[2730,2250],[2580,2470],[2260,2470]],[[2070,1280],[2150,1490],[2110,1800],[2200,1940],[2590,1930],[2770,1810]],[[2520,755],[2650,1060],[2740,1420]]],
+  links:[[0,2050,0,0],[1,1540,0,-1],[2,2210,0,0],[3,2320,0,0]]},
+ lhr:{sides:[1,-1],aprons:[[485,-1140,1030,660],[1700,-1090,1070,652],[2700,-1242,460,430]],
+  routes:[[[530,-1165],[640,-1050],[900,-977],[1460,-975],[1675,-940],[1810,-945],[2500,-936],[2770,-974],[3060,-1070]],[[530,-1165],[470,-845],[500,-625],[690,-545],[1540,-535],[1860,-545],[2650,-555],[2970,-660],[3060,-1070]],[[1640,-940],[1630,-680],[1540,-535]],[[2450,-940],[2690,-1140],[3010,-1180]]],
+  links:[[0,600,1,0],[0,1770,1,2],[0,3140,1,-1],[1,425,0,0],[1,2800,0,-1]]},
+ dfw:{sides:[1,1,-1,-1,-1,1,-1],aprons:[[952,580,490,555],[952,1400,485,580],[1875,580,472,555],[1875,1400,472,580],[1875,2230,472,565]],
+  routes:[[[830,335],[935,498],[947,2850],[1110,3010],[2180,3010],[2355,2860],[2360,550],[2240,335],[830,335]],[[930,1235],[1070,1220],[1320,1220]],[[2360,1210],[2210,1210],[1900,1200]],[[2350,2070],[2180,2070],[1900,2070]],[[940,2080],[1110,2070],[1320,2070]]],
+  links:[[0,345,0,0],[1,2985,0,3],[2,3030,0,4],[2,495,0,6],[3,3050,0,4],[4,1040,0,6],[5,2560,0,3],[6,400,0,6]]}
+};
+const airportGlyphs={
+ '0':['111','101','101','101','111'],'1':['010','110','010','010','111'],'2':['111','001','111','100','111'],
+ '3':['111','001','111','001','111'],'4':['101','101','111','001','001'],'5':['111','100','111','001','111'],
+ '6':['111','100','111','101','111'],'7':['111','001','010','010','010'],'8':['111','101','111','101','111'],
+ '9':['111','101','111','001','111'],A:['010','101','111','101','101'],B:['110','101','110','101','110'],
+ C:['111','100','100','100','111'],D:['110','101','101','101','110'],E:['111','100','110','100','111'],
+ F:['111','100','110','100','100'],G:['111','100','101','101','111'],H:['101','101','111','101','101'],
+ I:['111','010','010','010','111'],J:['001','001','001','101','111'],K:['101','101','110','101','101'],
+ L:['100','100','100','100','111'],M:['101','111','111','101','101'],N:['101','111','111','111','101'],
+ O:['111','101','101','101','111'],P:['111','101','111','100','100'],Q:['111','101','101','110','011'],
+ R:['110','101','110','101','101'],S:['111','100','111','001','111'],T:['111','010','010','010','010'],
+ U:['101','101','101','101','111'],V:['101','101','101','101','010'],W:['101','101','111','111','101'],
+ X:['101','101','010','101','101'],Y:['101','101','010','010','010'],Z:['111','001','010','100','111']
+};
+function airportLettering(label,cellW,cellH,rectangle){
+ const start=-(label.length*4-1)*cellW/2;
+ [...label].forEach((char,i)=>airportGlyphs[char]?.forEach((row,y)=>{
+  for(const mark of row.matchAll(/1+/g))rectangle(start+(4*i+mark.index)*cellW,(4-y)*cellH,mark[0].length*cellW,cellH);
+ }));
+}
+function reverseRunway(r){
+ const [x,,z]=airportWorld(r,0,r.length);
+ const n=Number(runwayName(r).slice(0,2)),side=runwayName(r)[2];
+ return {...r,x,z,hd:(r.hd+180)%360,designator:String((n+17)%36+1).padStart(2,'0')+({L:'R',R:'L',C:'C'}[side]||'')};
+}
+function relativeAirfieldPoint(a,r,u,v){
+ const [x,,z]=airportWorld(r,u,v);
+ return [x-a.x,z-a.z];
+}
+function airportTaxiRoutes(a){
+ if(!a.style)return [];
+ if(a.taxiRoutes)return a.taxiRoutes;
+ const plan=airportAirside[a.style],runways=airportRunways(a);
+ const routes=plan.routes.map((points,i)=>({points,width:27,name:String.fromCharCode(65+i)}));
+ for(const [i,r] of runways.entries()){
+  const side=plan.sides[i],offset=side*(r.width/2+104);
+  const points=[relativeAirfieldPoint(a,r,offset,35),relativeAirfieldPoint(a,r,offset,r.length-35)];
+  routes.push({points,width:26,name:String.fromCharCode(75+i)});
+  for(const z of [75,r.length*.25,r.length*.54,r.length*.78,r.length-75]){
+   routes.push({points:[relativeAirfieldPoint(a,r,0,z),relativeAirfieldPoint(a,r,offset*.72,z),relativeAirfieldPoint(a,r,offset,z+Math.min(51,(r.length-z)-28))],
+    width:24,name:String.fromCharCode(75+i),hold:[r,side,z]});
+  }
+ }
+ for(const [index,z,path,point] of plan.links){
+  const r=runways[index],offset=plan.sides[index]*(r.width/2+104),source=relativeAirfieldPoint(a,r,offset,z);
+  const target=plan.routes[path].at(point),delta=[target[0]-source[0],target[1]-source[1]];
+  routes.push({points:[source,[source[0]+delta[0]*.28,source[1]+delta[1]*.43],target],width:28,name:String.fromCharCode(75+index)});
+ }
+ if(a.style==='dfw'){
+  // Cross-field taxiways join the outer parallels and central concourses.
+  for(const [from,to,z] of [[0,1,345],[0,1,2965],[2,3,520],[3,4,1040],[2,3,3010]]){
+   const points=[from,to].map(i=>relativeAirfieldPoint(a,runways[i],plan.sides[i]*(runways[i].width/2+104),z));
+   routes.push({points,width:28,name:'T'});
+  }
+ }
+ return a.taxiRoutes=routes;
+}
+function roundedTaxiPath(points){
+ const path=[points[0]];
+ for(let i=1;i<points.length-1;i++){
+  const [a,b,c]=points.slice(i-1,i+2);
+  const trim=Math.min(38,Math.hypot(a[0]-b[0],a[1]-b[1])*.35,Math.hypot(c[0]-b[0],c[1]-b[1])*.35);
+  if(trim<1){path.push(b);continue}
+  const inset=p=>{const k=trim/Math.hypot(p[0]-b[0],p[1]-b[1]);return b.map((v,j)=>mix(v,p[j],k))};
+  const from=inset(a),to=inset(c);
+  for(let step=0;step<=5;step++){const t=step/5;path.push(from.map((v,j)=>mix(mix(v,b[j],t),mix(b[j],to[j],t),t)))}
+ }
+ path.push(points.at(-1));return path;
+}
+function airfieldPavement(a){
+ if(a.pavement)return a.pavement;
+ const faces=[],paved=new Map();
+ const campus={x:a.x,z:a.z,hd:0,elev:a.elev};
+ function surface(r,points,layer,color,physical=false){
+  const v=points.map(([u,z])=>airportWorld(r,u,z,r.elev+layer));
+  const xs=v.map(q=>q[0]),zs=v.map(q=>q[2]),x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+Math.max(...zs))/2;
+  const radius=Math.max(...v.map(q=>Math.hypot(q[0]-x,q[2]-z)));
+  const f={v,layer,color,x,z,radius,range:physical||layer<.27?Infinity:radius<5?2200:radius<12?4200:Infinity};faces.push(f);
+  if(!physical)return;
+  for(let i=Math.floor(Math.min(...xs)/250);i<=Math.floor(Math.max(...xs)/250);i++){
+   for(let j=Math.floor(Math.min(...zs)/250);j<=Math.floor(Math.max(...zs)/250);j++){
+    const key=i+','+j;if(!paved.has(key))paved.set(key,[]);paved.get(key).push(v);
+   }
+  }
+ }
+ const rect=(r,x,z,w,d,layer,color,physical)=>surface(r,[[x,z],[x+w,z],[x+w,z+d],[x,z+d]],layer,color,physical);
+ const ribbon=(points,width,layer,color,physical)=>airportRibbon(points,width,
+  v=>surface(campus,v,layer,color,physical));
+ if(!a.style){
+  for(const [x,z,u,v,width] of airportCampus(a).roads){
+   ribbon([[x,z],[u,v]],width,.11,'#747f83',true);
+   ribbon([[x,z],[u,v]],1,.19,'#e5bc52');
+  }
+ }
+ const plot=a.style?airportAirside[a.style].aprons:airportCampus(a).aprons;
+ for(const [x,z,w,d] of plot)rect(campus,x,z,w,d,.075,'#9b9e9a',true);
+ for(const route of airportTaxiRoutes(a)){
+  const path=roundedTaxiPath(route.points);
+  ribbon(path,route.width+9,.08,'#888d87',true);
+  ribbon(path,route.width,.11,'#626a6b',true);
+  ribbon(path,.62,.19,'#f5c651');
+  if(!route.hold)continue;
+  const [r,side,z]=route.hold,u=side*(r.width/2+45);
+  for(const k of [-1.7,-.6])rect(r,u+side*k,z-11,.34,22,.215,'#f2c553');
+  for(const k of [.6,1.7])for(let j=-10;j<11;j+=3)rect(r,u+side*k,z+j,.34,1.8,.215,'#f2c553');
+ }
+ for(const r of airportRunways(a)){
+  const w=r.width/2,L=r.length;
+  if(a.style){
+   for(const side of [-1,1])for(let i=0;i<7;i++){
+    const u=side*(w+14+i*16);
+    rect(r,Math.min(u,u+side*16),30,16,L-60,.028,
+     (a.style==='dfw'?['#788b5e','#798e61']:['#758c61','#778e63'])[i%2]);
+   }
+  }else{
+   const side=w+55;
+   for(const s of [-1,1]){
+    rect(r,s*side-13,30,26,L-60,.12,'#727a7e',true);
+    rect(r,s*side-.55,30,1.1,L-60,.19,'#e9bd55');
+    for(let z=100;z<L-50;z+=Math.max(400,L/6))rect(r,s<0?-side:w,z,side-w,24,.12,'#727a7e',true);
+   }
+  }
+  rect(r,-w-10,-60,r.width+20,L+120,.13,'#737872',true);
+  rect(r,-w-2,0,r.width+4,L,.24,'#394047',true);
+  for(const z of [130,L-410]){
+   for(const side of [-1,1])rect(r,side*2.5-1.7,z,3.4,210,.275,'#3c4146');
+  }
+  for(let z=0;z<L;z+=132){
+   const d=Math.min(132,L-z);
+   rect(r,-w,z,r.width,d,.25,Math.floor(z/132)%3===1?'#4b5054':'#474d52');
+  }
+  for(const side of [-1,1])rect(r,side*(w-1.7)-.45,0,.9,L,.29,'#f0ebe0');
+  for(let z=170;z<L-165;z+=54)rect(r,-.46,z,.92,30,.29,'#f0ebe0');
+  for(const end of [r,reverseRunway(r)]){
+   for(let x=-w+3;x<w-3;x+=4)rect(end,x,9,2.15,26,.3,'#f4f0e6');
+   const label=runwayName(end);
+   airportLettering(label,2.25,3.2,(x,z,width,depth)=>rect(end,x,62+z,width,depth,.31,'#fff9e9'));
+   for(const side of [-1,1]){
+    for(const z of [150,455,600])for(let i=0;i<(z===150?3:2);i++){
+     rect(end,side*(6+i*3.2)-.8,z,1.6,22,.3,'#f1eee2');
+    }
+    rect(end,side*(w*.53)-2.65,300,5.3,44,.3,'#f1eee2');
+   }
+  }
+ }
+ a.pavedGrid=paved;
+ return a.pavement=faces.sort((x,y)=>x.layer-y.layer);
+}
+function airportRibbon(points,width,quad){
+ const offsets=points.map((p,i)=>{
+  function normal(a,b){
+   const x=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(x,z)||1;return [-z/l,x/l];
+  }
+  const prior=i?normal(points[i-1],p):normal(p,points[1]);
+  const next=i<points.length-1?normal(p,points[i+1]):prior;
+  const x=prior[0]+next[0],z=prior[1]+next[1],scale=width/Math.max(1.25,x*next[0]+z*next[1])/2;
+  return [[p[0]+x*scale,p[1]+z*scale],[p[0]-x*scale,p[1]-z*scale]];
+ });
+ for(let i=1;i<offsets.length;i++)quad([offsets[i-1][0],offsets[i-1][1],offsets[i][1],offsets[i][0]]);
+}
+function airportPaved(x,z){
+ const key=Math.floor(x/250)+','+Math.floor(z/250);
+ for(const a of airports.slice(1)){
+  if(Math.abs(x-a.x)>7800||Math.abs(z-a.z)>7800)continue;
+  airfieldPavement(a);
+  for(const v of a.pavedGrid.get(key)||[]){
+   let positive=false,negative=false;
+   for(let i=0;i<v.length;i++){
+    const p=v[i],q=v[(i+1)%v.length],edge=(x-p[0])*(q[2]-p[2])-(z-p[2])*(q[0]-p[0]);
+    positive||=edge>1e-6;negative||=edge< -1e-6;
+   }
+   if(!positive||!negative)return true;
+  }
+ }
+ return false;
+}
+function drawAdditionalAirports(){
+ for(const a of airports.slice(1)){
+  if(Math.hypot(a.x-cam.x,a.z-cam.z)>renderRange('airport')+4700)continue;
+  const faces=airfieldPavement(a);
+  if(gpuFrame)gpuStatic(a,()=>faces);
+  else{
+   const level=airportLevelView(a);
+   for(const f of faces){
+    const dx=f.x-cam.x,dz=f.z-cam.z,dy=a.elev-cam.y;
+    if(f.range<Infinity&&dx*dx+dy*dy+dz*dz>f.range*f.range)continue;
+    const depth=dx*cam.forward[0]+dy*cam.forward[1]+dz*cam.forward[2];
+    const lateral=dx*cam.right[0]+dy*cam.right[1]+dz*cam.right[2];
+    if(depth+f.radius<2||Math.abs(lateral)>depth*Math.max(cx,W-cx)/F+f.radius*1.25)continue;
+    poly(f.v,f.color,undefined,airportLevelFace(level,f.v,a.elev));
+   }
+  }
+ }
+}
