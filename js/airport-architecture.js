@@ -168,10 +168,14 @@ function airportBuildings(a){
  return a.structures;
 }
 function drawAirportBuildings(){
- const range=Math.min(renderRange('airport'),9400);
+ const near=Math.min(renderRange('airport'),9400),range=extendedRenderDistance()?renderRange('airport'):near;
  for(const a of airfieldLayouts){
+  const distant=extendedRenderDistance()&&Math.hypot(cam.x-a.x,cam.z-a.z)>near;
   const level=airportLevelView(a);
-  for(const part of airportBuildings(a))drawAirportStructure(a,part,level,range);
+  for(const part of airportBuildings(a)){
+   if(distant&&part.radius<24)continue;
+   drawAirportStructure(a,part,level,range);
+  }
  }
 }
 function drawAirportStructure(a,part,level,range){

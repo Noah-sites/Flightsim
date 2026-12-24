@@ -74,7 +74,9 @@ function airportGroundPolygons(){
  for(let z=-300;z<0;z+=45)rect(-13,z,26,.8,'#b8c6c6',.09);
 }
 function drawAirportGround(){
- if(Math.hypot(cam.x,cam.z-1400)>renderRange('airport')+1800)return;
+ const distance=Math.hypot(cam.x,cam.z-1400);
+ if(distance>renderRange('airport')+1800)return;
+ if(extendedRenderDistance()&&distance>12500){drawAirportOutline(airports[0]);return}
  if(gpuFrame)gpuStatic(airportGroundKey,()=>gpuCaptureFaces(airportGroundPolygons));else airportGroundPolygons();
  for(let z=0;z<2800;z+=90)for(const s of [-1,1])airportLight([s*35,.3,z],1.5,'#fffbd2');
  for(let z=-300;z<0;z+=45)for(let x=-12;x<=12;x+=6)airportLight([x,.4,z],1,'#fff3c0');

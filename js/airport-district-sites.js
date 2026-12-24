@@ -33,13 +33,47 @@ function districtStreetFront(site,id,name,x,z,w,d,wall,roof,height=5.1,rise=2.4)
  return part;
 }
 function districtLocalLane(site,points,width,color='#717570'){
- airportRibbon(districtLine(points),width,q=>districtFace(site,q,color,3));
+ airportRibbon(sampleGroundPath(points),width,q=>districtFace(site,q,color,3));
+}
+function districtAccess(site,id,points,width,color='#717570'){
+ districtLocalLane(site,points,width,color);
+ site.connections.push({id,points,width});
+}
+function districtRoadSign(site,x,z,label,width=12){
+ const y=districtGround(site,x,z),low=y+1.55,top=y+3.25;
+ const panel=districtProp(site,'Access sign',airportFootprint(x-width/2,z-.12,width,.24),low,top,'#2b4d54');
+ for(const dx of [-width*.36,width*.36])districtProp(site,'Sign support',airportFootprint(x+dx-.1,z-.1,.2,.2),y,low,'#7b8988');
+ for(const side of [-1,1]){
+  const edge=z+side*.137;
+  const point=(u,v)=>[x-side*u,v-site.elev,edge];
+  airportLettering(label,(width-1.4)/(label.length*4),.20,(u,v,w,h)=>airportAddFace(site,panel.shell,
+   [point(u,low+.32+v),point(u+w,low+.32+v),point(u+w,low+.32+v+h),point(u,low+.32+v+h)],
+   '#f2e6cd',[0,0,side]));
+ }
+}
+function districtMarinaRamp(site){
+ const [endX,endZ]=site.routes.get('W-P1').points[0],x=endX-18,half=2.5;
+ const footprint=[[x,endZ-half],[endX,endZ-half],[endX,endZ+half],[x,endZ+half]];
+ const deckY=Math.max(...footprint.map(([u,v])=>districtGround(site,u,v)))+.68-site.elev;
+ const bottomY=districtGround(site,x,endZ)+.12-site.elev;
+ const ramp=airportStructure(site,'Marina shore ramp',footprint,deckY,bottomY);
+ const points=footprint.map(([u,v])=>[u,u===endX?deckY:bottomY,v]);
+ airportAddFace(site,ramp.shell,points,'#b5a384',[0,1,0]);
+ for(const [a,b,normal] of [[0,1,[0,0,-1]],[3,2,[0,0,1]]]){
+  airportAddFace(site,ramp.shell,[points[a],points[b],
+   [points[b][0],bottomY,points[b][2]],[points[a][0],bottomY,points[a][2]]],'#82735b',normal);
+  const edge=points[a][2];
+  airportAddFace(site,ramp.shell,[points[a],points[b],[endX,deckY+.64,edge],[x,bottomY+.64,edge]],'#ad9d82',normal);
+ }
 }
 function districtFreight(site,id,name,x,z,w,d,h,rise,roof){
  const part=districtObject(site,id,name,x,z,w,d,h,{roof},rise,false);
  const doorHeight=Math.min(h-.35,4.9);
  for(let u=x+9;u<x+w-16;u+=16)districtDoor(site,part,u,8.3,doorHeight);
- if(id==='E02')for(let u=z+11;u<z+d-18;u+=19)districtDoor(site,part,u,7.6,doorHeight,'east');
+ if(id==='E02')for(let u=z+11;u<z+d-18;u+=19){
+  districtDoor(site,part,u,7.6,doorHeight,'east');
+  districtDoor(site,part,u,7.6,doorHeight,'west');
+ }
  districtPlacard(site,part,name);
  return part;
 }
@@ -85,6 +119,8 @@ function buildWestCoastDistrict(s){
  districtLocalLane(s,[[252,275],[440,275]],9);
  districtShelter(s,'W01',283,224,82,15,'WEST COAST');
  districtParking(s,'W01',463,171,108,69);
+ districtAccess(s,'W01-PARK',[[519,276.9],[519,234]],8.5);
+ districtRoadSign(s,533,257,'PARKING');
  districtLamp(s,418,283,'#ffe0ac');
  districtLamp(s,466,279,'#ffe0ac');
 
@@ -111,6 +147,14 @@ function buildWestCoastDistrict(s){
  districtFreight(s,'W03','MARINE WORKS',1405,756,92,52,6.2,2.1,'#986953');
  districtLamp(s,1485,1065,'#ffd298');
  districtGroundArea(s,1460,1055,65,41,'#aeab95',1);
+ const quay=[[1452,1007],[1496,1026],[1524,1054],[1510,1082],[1482,1090]];
+ districtAccess(s,'W03-QUAY',quay,4.2,'#d0b997');
+ const fence=[[1445,1015],[1489,1040],[1506,1058]];
+ for(const [x,z] of sampleGroundPath(fence,8)){
+  const y=districtGround(s,x,z);
+  districtProp(s,'Quay bollard',airportFootprint(x-.24,z-.24,.48,.48),y+.08,y+1.09,'#556961','#d8cbc0');
+ }
+ districtMarinaRamp(s);
  const fingerDocks=[[[1732,1090],[1732,956]],[[1790,1090],[1790,970]],[[1834,1118],[1926,1030]],[[1871,1160],[1970,1160]]];
  for(const points of fingerDocks)airportRibbon(points,2.7,poly=>{
   const sea=Math.max(...poly.map(([x,z])=>districtWater(s,x,z)??districtGround(s,x,z)));
@@ -127,7 +171,7 @@ function buildWestCoastDistrict(s){
  districtReserveStrips(s,'W05',44,'#83915e');
  // A low approach to the existing pyramid. Keep the landmark pad and sightline.
  const path=[[-1069,1880],[-1025,1975],[-1008,2140],[-985,2235]];
- airportRibbon(districtLine(path),3.9,q=>{
+ airportRibbon(sampleGroundPath(path),3.9,q=>{
   if(q.every(([x,z])=>districtWater(s,x,z)===null))districtFace(s,q,'#c6ae84',1);
  });
  s.marks.push({id:'W06',kind:'park access'});
@@ -160,11 +204,17 @@ function buildEastfieldDistrict(s){
    j%3===0?'#a29a85':'#bdc4c0','#dce2d6');
   districtRect(s,x-1.7,z-.7,.17,17,'#cfbf95',3,true);
  }
+ // Signed service crossing between the parking plane row and the truck court.
+ districtAccess(s,'E02-CARGO',[[366,1766],[425,1766],[467,1766]],11.5);
+ for(const x of [388,395,402,409,416])districtRect(s,x,1761.2,1.7,9.6,'#dec267',5);
+ districtRoadSign(s,432,1778,'CARGO TRANSFER',16);
  districtLamp(s,672,1715,'#ffe2bb',9);
  districtLamp(s,680,1955,'#ffe2bb',9);
 
  // Separate public entry, roadside services and the maintenance end.
  districtGroundArea(s,262,402,282,69,'#838a86',1);
+ districtAccess(s,'E03-ENTRY',[[295,490],[295,460],[315,443]],11);
+ districtRoadSign(s,309,469,'DEPARTURES',13);
  districtParking(s,'E03',294,367,161,38);
  districtParking(s,'E03',524,570,147,82);
  const hotel=districtObject(s,'E03','Airport hotel',419,535,91,62,11.8,{wall:'#a9a18e',roof:'#65777b'});
@@ -231,9 +281,14 @@ function buildMetroDistrict(s){
  const arrival=districtFindVacantLot(s,'M01',63,42,[1020,2080]);
  if(arrival){
   districtParking(s,'M01',arrival.x,arrival.z,arrival.w,arrival.d);
+  const aisle=arrival.z+arrival.d/2;
+  districtAccess(s,'M01-PARK',[[1250,aisle],[arrival.x+11,aisle]],8);
+  districtRoadSign(s,arrival.x+11,aisle-8,'ARRIVALS PARKING',16);
   districtLamp(s,arrival.x+1,arrival.z+arrival.d-1,'#ffe3b5');
   s.lots.push(arrival);
  }
+ districtRoadSign(s,680,1790,'ARRIVALS',13);
+ districtRoadSign(s,-680,1790,'FREIGHT',11);
  const pavilion=districtFindVacantLot(s,'M01',36,21,[923,2080]);
  if(pavilion)districtShelter(s,'M01',pavilion.x,pavilion.z,pavilion.w,pavilion.d,'ARRIVALS');
  for(const [w,d,name,near] of [[61,37,'GROUND SERVICE',[-1170,1570]],[39,29,'SERVICE BAY',[-930,1610]]]){

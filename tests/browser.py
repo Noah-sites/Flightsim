@@ -19,11 +19,18 @@ with sync_playwright() as pw:
  afterStep(1/120);
  if(!Number.isFinite(p.x+p.y+p.z+p.v+p.pitch+p.roll))throw Error(aircraft+' invalid state')
  }};void 0""")
- if 'airports' in sys.argv or 'districts' in sys.argv:
+ suites=('airports','districts','aerial')
+ if any(suite in sys.argv for suite in suites):
   from pathlib import Path
-  for suite in ('airports','districts'):
+  for suite in suites:
    if suite in sys.argv:
     print(ev('()=>{'+Path(__file__).with_name(suite+'.js').read_text()+'}'),flush=True)
+  if 'aerial' in sys.argv:
+   for distance in ('45000','60000'):
+    tab.select_option('#renderDistance',distance)
+    assert ev('localStorage.getItem("flightsim-distance")')==distance
+    tab.reload()
+    assert tab.locator('#renderDistance').input_value()==ev('renderDistance')==distance
   assert not errors,errors
   b.close()
   sys.exit(0)
