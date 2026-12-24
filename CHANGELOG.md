@@ -1,3 +1,9 @@
+## 0.15.0 — Airport districts
+
+- Added harbor, freight, mountain and city districts around West Coast Regional, Eastfield, Highridge and Metro using the surveyed airport blueprint.
+- Connected the new roads, built three freight stands and a working taxi connection, and added the West Coast marina and Highridge lookout.
+- Added district routes to the navigation chart, integrated structural collision and camera clearance, and verified the original runway geometry and both landing headings.
+
 ## 0.14.0 — Browser airport overhaul
 
 - Rebuilt JFK, Heathrow and Dallas/Fort Worth with their own runway groups, curved taxiways, recognizable terminals and landside campuses.

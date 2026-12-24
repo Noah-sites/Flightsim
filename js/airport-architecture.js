@@ -168,35 +168,37 @@ function airportBuildings(a){
  return a.structures;
 }
 function drawAirportBuildings(){
+ const range=Math.min(renderRange('airport'),9400);
  for(const a of airfieldLayouts){
   const level=airportLevelView(a);
-  for(const part of airportBuildings(a)){
-   const distance=Math.hypot(part.x-cam.x,part.z-cam.z),range=Math.min(renderRange('airport'),9400);
-   if(distance>range+part.radius)continue;
-   const view=trans([part.x,a.elev+part.height*.5,part.z]),radius=part.radius+part.height+5;
-   if(view[2]<-radius||Math.abs(view[0])>view[2]*Math.max(cx,W-cx)/F+radius*1.4)continue;
-   const draw=faces=>{
-    if(gpuFrame){gpuStatic(faces,()=>faces);return}
-    for(const f of faces){
-     const [x,y,z]=f.v[0],n=f.normal;
-     if(f.twoSided||n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)>0)poly(f.v,f.color,undefined,airportLevelFace(level,f.v,a.elev));
-    }
-   };
-   draw(part.shell);
-   if(distance<Math.min(650,graphicQuality().detail+55)+part.radius&&cam.y<a.elev+370)draw(part.detail);
-   if(dark>.56&&distance<1600){
-    for(const f of part.glow){
-     const [x,y,z]=f.v[0],n=f.normal;
-     if(n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)<=0)continue;
-     if(gpuFrame){
-      const color=gpuColor(f.color);
-      const hex='#'+color.slice(0,3).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
-      poly(f.v,'!'+hex);
-     }else{
-      const view=f.v.map(trans);
-      if(visiblePolygon(view))sceneBatch.push({color:f.color,view,depth:Math.min(...view.map(p=>p[2]))-.04,emissive:true,skipTerrain:airportLevelFace(level,f.v,a.elev)});
-     }
-    }
+  for(const part of airportBuildings(a))drawAirportStructure(a,part,level,range);
+ }
+}
+function drawAirportStructure(a,part,level,range){
+ const distance=Math.hypot(part.x-cam.x,part.z-cam.z);
+ if(distance>range+part.radius)return;
+ const view=trans([part.x,a.elev+part.height*.5,part.z]),radius=part.radius+part.height+5;
+ if(view[2]<-radius||Math.abs(view[0])>view[2]*Math.max(cx,W-cx)/F+radius*1.4)return;
+ const draw=faces=>{
+  if(gpuFrame){gpuStatic(faces,()=>faces);return}
+  for(const f of faces){
+   const [x,y,z]=f.v[0],n=f.normal;
+   if(f.twoSided||n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)>0)poly(f.v,f.color,undefined,airportLevelFace(level,f.v,a.elev));
+  }
+ };
+ draw(part.shell);
+ if(distance<Math.min(650,graphicQuality().detail+55)+part.radius&&cam.y<a.elev+370)draw(part.detail);
+ if(dark>.56&&distance<1600){
+  for(const f of part.glow){
+   const [x,y,z]=f.v[0],n=f.normal;
+   if(n[0]*(cam.x-x)+n[1]*(cam.y-y)+n[2]*(cam.z-z)<=0)continue;
+   if(gpuFrame){
+    const color=gpuColor(f.color);
+    const hex='#'+color.slice(0,3).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+    poly(f.v,'!'+hex);
+   }else{
+    const view=f.v.map(trans);
+    if(visiblePolygon(view))sceneBatch.push({color:f.color,view,depth:Math.min(...view.map(p=>p[2]))-.04,emissive:true,skipTerrain:airportLevelFace(level,f.v,a.elev)});
    }
   }
  }
@@ -213,5 +215,5 @@ function airportCameraHeight(x,y,z){
    if(airportContains(part.footprint,x-a.x,z-a.z))y=a.elev+part.height+1.5;
   }
  }
- return y;
+ return airportDistrictCameraHeight(x,y,z);
 }
