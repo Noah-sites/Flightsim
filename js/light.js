@@ -89,7 +89,7 @@ function cityLights(){
 function drawLights(){
  if(rocket())return;
  drawAirfieldRunwayLights();
- if(dark>.08){drawAirportNightLights();cityLights()}
+ if(dark>.08){drawAirportNightLights();drawAirportDistrictLights();cityLights()}
  if(!external||p.broken)return;
  const [span,len]=shadowDimensions[aircraft];
  const t=waterClock%1.2;

@@ -212,7 +212,7 @@ function airportPaved(x,z){
    if(!positive||!negative)return true;
   }
  }
- return false;
+ return airportDistrictPaved(x,z);
 }
 function drawAdditionalAirports(){
  for(const a of airports.slice(1)){

@@ -58,7 +58,8 @@ function convexBridgePart(faces,name,kind){
 }
 const bridgeParts=[],bridgeTriangleFaces=[];
 for(const l of landmarks){if(!l.collisionParts.length)continue;const used=new Set();for(const part of l.collisionParts){const fs=l.faces.slice(part.first,part.end);bridgeParts.push(convexBridgePart(fs,l.name,part.kind));for(let i=part.first;i<part.end;i++)used.add(i)}bridgeTriangleFaces.push(...l.faces.filter((f,i)=>!used.has(i)))}
-const worldTriangles=[...trianglesFrom(padFaces,'launch complex'),...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.filter(l=>!l.collisionParts.length).flatMap(l=>trianglesFrom(l.faces,l.name)),...trianglesFrom(bridgeTriangleFaces,'Golden Gate Bridge'),...trianglesFrom(airportCollisionFaces(),'airport structure'),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
+const worldTriangles=[...trianglesFrom(padFaces,'launch complex'),...trianglesFrom(archFaces,'Gateway Arch'),...landmarks.filter(l=>!l.collisionParts.length).flatMap(l=>trianglesFrom(l.faces,l.name)),...trianglesFrom(bridgeTriangleFaces,'Golden Gate Bridge'),...trianglesFrom(airportCollisionFaces(),'airport structure'),
+ ...trianglesFrom(airportDistrictCollisionFaces(),'airport district structure'),...collisionBuildings.flatMap(b=>trianglesFrom(boxCollisionFaces(b),'building')),...trees.flatMap(t=>trianglesFrom([{v:treeFace(t)}],'tree'))];
 const collisionBVH=buildBVH(worldTriangles.concat(bridgeParts));
 // Debris retains the original surface tests; expand only nearby bridge parts.
 function visitSurfaceWorld(b,fn){const visit=o=>o.kind?(o.surfaceTriangles??=trianglesFrom(o.faces,o.name)).some(t=>overlaps(t,b)&&fn(t)):fn(o);return visitBVH(collisionBVH,b,visit)||visitMetroWorld(b,visit)}

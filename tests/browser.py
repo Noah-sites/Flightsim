@@ -19,9 +19,11 @@ with sync_playwright() as pw:
  afterStep(1/120);
  if(!Number.isFinite(p.x+p.y+p.z+p.v+p.pitch+p.roll))throw Error(aircraft+' invalid state')
  }};void 0""")
- if 'airports' in sys.argv:
+ if 'airports' in sys.argv or 'districts' in sys.argv:
   from pathlib import Path
-  print(ev('()=>{'+Path(__file__).with_name('airports.js').read_text()+'}'),flush=True)
+  for suite in ('airports','districts'):
+   if suite in sys.argv:
+    print(ev('()=>{'+Path(__file__).with_name(suite+'.js').read_text()+'}'),flush=True)
   assert not errors,errors
   b.close()
   sys.exit(0)

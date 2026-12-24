@@ -4,6 +4,10 @@
 
 Completed in v0.14.0. JFK, Heathrow and Dallas/Fort Worth now have distinct architecture, operational taxi surfaces, terminal aprons and airport lighting. See [AIRPORT_OVERHAUL.md](AIRPORT_OVERHAUL.md) for layout adaptations and verification.
 
+## Airport district development
+
+Completed in v0.15.0. West Coast Regional, Eastfield, Highridge and Metro now use the scenery and circulation developed from the Revision A blueprint. See [AIRPORT_DISTRICTS.md](AIRPORT_DISTRICTS.md) for the brief and verification.
+
 ## Aircraft development
 
 Owner decision (2026-12-11): work on planes first. Defer spaceflight feature expansion until the owner chooses to return to it. The following spaceflight ideas were positively received and are retained for later, not authorized for immediate implementation.
