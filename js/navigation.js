@@ -34,6 +34,13 @@ function paintNavChart(c,mini=false){
  g.drawImage(navBackground(w,h,t,mini),0,0);g.font=(mini?'13px':'12px')+' system-ui';g.textBaseline='middle';g.lineWidth=1.5;
  const label=(name,x,y,color)=>{g.fillStyle=color;g.fillText(name,x+8,y-7)};
  for(const l of landmarks){const [x,y]=point(l.x,l.z);g.fillStyle='#bcc8c5';g.fillRect(x-2,y-2,4,4);if(!mini&&navScale>1.3)label(l.name,x,y,'#c9d4d5')}
+ g.strokeStyle='#bca489';g.lineWidth=1.1;
+ for(const path of [eastboroughApproach,highridgeRoadPath,highridgeBenchPath]){
+  g.beginPath();
+  path.forEach(([x,z],i)=>i?g.lineTo(...point(x,z)):g.moveTo(...point(x,z)));
+  g.stroke();
+ }
+ if(!mini&&navScale>1.3)label(highridgeRoadPlan.name,...point(9400,12000),'#d5c2a4');
  drawAirportDistrictChart(g,t);
  for(const a of airports){
   const [x,y]=point(a.x,a.z);

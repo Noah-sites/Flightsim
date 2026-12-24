@@ -1,3 +1,9 @@
+## 0.16.0 — Airport connections and extended horizons
+
+- Connected Highridge's west bench and village to the Eastborough arterial via Highridge Pass Road. The navigation chart and minimap trace the same route.
+- Added Eastfield's passenger driveway and cargo crossing, West Coast Regional's short-stay entrance and marina access, and Metro's signed arrivals driveway.
+- Added persistent 45 km and 60 km render distances in Canvas and WebGL, with coarser terrain at the horizon and full terrain resolution beneath runways and regional roads.
+
 ## 0.15.0 — Airport districts
 
 - Added harbor, freight, mountain and city districts around West Coast Regional, Eastfield, Highridge and Metro using the surveyed airport blueprint.

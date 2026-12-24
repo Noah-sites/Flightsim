@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FlightSim | Aircraft & Spaceflight</title>
-<link rel="stylesheet" href="styles.css?v=0.15.0">
+<link rel="stylesheet" href="styles.css?v=0.16.0">
 </head>
 <body>
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.15.0</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.16.0</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div><div style="color:#a9c5d9"><a href="https://noah-sites.github.io/Home/" style="display:inline-block;color:inherit;font:600 12px/24px system-ui;letter-spacing:normal;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">← Project Hub</a></div>
@@ -18,7 +18,7 @@
 <button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button> <button id="freeflight">Free flight</button> <button id="navToggle">Navigation map</button> <button id="carrierLaunch" hidden>Carrier launch</button> <button id="carrierApproach" hidden>Carrier approach</button>
 </div>
 </div>
-<div id="renderControls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 12px;font-size:11px;color:#a9c5d9"><label>Renderer <select id="renderMode"><option value="canvas">Canvas (stable)</option><option value="webgl">WebGL 2 (experimental)</option></select></label><label>Quality <select id="graphicsQuality"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select></label><label>Render distance <select id="renderDistance" title="Terrain and skyline viewing range; small details fade earlier"><option value="auto" selected>Auto</option><option value="5000">5 km</option><option value="10000">10 km</option><option value="15000">15 km</option><option value="22000">22 km</option><option value="30000">30 km</option></select></label><label title="Aircraft camera horizontal field of view; narrow makes distant scenery appear larger">FOV <input id="cameraFov" type="range" min="45" max="90" step="1" value="66" style="width:95px;vertical-align:middle"><span id="cameraFovRead">66°</span></label><button id="cameraFovReset" title="Reset aircraft field of view">Reset FOV</button><span id="renderStatus" aria-live="off">Canvas</span></div>
+<div id="renderControls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 12px;font-size:11px;color:#a9c5d9"><label>Renderer <select id="renderMode"><option value="canvas">Canvas (stable)</option><option value="webgl">WebGL 2 (experimental)</option></select></label><label>Quality <select id="graphicsQuality"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select></label><label>Render distance <select id="renderDistance" title="Terrain and skyline viewing range; small details fade earlier"><option value="auto" selected>Auto</option><option value="5000">5 km</option><option value="10000">10 km</option><option value="15000">15 km</option><option value="22000">22 km</option><option value="30000">30 km</option><option value="45000">45 km</option><option value="60000">60 km</option></select></label><label title="Aircraft camera horizontal field of view; narrow makes distant scenery appear larger">FOV <input id="cameraFov" type="range" min="45" max="90" step="1" value="66" style="width:95px;vertical-align:middle"><span id="cameraFovRead">66°</span></label><button id="cameraFovReset" title="Reset aircraft field of view">Reset FOV</button><span id="renderStatus" aria-live="off">Canvas</span></div>
 <div id="aircraftSpecs">
 <label for="aircraftSelect">Aircraft </label>
 <select id="aircraftSelect">
@@ -167,57 +167,57 @@
 </section>
 <div class="hint">W/S pitch down/up · A/D roll · Q/E rudder · Shift/Ctrl throttle · Space brakes · C camera presets · M mouse yoke · F-16: X afterburner arm. Right-drag to orbit, scroll to zoom, double-click to recenter. Open Controls for all bindings. Aurora V: Space ignition/cutoff · J separate · K time warp · M orbital map · auto staging toggle. Touch pitch: ▲ nose down, ▼ nose up. Original simplified simulator.</div>
 </main>
-<script src="js/core.js?v=0.15.0">
+<script src="js/core.js?v=0.16.0">
 </script>
-<script src="js/flight-state.js?v=0.15.0">
+<script src="js/flight-state.js?v=0.16.0">
 </script>
-<script src="js/physics.js?v=0.15.0">
+<script src="js/physics.js?v=0.16.0">
 </script>
-<script src="js/airports.js?v=0.15.0"></script>
-<script src="js/terrain.js?v=0.15.0">
+<script src="js/airports.js?v=0.16.0"></script>
+<script src="js/terrain.js?v=0.16.0">
 </script>
-<script src="js/geometry.js?v=0.15.0">
+<script src="js/geometry.js?v=0.16.0">
 </script>
-<script src="js/gpu-renderer.js?v=0.15.0"></script>
-<script src="js/aircraft-models.js?v=0.15.0">
+<script src="js/gpu-renderer.js?v=0.16.0"></script>
+<script src="js/aircraft-models.js?v=0.16.0">
 </script>
-<script src="js/landmarks.js?v=0.15.0">
+<script src="js/landmarks.js?v=0.16.0">
 </script>
-<script src="js/rocket.js?v=0.15.0">
+<script src="js/rocket.js?v=0.16.0">
 </script>
-<script src="js/orbit-map.js?v=0.15.0">
+<script src="js/orbit-map.js?v=0.16.0">
 </script>
-<script src="js/airport-scenery.js?v=0.15.0"></script>
-<script src="js/airport-architecture.js?v=0.15.0"></script>
-<script src="js/airport-ramp.js?v=0.15.0"></script>
-<script src="js/airport-lights.js?v=0.15.0"></script>
-<script src="js/airport-surroundings.js?v=0.15.0"></script>
-<script src="js/scenery.js?v=0.15.0">
+<script src="js/airport-scenery.js?v=0.16.0"></script>
+<script src="js/airport-architecture.js?v=0.16.0"></script>
+<script src="js/airport-ramp.js?v=0.16.0"></script>
+<script src="js/airport-lights.js?v=0.16.0"></script>
+<script src="js/airport-surroundings.js?v=0.16.0"></script>
+<script src="js/scenery.js?v=0.16.0">
 </script>
-<script src="js/water.js?v=0.15.0">
+<script src="js/water.js?v=0.16.0">
 </script>
-<script src="js/metro.js?v=0.15.0"></script>
-<script src="js/airport-district-plan.js?v=0.15.0"></script>
-<script src="js/airport-districts.js?v=0.15.0"></script>
-<script src="js/airport-district-sites.js?v=0.15.0"></script>
-<script src="js/collisions.js?v=0.15.0">
+<script src="js/airport-district-plan.js?v=0.16.0"></script>
+<script src="js/metro.js?v=0.16.0"></script>
+<script src="js/airport-districts.js?v=0.16.0"></script>
+<script src="js/airport-district-sites.js?v=0.16.0"></script>
+<script src="js/collisions.js?v=0.16.0">
 </script>
-<script src="js/naval.js?v=0.15.0"></script>
-<script src="js/cockpit.js?v=0.15.0"></script>
-<script src="js/navigation.js?v=0.15.0"></script>
-<script src="js/renderer.js?v=0.15.0">
+<script src="js/naval.js?v=0.16.0"></script>
+<script src="js/cockpit.js?v=0.16.0"></script>
+<script src="js/navigation.js?v=0.16.0"></script>
+<script src="js/renderer.js?v=0.16.0">
 </script>
-<script src="js/director.js?v=0.15.0"></script>
-<script src="js/reports.js?v=0.15.0"></script>
-<script src="js/sound.js?v=0.15.0"></script>
-<script src="js/suspension.js?v=0.15.0"></script>
-<script src="js/engines.js?v=0.15.0"></script>
-<script src="js/structure.js?v=0.15.0"></script>
-<script src="js/replay.js?v=0.15.0"></script>
-<script src="js/weather.js?v=0.15.0"></script>
-<script src="js/light.js?v=0.15.0"></script>
-<script src="js/challenges.js?v=0.15.0"></script>
-<script src="js/main.js?v=0.15.0">
+<script src="js/director.js?v=0.16.0"></script>
+<script src="js/reports.js?v=0.16.0"></script>
+<script src="js/sound.js?v=0.16.0"></script>
+<script src="js/suspension.js?v=0.16.0"></script>
+<script src="js/engines.js?v=0.16.0"></script>
+<script src="js/structure.js?v=0.16.0"></script>
+<script src="js/replay.js?v=0.16.0"></script>
+<script src="js/weather.js?v=0.16.0"></script>
+<script src="js/light.js?v=0.16.0"></script>
+<script src="js/challenges.js?v=0.16.0"></script>
+<script src="js/main.js?v=0.16.0">
 </script>
 </body>
 </html>

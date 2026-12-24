@@ -44,6 +44,7 @@ for(const b of metroBlocks){
  addMetroRoad(chunk,x,z+s,x+s,z+s,(j+1)%4===0?17:9);
 }
 const metroArterials=[];
+const eastboroughApproach=[[2150,1650],[3000,2350],[3900,3250],[4750,3700]];
 function metroRoute(route,w=24,access=false){
  for(let i=1;i<route.length;i++){
   const [x,z]=route[i-1],[a,b]=route[i],n=Math.ceil(Math.hypot(a-x,b-z)/100);
@@ -54,13 +55,61 @@ function metroRoute(route,w=24,access=false){
 for(const route of [
  [[-1500,-1125],[1625,-1125],[1625,3875],[-1500,3875],[-1500,-1125]],
  [[-680,-1125],[-680,3875]],[[680,-1125],[680,625],[1625,625]],[[1625,1875],[680,1875],[680,3875]],
- [[2150,1650],[3000,2350],[3900,3250],[4750,3700]],
+ eastboroughApproach,
  [[6322,4200],[6750,4200],[6750,4500]],[[6078,4200],[5750,4200]],
  [[-10900,1800],[-9788.5,1800]],[[-6811.5,1800],[-5750,1800],[-5750,4250],[5750,4250],[5750,2900]],
  [[-3750,2650],[-3750,4250]],[[3650,2900],[3650,4250]]
 ])metroRoute(route);
 metroRoute([[-447.5,1800],[-1500,1800]],12,true);
 metroRoute([[447.5,1800],[1625,1800]],12,true);
+const highridgeRoadPath=roundedTaxiPath(highridgeRoadPlan.points,highridgeRoadPlan.unroundedTurns);
+// Clip the ribbon against terrain triangles so the surface follows every fold
+// in the pass, including places where the grade changes within a road segment.
+function drapedRoadFaces(poly,color,lift){
+ const faces=[],xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]);
+ for(let i=Math.floor(Math.min(...xs)/TERRAIN_CELL);i<=Math.floor(Math.max(...xs)/TERRAIN_CELL);i++){
+  for(let j=Math.floor(Math.min(...zs)/TERRAIN_CELL);j<=Math.floor(Math.max(...zs)/TERRAIN_CELL);j++){
+   for(const cell of terrainSubcells(i,j))for(const indices of [[0,1,2],[0,2,3]]){
+    let part=poly;
+    for(let side=0;side<3&&part.length>=3;side++){
+     const a=cell[indices[side]],b=cell[indices[(side+1)%3]],next=[];
+     const offset=([x,z])=>(b[0]-a[0])*(z-a[2])-(b[2]-a[2])*(x-a[0]);
+     for(let k=0;k<part.length;k++){
+      const p=part[k],q=part[(k+1)%part.length],u=offset(p),v=offset(q);
+      if(u>=0)next.push(p);
+      if((u<0&&v>0)||(u>0&&v<0))next.push(p.map((n,l)=>mix(n,q[l],u/(u-v))));
+     }
+     part=next;
+    }
+    if(part.length>=3)faces.push({color,v:part.map(([x,z])=>[x,terrainHeight(x,z)+lift,z])});
+   }
+  }
+ }
+ return faces;
+}
+function highridgeRoadRibbon(path,width,color){
+ const samples=sampleGroundPath(path,28),segments=[];
+ airportRibbon(samples,width+3.6,poly=>{
+  const i=segments.length;
+  segments.push({line:[...samples[i],...samples[i+1]],width,faces:drapedRoadFaces(poly,'#817f6a',.17)});
+ });
+ let i=0;
+ airportRibbon(samples,width,poly=>segments[i++].faces.push(...drapedRoadFaces(poly,color,.24)));
+ return segments;
+}
+const passAsphalt='#485356';
+const highridgeRoadSegments=highridgeRoadRibbon(highridgeRoadPath,highridgeRoadPlan.widthM,passAsphalt);
+const highridgeBench=airportDistrictPlan.ridge.routes.find(r=>r.id==='H-R1');
+const highridgeThreshold=airportDistrictPlan.ridge.threshold36WorldM;
+const highridgeBenchPath=highridgeBench.centerlineLocalM.map(([x,z])=>[highridgeThreshold[0]+x,highridgeThreshold[1]+z]);
+const highridgeBenchLinks=highridgeRoadRibbon(highridgeBenchPath,highridgeBench.widthM,'#555e61');
+const highridgeTurnPads=[highridgeRoadPath[0],...highridgeRoadPlan.unroundedTurns.map(i=>highridgeRoadPlan.points[i])];
+for(const point of highridgeTurnPads){
+ const [x,z]=point,segment=highridgeRoadSegments.find(r=>r.line[0]===x&&r.line[1]===z);
+ const turnout=Array.from({length:12},(_,i)=>[x+9*Math.cos(i*Math.PI/6),z+9*Math.sin(i*Math.PI/6)]);
+ segment.faces.push(...drapedRoadFaces(turnout,passAsphalt,.26));
+}
+metroArterials.push(...highridgeRoadSegments,...highridgeBenchLinks);
 // Spatial intersection graph, including T-junctions and crossing arterials.
 function metroRoadGraph(roads){
  const parent=roads.map((_,i)=>i),bins=new Map(),size=250;
@@ -111,27 +160,25 @@ function metroRoadIntersects(b,pad=2){
 }
 function metroChunkVisible(c,range=8500){
  if(Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>range)return false;
- const q=trans([c.x+500,100,c.z+500]);return q[2]>-900&&Math.abs(q[0])<Math.max(0,q[2])*W/(2*F)+1100&&Math.abs(q[1])<Math.max(0,q[2])*H/(2*F)+1100;
+ const q=trans([c.x+500,c.height??100,c.z+500]);return q[2]>-900&&Math.abs(q[0])<Math.max(0,q[2])*W/(2*F)+1100&&Math.abs(q[1])<Math.max(0,q[2])*H/(2*F)+1100;
 }
 const metroArterialChunks=new Map();
 for(const r of metroArterials){
  const [x,z,u,v]=r.line,i=Math.floor((x+u)/2/METRO_CHUNK),j=Math.floor((z+v)/2/METRO_CHUNK),key=i+','+j;
- if(!metroArterialChunks.has(key))metroArterialChunks.set(key,{x:i*METRO_CHUNK,z:j*METRO_CHUNK,roads:[]});
- metroArterialChunks.get(key).roads.push(r);
+ if(!metroArterialChunks.has(key))metroArterialChunks.set(key,{x:i*METRO_CHUNK,z:j*METRO_CHUNK,height:terrainHeight((i+.5)*METRO_CHUNK,(j+.5)*METRO_CHUNK),faces:[]});
+ metroArterialChunks.get(key).faces.push(...(r.faces||[r]));
 }
 function drawMetroGround(){
  for(const c of metroChunks.values()){if(!metroChunkVisible(c,renderRange('road')))continue;const far=Math.hypot(cam.x-c.x-500,cam.z-c.z-500)>graphicQuality().roadDetail;if(gpuFrame){const key=(far?c.gpuRoadFar??={}:c.gpuRoadNear??={});gpuStatic(key,()=>far?c.roads.filter(r=>r.width>=17):c.roads)}else for(const r of c.roads)if(!far||r.width>=17)poly(r.v,r.color)}
- if(renderDistance==='auto'){if(gpuFrame)gpuStatic(metroArterials,()=>metroArterials);else for(const r of metroArterials)poly(r.v,r.color)}
- else for(const c of metroArterialChunks.values()){
-  if(!metroChunkVisible(c,renderRange('road')))continue;
-  if(gpuFrame)gpuStatic(c,()=>c.roads);else for(const r of c.roads)poly(r.v,r.color);
+ for(const c of metroArterialChunks.values()){
+  if(!metroChunkVisible(c,renderRange('arterial')))continue;
+  if(gpuFrame)gpuStatic(c,()=>c.faces);else for(const f of c.faces)poly(f.v,f.color);
  }
  drawMetroGarden();
 }
 
 const metroBuildings=[],metroParks=[];
 const metroPalettes={modern:['#91a6b0','#6a8294','#b6c0bf','#71858b','#a5a8a1','#536c80'],historic:['#baab94','#a99d8d','#bcb8ad','#8c9395','#a4a49c','#7f919b']};
-const metroArterialBounds=metroArterials.map(r=>({x:Math.min(...r.v.map(v=>v[0])),x2:Math.max(...r.v.map(v=>v[0])),z:Math.min(...r.v.map(v=>v[2])),z2:Math.max(...r.v.map(v=>v[2]))}));
 // Architectural variation is modeled as solid stepped volumes rather than
 // painting a different shape over an inaccurate collision box.
 function metroBuildingParts(b){

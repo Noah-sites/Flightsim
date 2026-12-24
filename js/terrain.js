@@ -309,15 +309,108 @@ function terrainTile(i,j){
  if(terrainCache.size>256)terrainCache.delete(terrainCache.keys().next().value);
  return tile;
 }
+// Extended views preserve the physics mesh nearby. Two coarser rings sample
+// the same elevations, with shared border vertices where the resolutions meet.
+const HORIZON_TILE=4000,HORIZON_NEAR=14500,HORIZON_MIDDLE=31500;
+const horizonTerrainCache=new Map();
+let horizonInfrastructure;
+let terrainRenderStats={range:0,detail:0,mid:0,far:0,faces:0};
+function horizonInfrastructureTiles(){
+ const keys=new Set();
+ const cover=(x,z,u,v,pad)=>{
+  for(let i=Math.floor((Math.min(x,u)-pad)/HORIZON_TILE);i<=Math.floor((Math.max(x,u)+pad)/HORIZON_TILE);i++){
+   for(let j=Math.floor((Math.min(z,v)-pad)/HORIZON_TILE);j<=Math.floor((Math.max(z,v)+pad)/HORIZON_TILE);j++)keys.add(i+','+j);
+  }
+ };
+ // Keep runways and regional pavement on their surveyed ground at every LOD.
+ for(const a of airports)for(const r of airportRunways(a)){
+  const [x,,z]=airportWorld(r,0,r.length);
+  cover(r.x,r.z,x,z,a.style?3300:800);
+ }
+ for(const {line,width} of metroArterials)cover(...line,width);
+ return keys;
+}
+function horizonTerrainLevel(i,j){
+ if((horizonInfrastructure??=horizonInfrastructureTiles()).has(i+','+j))return 0;
+ const distance=Math.hypot((i+.5)*HORIZON_TILE-cam.x,(j+.5)*HORIZON_TILE-cam.z);
+ return distance<=HORIZON_NEAR?0:distance<=HORIZON_MIDDLE?1:2;
+}
+function horizonTerrainTile(i,j,level,edges){
+ const key=[i,j,level,...edges].join(',');
+ if(horizonTerrainCache.has(key)){
+  const tile=horizonTerrainCache.get(key);
+  horizonTerrainCache.delete(key);horizonTerrainCache.set(key,tile);
+  return tile;
+ }
+ const span=level===1?1000:2000,x0=i*HORIZON_TILE,z0=j*HORIZON_TILE;
+ const faces=[],vertices=new Map();
+ function sample(x,z){
+  const k=x+','+z;
+  if(!vertices.has(k))vertices.set(k,[x,terrainHeight(x,z),z]);
+  return vertices.get(k);
+ }
+ function face(a,b,c){
+  const v=[a,b,c],n=cross(add(b,mul(a,-1)),add(c,mul(a,-1)));
+  faces.push({v,color:shade(terrainColor(v),n)});
+ }
+ for(let ox=0;ox<HORIZON_TILE;ox+=span)for(let oz=0;oz<HORIZON_TILE;oz+=span){
+  const x=x0+ox,z=z0+oz,u=x+span,v=z+span;
+  const south=oz===0?edges[0]:span,east=ox+span===HORIZON_TILE?edges[1]:span;
+  const north=oz+span===HORIZON_TILE?edges[2]:span,west=ox===0?edges[3]:span;
+  if(south===span&&east===span&&north===span&&west===span){
+   const a=sample(x,z),b=sample(u,z),c=sample(u,v),d=sample(x,v);
+   face(a,c,b);face(a,d,c);
+   continue;
+  }
+  const loop=[],center=sample((x+u)/2,(z+v)/2);
+  for(let q=x;q<u;q+=south)loop.push(sample(q,z));
+  for(let q=z;q<v;q+=east)loop.push(sample(u,q));
+  for(let q=u;q>x;q-=north)loop.push(sample(q,v));
+  for(let q=v;q>z;q-=west)loop.push(sample(x,q));
+  for(let k=0;k<loop.length;k++)face(center,loop[(k+1)%loop.length],loop[k]);
+ }
+ const tile={x:x0+HORIZON_TILE/2,z:z0+HORIZON_TILE/2,level,faces};
+ horizonTerrainCache.set(key,tile);
+ if(horizonTerrainCache.size>360)horizonTerrainCache.delete(horizonTerrainCache.keys().next().value);
+ return tile;
+}
+function terrainTileVisible(x,z,range,margin,radius){
+ if(Math.hypot(x-cam.x,z-cam.z)>range+margin)return false;
+ const q=trans([x,900,z]),depth=Math.max(0,q[2]);
+ return q[2]+radius>=2&&Math.abs(q[0])<=depth*W/(2*F)+radius*1.5&&Math.abs(q[1])<=depth*H/(2*F)+radius*1.5;
+}
+function terrainTilesForView(range){
+ const tiles=[];
+ if(!extendedRenderDistance()){
+  const ix=Math.floor(cam.x/TERRAIN_TILE),iz=Math.floor(cam.z/TERRAIN_TILE),n=Math.ceil(range/TERRAIN_TILE);
+  for(let i=ix-n;i<=ix+n;i++)for(let j=iz-n;j<=iz+n;j++){
+   if(terrainTileVisible((i+.5)*TERRAIN_TILE,(j+.5)*TERRAIN_TILE,range,1500,3400))tiles.push(terrainTile(i,j));
+  }
+  return tiles;
+ }
+ const ix=Math.floor(cam.x/HORIZON_TILE),iz=Math.floor(cam.z/HORIZON_TILE),n=Math.ceil(range/HORIZON_TILE);
+ for(let i=ix-n;i<=ix+n;i++)for(let j=iz-n;j<=iz+n;j++){
+  if(!terrainTileVisible((i+.5)*HORIZON_TILE,(j+.5)*HORIZON_TILE,range,2800,4700))continue;
+  const level=horizonTerrainLevel(i,j);
+  if(level===0){
+   for(let u=i*2;u<i*2+2;u++)for(let v=j*2;v<j*2+2;v++){
+    if(terrainTileVisible((u+.5)*TERRAIN_TILE,(v+.5)*TERRAIN_TILE,range,1500,3400))tiles.push(terrainTile(u,v));
+   }
+  }else{
+   const spacing=[MOUNTAIN_STEP,1000,2000];
+   const edges=[[i,j-1],[i+1,j],[i,j+1],[i-1,j]].map(([x,z])=>spacing[Math.min(level,horizonTerrainLevel(x,z))]);
+   tiles.push(horizonTerrainTile(i,j,level,edges));
+  }
+ }
+ return tiles;
+}
 function drawTerrain(){
  if(cam.y>40000)return;
- const r=renderRange('terrain'),tiles=[],ix=Math.floor(cam.x/TERRAIN_TILE),iz=Math.floor(cam.z/TERRAIN_TILE),n=Math.ceil(r/TERRAIN_TILE);
- for(let i=ix-n;i<=ix+n;i++)for(let j=iz-n;j<=iz+n;j++){
-  const x=(i+.5)*TERRAIN_TILE,z=(j+.5)*TERRAIN_TILE;
-  if(Math.hypot(x-cam.x,z-cam.z)>r+1500)continue;
-  const q=trans([x,900,z]),radius=3400;
-  if(q[2]+radius<2||Math.abs(q[0])>Math.max(0,q[2])*W/(2*F)+radius*1.5||Math.abs(q[1])>Math.max(0,q[2])*H/(2*F)+radius*1.5)continue;
-  tiles.push(terrainTile(i,j));
+ const range=renderRange('terrain'),tiles=terrainTilesForView(range);
+ terrainRenderStats={range,detail:0,mid:0,far:0,faces:0};
+ for(const tile of tiles){
+  terrainRenderStats[tile.level===1?'mid':tile.level===2?'far':'detail']++;
+  terrainRenderStats.faces+=tile.faces.length;
  }
  if(gpuFrame){for(const t of tiles)gpuStatic(t,()=>t.faces);return}
  const faces=[],projected=new Map();

@@ -28,7 +28,7 @@ for(const s of airportDistricts){
   if(z.developmentMode==='preserve')requireDistrict(built.length===0,id+' buildings in reserve');
  }
  for(const route of s.routes.values()){
-  const points=districtLine(route.points,25);
+  const points=sampleGroundPath(route.points,25);
   const wet=points.filter(q=>waterAt(...spot(s,q))!==null).length;
   requireDistrict(route.kind==='pier'?wet>0&&wet<points.length:wet===0,route.id+' shore continuity');
   if(route.targetMaxFinishedGradePct){

@@ -11,7 +11,7 @@ const districtGroundCell=320;
 const airportDistricts=Object.entries(airportDistrictPlan).map(([id,plan])=>{
  const {x,z,elev}=airports.find(a=>a.id===id);
  return {id,x,z,elev,plan,structures:[],props:[],lights:[],tiles:new Map(),paved:[],lots:[],marks:[],
-  routes:new Map(),placed:new Map(),style:districtStyles[id]};
+  routes:new Map(),placed:new Map(),connections:[],style:districtStyles[id]};
 });
 function districtSite(id){return airportDistricts.find(s=>s.id===id)}
 function districtGround(site,x,z){return terrainHeight(site.x+x,site.z+z)}
@@ -57,14 +57,6 @@ function districtGroundArea(site,x,z,w,d,color,layer=0,fixedHeight=null){
   districtRect(site,x+w*i/nx,z+d*j/nz,w/nx,d/nz,color,layer,false,fixedHeight);
  }
 }
-function districtLine(points,step=24){
- const pointsOut=[points[0]];
- for(let i=1;i<points.length;i++){
-  const [a,b]=[points[i-1],points[i]],count=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step);
-  for(let k=1;k<=count;k++)pointsOut.push(a.map((u,j)=>mix(u,b[j],k/count)));
- }
- return pointsOut;
-}
 function districtLightsAlong(site,points,spacing,offset,height,color){
  let next=12;
  for(let i=1;i<points.length;i++){
@@ -91,7 +83,7 @@ function districtRoutes(site){
  for(const r of site.plan.routes){
   const points=r.centerlineLocalM;
   site.routes.set(r.id,{...r,points});
-  const sampled=r.kind==='pier'?points:districtLine(points),width=r.widthM;
+  const sampled=r.kind==='pier'?points:sampleGroundPath(points),width=r.widthM;
   if(r.kind==='pier'){
    airportRibbon(sampled,width,q=>{
     const sea=Math.max(...q.map(([x,z])=>districtWater(site,x,z)??districtGround(site,x,z)));
@@ -102,7 +94,7 @@ function districtRoutes(site){
    site.marks.push({id:'W04',kind:'marina'});
    continue;
   }
-  if(r.kind!=='reuse'){
+  if(r.kind!=='reuse'&&r.id!=='H-R1'){
    const material=r.kind==='path'?'#b1a18a':r.kind==='taxi'?'#676e70':'#555e61';
    if(r.kind==='new')airportRibbon(sampled,width+3,q=>districtFace(site,q,'#777b71',1));
    airportRibbon(sampled,width,q=>districtFace(site,q,material,2));
@@ -164,9 +156,11 @@ function districtPlacard(site,part,name,face='south'){
 function districtDoor(site,part,offset,width,height,side='south'){
  if(!part)return;
  const b=districtBounds(part.footprint),y=part.groundY-site.elev;
- const east=side==='east',normal=east?[1,0,0]:[0,0,-1];
+ const normal=side==='east'?[1,0,0]:side==='west'?[-1,0,0]:[0,0,-1];
  function point(u,h){
-  return east?[b.x+b.w+.16,h,u]:[u,h,b.z-.16];
+  if(side==='east')return [b.x+b.w+.16,h,u];
+  if(side==='west')return [b.x-.16,h,u];
+  return [u,h,b.z-.16];
  }
  function paint(x,w,y,h,color){
   airportAddFace(site,part.detail,[point(x,y),point(x+w,y),point(x+w,y+h),point(x,y+h)],color,normal);
@@ -222,6 +216,10 @@ function districtFinish(site){
  for(const tile of site.tiles.values()){
   tile.faces.sort((a,b)=>a.layer-b.layer);
   tile.detail.sort((a,b)=>a.layer-b.layer);
+  tile.horizon=tile.faces.filter(({v})=>{
+   const b=districtBounds(v.map(([x,,z])=>[x,z]));
+   return b.w*b.d>=125;
+  });
  }
  const propsByCell=new Map();
  for(const p of site.props){
@@ -256,7 +254,7 @@ function airportDistrictNear(site,range){
  return Math.hypot(cam.x-site.x,cam.z-site.z)<range+3850;
 }
 function drawAirportDistrictGround(){
- const range=Math.min(renderRange('airport'),6500);
+ const near=Math.min(renderRange('airport'),6500),range=extendedRenderDistance()?renderRange('airport'):near;
  for(const s of airportDistricts){
   if(!airportDistrictNear(s,range))continue;
   for(const tile of s.tiles.values()){
@@ -264,20 +262,23 @@ function drawAirportDistrictGround(){
    if(dist>range)continue;
    const v=trans([tile.x,s.elev,tile.z]);
    if(v[2]<-230||Math.abs(v[0])>Math.max(0,v[2])*Math.max(cx,W-cx)/F+430)continue;
+   const faces=dist<=near?tile.faces:tile.horizon;
    if(gpuFrame){
-    gpuStatic(tile.faces,()=>tile.faces);
+    gpuStatic(faces,()=>faces);
     if(dist<graphicQuality().detail+260)gpuStatic(tile.detail,()=>tile.detail);
    }else{
-    for(const f of tile.faces)poly(f.v,f.color);
+    for(const f of faces)poly(f.v,f.color);
     if(dist<graphicQuality().detail+260)for(const f of tile.detail)poly(f.v,f.color);
    }
   }
  }
 }
 function drawAirportDistrictBuildings(){
+ const range=extendedRenderDistance()?renderRange('airport'):6500;
  for(const s of airportDistricts){
+  if(!airportDistrictNear(s,range))continue;
+  for(const part of s.structures)drawAirportStructure(s,part,null,part.radius>=19?range:6500);
   if(!airportDistrictNear(s,6500))continue;
-  for(const part of s.structures)drawAirportStructure(s,part,null,6500);
   for(const cell of s.propCells){
    if(Math.hypot(cell.x-cam.x,cell.z-cam.z)>cell.range+245)continue;
    const view=trans([cell.x,s.elev,cell.z]);
@@ -314,7 +315,11 @@ function drawAirportDistrictChart(g,projection){
    g.strokeStyle={new:'#bca489',reuse:'#bca489',path:'#978567',pier:'#b6dfe0',taxi:'#e0c473'}[r.kind];
    g.stroke();
   }
-  if(scale>.028)for(const [id,parts] of s.placed){
+  if(scale>.028){
+   g.strokeStyle='#bcac8d';g.lineWidth=1;
+   for(const r of s.connections){path(r.points);g.stroke()}
+  }
+  if(scale>.028)for(const parts of s.placed.values()){
    if(parts.length===0)continue;
    g.fillStyle='#a5b4af';
    for(const part of parts){path(part.footprint);g.fill()}

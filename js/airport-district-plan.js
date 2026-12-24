@@ -1,5 +1,15 @@
 'use strict';
 
+// Revision A follow-up. World coordinates from the terrain survey, from
+// Highridge's west bench to the end of the existing Eastborough arterial.
+const highridgeRoadPlan={id:'H-R3',name:'Highridge Pass Road',widthM:12,unroundedTurns:[12,15],points:[
+ [13858,12330],[13530,12410],[13240,12060],[13180,11670],[13200,11800],[12980,12000],
+ [12200,12000],[11400,12000],[10600,12000],[9800,12000],[9000,12000],[8400,12000],
+ [8000,11800],[7700,12200],[7500,12300],[7100,12600],[7400,11900],[7300,11200],
+ [7000,10600],[6700,10000],[6400,9400],[6000,8800],[5700,8200],[5400,7600],
+ [5100,7000],[4800,6400],[4700,5600],[4700,4800],[4600,4100],[4700,3700],[4750,3700]
+]};
+
 // FlightSim Airport District Plan, Revision A. Coordinates are metres from the runway 36 threshold.
 const airportDistrictPlan={
  coast:{

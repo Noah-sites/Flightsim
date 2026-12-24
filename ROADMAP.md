@@ -8,6 +8,8 @@ Completed in v0.14.0. JFK, Heathrow and Dallas/Fort Worth now have distinct arch
 
 Completed in v0.15.0. West Coast Regional, Eastfield, Highridge and Metro now use the scenery and circulation developed from the Revision A blueprint. See [AIRPORT_DISTRICTS.md](AIRPORT_DISTRICTS.md) for the brief and verification.
 
+The v0.16.0 aerial review connected Highridge to the regional road network, closed local access gaps and added 45 km and 60 km view settings. See [AIRPORT_AERIAL_UPDATE.md](AIRPORT_AERIAL_UPDATE.md) for the route survey and asset checks.
+
 ## Aircraft development
 
 Owner decision (2026-12-11): work on planes first. Defer spaceflight feature expansion until the owner chooses to return to it. The following spaceflight ideas were positively received and are retained for later, not authorized for immediate implementation.

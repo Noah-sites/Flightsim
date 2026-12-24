@@ -95,12 +95,21 @@ function airportTaxiRoutes(a){
  }
  return a.taxiRoutes=routes;
 }
-function roundedTaxiPath(points){
+function sampleGroundPath(points,step=24){
+ const samples=[points[0]];
+ for(let i=1;i<points.length;i++){
+  const [a,b]=[points[i-1],points[i]],count=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/step);
+  for(let k=1;k<count;k++)samples.push(a.map((u,j)=>mix(u,b[j],k/count)));
+  if(count)samples.push(b);
+ }
+ return samples;
+}
+function roundedTaxiPath(points,unroundedTurns=[]){
  const path=[points[0]];
  for(let i=1;i<points.length-1;i++){
   const [a,b,c]=points.slice(i-1,i+2);
   const trim=Math.min(38,Math.hypot(a[0]-b[0],a[1]-b[1])*.35,Math.hypot(c[0]-b[0],c[1]-b[1])*.35);
-  if(trim<1){path.push(b);continue}
+  if(trim<1||unroundedTurns.includes(i)){path.push(b);continue}
   const inset=p=>{const k=trim/Math.hypot(p[0]-b[0],p[1]-b[1]);return b.map((v,j)=>mix(v,p[j],k))};
   const from=inset(a),to=inset(c);
   for(let step=0;step<=5;step++){const t=step/5;path.push(from.map((v,j)=>mix(mix(v,b[j],t),mix(b[j],to[j],t),t)))}
@@ -214,9 +223,34 @@ function airportPaved(x,z){
  }
  return airportDistrictPaved(x,z);
 }
+const distantAirportPavement=new Map();
+function airportOutlinePavement(a){
+ if(distantAirportPavement.has(a.id))return distantAirportPavement.get(a.id);
+ const faces=[];
+ const strip=(r,x,z,w,d,level,color)=>{
+  faces.push({v:[[x,z],[x+w,z],[x+w,z+d],[x,z+d]].map(([u,v])=>airportWorld(r,u,v,r.elev+level)),color});
+ };
+ for(const r of airportRunways(a)){
+  strip(r,-r.width/2-11,0,r.width+22,r.length,.08,'#757d7f');
+  strip(r,-r.width/2,0,r.width,r.length,.19,'#39464b');
+  for(const u of [-r.width/2+2,r.width/2-3.5])strip(r,u,18,1.6,r.length-36,.26,'#e8ecdf');
+ }
+ if(a.style){
+  const axis={x:a.x,z:a.z,hd:0,elev:a.elev};
+  for(const [x,z,w,d] of airportAirside[a.style].aprons)strip(axis,x,z,w,d,.07,'#959d9b');
+ }
+ distantAirportPavement.set(a.id,faces);
+ return faces;
+}
+function drawAirportOutline(a){
+ const faces=airportOutlinePavement(a);
+ if(gpuFrame)gpuStatic(faces,()=>faces);else for(const f of faces)poly(f.v,f.color);
+}
 function drawAdditionalAirports(){
  for(const a of airports.slice(1)){
-  if(Math.hypot(a.x-cam.x,a.z-cam.z)>renderRange('airport')+4700)continue;
+  const distance=Math.hypot(a.x-cam.x,a.z-cam.z);
+  if(distance>renderRange('airport')+4700)continue;
+  if(extendedRenderDistance()&&distance>12500){drawAirportOutline(a);continue}
   const faces=airfieldPavement(a);
   if(gpuFrame)gpuStatic(a,()=>faces);
   else{

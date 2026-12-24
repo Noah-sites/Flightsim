@@ -12,13 +12,15 @@ let graphicsQuality='balanced';
 function graphicQuality(){return graphicPresets[graphicsQuality]||graphicPresets.balanced}
 // Render distance is a visual setting only. Auto preserves the previous
 // quality-based distances; explicit ranges do not modify local mesh detail.
-const renderDistanceOptions=['auto','5000','10000','15000','22000','30000'];
+const renderDistanceOptions=['auto','5000','10000','15000','22000','30000','45000','60000'];
 let renderDistance='auto';
+function extendedRenderDistance(){return renderDistance==='45000'||renderDistance==='60000'}
 function renderRange(kind){
  if(renderDistance==='auto'||!renderDistanceOptions.includes(renderDistance)){
   const q=graphicQuality();
   switch(kind){
    case 'terrain':case 'city':case 'far':case 'road':return q[kind];
+   case 'arterial':return q.terrain;
    case 'landmark':return q.terrain+2500;
    case 'arch':return q.terrain+4500;
    case 'scenery':return 15000;
@@ -33,8 +35,10 @@ function renderRange(kind){
  // Distant scenery uses cheaper LODs; small features fade sooner than the
  // terrain and skyline. Never reduce any physical collision range.
  switch(kind){
-  case 'far':return d*.78;
-  case 'road':return Math.min(d,d*.60);
+  case 'far':return extendedRenderDistance()?d:d*.78;
+  case 'road':return d*.60;
+  case 'arterial':return extendedRenderDistance()?d:d*.60;
+  case 'cloud':return Math.min(d,36000);
   case 'building':return d*.8;
   case 'garden':return Math.min(5000,d*.36);
   default:return d;
