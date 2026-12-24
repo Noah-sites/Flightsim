@@ -42,6 +42,7 @@ function paintNavChart(c,mini=false){
  }
  if(!mini&&navScale>1.3)label(highridgeRoadPlan.name,...point(9400,12000),'#d5c2a4');
  drawAirportDistrictChart(g,t);
+ drawTerminalFrontageChart(g,t);
  for(const a of airports){
   const [x,y]=point(a.x,a.z);
   if(a.style){

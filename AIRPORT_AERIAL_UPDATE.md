@@ -16,3 +16,11 @@ Highridge's new 12 m road runs 17.46 km with a maximum sampled centerline grade 
 The 45 km and 60 km settings use the detailed mesh in the nearest 14.5 km ring and under runways and regional roads. The outer rings use 1 km terrain cells out to 31.5 km and 2 km cells beyond it. Boundary vertices match across terrain resolutions. The renderers use simplified airport outlines and keep large terminals, regional roads and the skyline in range.
 
 Run `python tests/browser.py airports districts aerial` for the airport, district and aerial checks. The aerial checks measure the route grade and graph connectivity, sample the access links, confirm terrain past the old view limit in both renderers, and verify that both new settings survive a reload.
+
+## Terminal frontage follow-up, v0.16.1
+
+The airport plans now trace the trip from an existing airport road to signed passenger doors and a curbside drop-off. Highridge's east-side terminal links to H-R1 by going around the north end of runway 36/18. West Coast and Eastfield use the public roads from the original district plan. Metro's main terminal uses the east perimeter street and the existing city access drive.
+
+JFK's five public terminals connect to the western campus roads. Heathrow's Terminals 2, 3, 4 and 5 connect to its perimeter road, with road underpasses represented by portal mouths and dashed chart lines where taxiways cross above them. Terminal 5B and 5C are airside satellites. DFW uses its central spine to reach the arrivals fronts for Terminals A through E.
+
+Run `python tests/browser.py frontage` to check road connectivity, curb and door alignment, taxiway clearance, and Canvas and WebGL rendering at each airport.

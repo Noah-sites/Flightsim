@@ -61,9 +61,9 @@ function drawFrame(){gpuUsed=false;terrainDepthActive=false;sceneBatch=null;if(r
 gpuBegin();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
-drawSceneryGround();drawMetroGround();drawWaterSurface();drawAirportGround();drawAirportLandside();drawAdditionalAirports();drawAirportFloodPools();drawAirportRampPaint();drawAirportDistrictGround();if(!rocket()){drawGroundMarks();drawWaterWakes();drawWaterRipples()}
+drawSceneryGround();drawMetroGround();drawWaterSurface();drawAirportGround();drawAirportLandside();drawAdditionalAirports();drawAirportFloodPools();drawAirportRampPaint();drawAirportDistrictGround();drawTerminalFrontages();if(!rocket()){drawGroundMarks();drawWaterWakes();drawWaterRipples()}
 sceneBatch=[];
-drawAirportBuildings();drawAirportLandside(true);drawAirportDistrictBuildings();
+drawAirportBuildings();drawAirportLandside(true);drawAirportDistrictBuildings();drawTerminalFrontages(true);
 drawMetroBuildings();
 drawWorldScenery();
 drawArch();drawNaval();

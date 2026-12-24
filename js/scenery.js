@@ -70,7 +70,10 @@ function airportGroundPolygons(){
  rect(122,540,280,1570,'#899195',.075);rect(-405,1070,287,1110,'#838e92',.075);
  for(let z=1080;z<=1430;z+=70){rect(128,z,107,1.8,'#e6c367',.13);rect(229,z-11,2,22,'#e6c367',.13);rect(138,z-24,1,48,'#d4d7d6',.13)}
  for(let z=1120;z<2100;z+=105)rect(-180,z,53,1.5,'#e4c66d',.13);
- for(const x of [-455,440]){rect(x,400,15,2260,'#566369',.08);for(let z=420;z<2650;z+=45)rect(x+7,z,1,20,'#b5bdba',.13)}
+ for(const [x,from,to] of [[-455,400,2660],[440,400,700],[440,1800,2660]]){
+  rect(x,from,15,to-from,'#566369',.08);
+  for(let z=from+20;z<to-10;z+=45)rect(x+7,z,1,20,'#b5bdba',.13);
+ }
  for(let z=-300;z<0;z+=45)rect(-13,z,26,.8,'#b8c6c6',.09);
 }
 function drawAirportGround(){

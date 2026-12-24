@@ -15,9 +15,10 @@ function airportCampus(a){
  for(const [x,z,w,d,h] of terminals){
   add(x,z,w,d,h);
   add(x+w,z+d*.2,35,35,Math.max(5,h-4));
-  aprons.push([x-95,z-95,w+190,d+190]);
-  roads.push([x-95,z+d/2,x+w+95,z+d/2,26],[x+w+95,z-100,x+w+95,z+d+100,26]);
-  roads.push([x+w+95,z+d/2,a.width/2+55,z+d/2,28]);
+  // Taxi pavement approaches the terminal from the runway side. The public
+  // forecourt is built separately on the opposite side of the building.
+  aprons.push([x-95,z-95,230-(x-95),d+190]);
+  roads.push([a.width/2+55,z+d/2,x,z+d/2,26]);
  }
  roads.push([20,210,55,302.5,32]);
  const [x,z]=terminals[0];

@@ -19,7 +19,7 @@ with sync_playwright() as pw:
  afterStep(1/120);
  if(!Number.isFinite(p.x+p.y+p.z+p.v+p.pitch+p.roll))throw Error(aircraft+' invalid state')
  }};void 0""")
- suites=('airports','districts','aerial')
+ suites=('airports','districts','aerial','frontage')
  if any(suite in sys.argv for suite in suites):
   from pathlib import Path
   for suite in suites:

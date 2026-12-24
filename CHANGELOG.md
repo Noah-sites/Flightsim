@@ -1,3 +1,9 @@
+## 0.16.1 — Terminal road access
+
+- Connected passenger terminals to existing streets and airport approach roads at all seven airports. Added signed entrances, sidewalks, drop-off lanes and crosswalks.
+- Routed Highridge's terminal drive around the north end of the runway to the west bench road. Reworked Dallas–Fort Worth's five approach spurs to run along the arrivals buildings and garages.
+- Marked road underpasses at JFK, Heathrow and Dallas–Fort Worth on the airport chart and at tunnel mouths.
+
 ## 0.16.0 — Airport connections and extended horizons
 
 - Connected Highridge's west bench and village to the Eastborough arterial via Highridge Pass Road. The navigation chart and minimap trace the same route.
