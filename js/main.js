@@ -132,7 +132,11 @@ function setFlightExpanded(on){
  $('fullControls').hidden=!on;if(on)fsRoot.classList.toggle('hide-flight-controls',!mobilePad);
  syncFullscreenControls();fitFlightScreen();neutral();
 }
-function syncFullscreenControls(){const visible=!fsRoot.classList.contains('hide-flight-controls');$('fullControls').textContent=visible?'Hide controls':'Show controls';$('fullControls').setAttribute('aria-pressed',String(visible))}
+function syncFullscreenControls(){
+ const visible=!fsRoot.classList.contains('hide-flight-controls'),button=$('fullControls');
+ button.setAttribute('aria-label',visible?'Hide lower flight controls':'Show lower flight controls');
+ button.setAttribute('aria-pressed',String(visible));
+}
 function exitFlightFullscreen(){
  fullscreenAttempt++;const native=nativeFullscreen()===fsRoot;enteredNative=false;setFlightExpanded(false);
  if(native){const exit=document.exitFullscreen||document.webkitExitFullscreen;try{const result=exit?.call(document);result?.catch?.(()=>{})}catch{}}

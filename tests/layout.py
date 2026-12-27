@@ -59,6 +59,7 @@ with sync_playwright() as pw:
         press("#fullscreenToggle")
         tab.wait_for_function("flightExpanded && document.querySelector('#fullControls').offsetWidth>0")
         assert tab.is_visible("#flightHud")
+        assert ev("$('flightHud').getBoundingClientRect().top >= $('flightViewTools').getBoundingClientRect().bottom")
         tab.wait_for_function("""()=>{const r=c.getBoundingClientRect();
          return r.left>=-1 && r.top>=-1 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && r.height>80}""")
         print(width, height, "touch", touch, "native", ev("!!nativeFullscreen()"),
