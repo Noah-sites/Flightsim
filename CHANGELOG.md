@@ -1,3 +1,8 @@
+## 0.17.5 — Corner HUD layout
+
+- Moved the throttle and engine spool readouts to a vertical gauge in the lower right.
+- Placed the optional key guide in the upper left and moved flight mode into the status row below the viewport.
+
 ## 0.17.4 — Taxi backup and keyboard shortcuts
 
 - Added a hold-to-back-up control for low-speed taxi corrections. Reverse thrust still decelerates the aircraft during rollout.
