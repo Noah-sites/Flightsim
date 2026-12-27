@@ -10,7 +10,6 @@ button:active,button.held{background:#4478a1}
 button.active{background:#265674;border-color:#65b3da}
 .screen{position:relative;overflow:hidden}
 canvas{width:100%;height:auto;aspect-ratio:1.65;display:block;background:#729fbe}
-.mode{position:absolute;top:10px;left:10px;background:#102333bb;padding:6px 9px;border-radius:4px;font-size:10px;letter-spacing:1px}
 #rotateCue{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);pointer-events:none;padding:5px 9px;border:1px solid #8baab7;border-radius:4px;background:#102333e8;color:#e8f0f6;font-size:11px;font-weight:700;letter-spacing:.07em;white-space:nowrap}
 #rotateCue.ready{border-color:#9bedd0;color:#9bedd0}
 .pause{position:absolute;top:8px;right:8px;background:#152638aa}
@@ -40,7 +39,7 @@ canvas{width:100%;height:auto;aspect-ratio:1.65;display:block;background:#729fbe
 #aircraftSpecs{color:#9db5c9;font-size:11px;padding:0 14px 10px}
 #afterburner[hidden],#gread[hidden]{display:none}
 #afterburner.active{background:#8c4827;border-color:#ffad66}
-#mapTools{position:absolute;bottom:12px;right:12px;display:flex;gap:5px}
+#mapTools{position:absolute;bottom:12px;right:calc(var(--power-width) + 2 * var(--hud-edge));display:flex;gap:5px}
 #mapTools[hidden],#mapToggle[hidden]{display:none}
 #mapTools button{background:#122535e8;min-width:40px;font-size:13px}
 .screen.orbit-map #mouseaim{display:none}
@@ -56,7 +55,7 @@ canvas{width:100%;height:auto;aspect-ratio:1.65;display:block;background:#729fbe
 /* Shared map overlay: sized to flight view, with separate hit targets. */
 [hidden]{display:none!important}
 #flightStage{display:grid;place-items:center;background:#0b121b}
-#flightStage>.screen{width:100%;max-width:1072px;aspect-ratio:1.65}
+#flightStage>.screen{--hud-edge:8px;--power-width:74px;width:100%;max-width:1072px;aspect-ratio:1.65;container-type:inline-size}
 #flightViewTools{position:absolute;top:8px;right:8px;display:flex;gap:4px;z-index:4;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
 #flightViewTools button{padding:6px 8px;background:#152638e8;font-size:11px;white-space:nowrap}
 #flightViewTools button.active{background:#265674}
@@ -66,7 +65,6 @@ canvas{width:100%;height:auto;aspect-ratio:1.65;display:block;background:#729fbe
 .miniTools{display:flex;align-items:center;gap:3px;padding:3px 4px;font-size:9px;letter-spacing:1px;color:#d2e0e7}
 .miniTools span{flex:1}
 .miniTools button{padding:3px 8px;font-size:12px;min-width:25px}
-@media(max-width:500px){#flightViewTools{top:4px;right:4px;gap:2px;max-width:76%}#flightViewTools button{font-size:9px;padding:5px 5px}.mode{top:4px;left:4px;max-width:32%;font-size:8px;padding:4px}#miniPanel{top:33px;right:4px;width:27%;min-width:84px}.miniTools button{padding:2px 6px}}
 /* Native fullscreen when available; fixed viewport fallback for mobile Safari.
    The stage fits the unchanged 990x600 canvas without stretch or cropping. */
 body.flight-expanded{overflow:hidden}
@@ -99,60 +97,57 @@ body.flight-expanded{overflow:hidden}
 #consoleDeck input[type=range]{width:54%;accent-color:#68d4c6}
 #consoleDeck output{display:block;color:#89e3ce;line-height:1.55;white-space:pre-line;font-variant-numeric:tabular-nums}
 #consoleDeck p{line-height:1.45;color:#9fb5c5;margin:7px 0}
-@media(max-width:600px){.mode{max-width:24%}#flightViewTools{max-width:74%}#consoleDeck{top:32px;max-height:calc(100% - 36px)}}
+@media(max-width:600px){#consoleDeck{top:32px;max-height:calc(100% - 36px)}}
 
 #transport{position:absolute;bottom:2%;left:4%;width:92%;background:#0d1f2ef2;border:1px solid #668b9f;border-radius:9px;padding:8px;display:flex;align-items:center;gap:5px;justify-content:center;flex-wrap:wrap;z-index:8;font-size:12px}
 #timeline{width:99%;accent-color:#66dccf;touch-action:none}
 #transport button,#transport select{padding:6px;font-size:12px}
 #timeAgo{color:#87eaca;font-variant-numeric:tabular-nums}
 #returnLive{background:#16595d}
-#fsim.reviewing #flightViewTools,#fsim.reviewing #miniPanel,#fsim.reviewing #rotateCue,#fsim.reviewing .mode{display:none}
+#fsim.reviewing #flightViewTools,#fsim.reviewing #miniPanel,#fsim.reviewing #rotateCue,#fsim.reviewing #flightmode,#fsim.reviewing #flightHud,#fsim.reviewing #throttleHud{display:none}
 
 #fsim.expanded>#renderControls{display:none!important}
 #consoleDeck header{position:sticky;top:-12px;background:#0d1b29;z-index:1;padding:5px 0}
 #consoleDeck{overscroll-behavior:contain}
 @media(max-width:520px){
- #flightViewTools{max-width:100%;flex-wrap:nowrap}
- #flightViewTools button{padding:5px 4px;font-size:9px}
- .mode{display:none}
- #fsim.expanded #miniPanel{top:32px}
  #consoleDeck{padding:8px}
  #consoleDeck header{top:-8px}
 }
 
-#gateFlightControls{position:absolute;z-index:5;left:10px;bottom:9px;display:flex;align-items:center;gap:12px;max-width:calc(100% - 20px);padding:7px 9px;background:#10232ef2;border:1px solid #5a9292;border-radius:7px;color:#e8f3f4;font-size:11px;box-shadow:0 3px 15px #06101785}
+#gateFlightControls{position:absolute;z-index:5;left:var(--hud-edge);bottom:var(--hud-edge);display:flex;align-items:center;gap:12px;max-width:calc(100% - var(--power-width) - 3 * var(--hud-edge));padding:7px 9px;background:#10232ef2;border:1px solid #5a9292;border-radius:7px;color:#e8f3f4;font-size:11px;box-shadow:0 3px 15px #06101785}
 #gateFlightControls[hidden],#fsim.reviewing #gateFlightControls{display:none}
 #gateFlightControls strong{display:block;color:#90efda;font-size:11px;letter-spacing:.05em}
 #gateHint{display:block;line-height:1.3}
 .gateActions{display:flex;flex-wrap:wrap;gap:5px;flex-shrink:0}
 .gateActions button{border:1px solid #426979;padding:6px 8px;font-size:11px;background:#254452}
 .gateActions #gateAction{color:#eefbf5;background:#236656}
-@media(max-width:600px){#gateFlightControls{left:5px;bottom:4px;gap:5px;padding:4px 5px;font-size:9px;max-width:calc(100% - 10px)}#gateFlightControls strong,.gateActions button{font-size:9px}.gateActions{max-width:120px;gap:3px}.gateActions button{padding:3px 5px}}
-
-#flightStage>.screen{container-type:inline-size}
-#flightHudStack{position:absolute;z-index:5;top:max(38px,10%);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 16px);display:grid;justify-items:center;gap:4px;pointer-events:none}
-#fsim.reviewing #flightHudStack{display:none}
-.hudPower{width:166px;box-sizing:border-box;padding:4px 7px 6px;border:1px solid #4a6875;border-radius:5px;background:#0c1d2aee;color:#d6e8ee;font-size:11px;font-weight:650}
-.hudPower.reversing{border-color:#b47b42}
-.hudPower>div{display:flex;justify-content:space-between;align-items:center;gap:5px}
-.hudPower output{color:#e4fff4;font-variant-numeric:tabular-nums}
-#hudReverse{font-size:9px;color:#ffd095;letter-spacing:.02em}
-#throttleHud .throttleTrack{position:relative;display:block;margin:5px 0 4px}
-#spoolMarker{position:absolute;top:-2px;bottom:-2px;left:clamp(0px,calc(var(--engine-spool,0%) - 1px),calc(100% - 2px));width:2px;border-radius:2px;background:#ffc87e;box-shadow:0 0 0 1px #0c1d2a}
-.hudPowerFooter{font-size:9px}
-.hudPowerFooter #hudSpool,.hudPowerFooter #hudBackup{color:#ffd095}
-#throttleMeter{display:block;width:100%;height:4px;margin:0;appearance:none;border:0;border-radius:3px;overflow:hidden;background:#2b4657;accent-color:#76dfc6}
+#throttleHud{--track-length:clamp(45px,14cqw,104px);--track-width:9px;position:absolute;z-index:5;right:var(--hud-edge);bottom:var(--hud-edge);width:var(--power-width);display:grid;justify-items:center;gap:3px;padding:5px;border:1px solid #4a6875;border-radius:5px;background:#0c1d2aee;color:#d6e8ee;font-size:10px;font-weight:650;line-height:1.2;text-align:center;pointer-events:none}
+#throttleHud.reversing{border-color:#b47b42}
+#hudPower{color:#e4fff4;font-size:14px;font-variant-numeric:tabular-nums}
+#hudSpool,#hudReverse,#hudBackup{font-size:9px;color:#ffd095}
+.throttleTrack{position:relative;width:var(--track-width);height:var(--track-length);margin:2px 0}
+#spoolMarker{position:absolute;left:-3px;right:-3px;bottom:clamp(0px,calc(var(--engine-spool,0%) - 1px),calc(100% - 2px));height:2px;border-radius:2px;background:#ffc87e;box-shadow:0 0 0 1px #0c1d2a}
+#throttleMeter{position:absolute;left:100%;bottom:0;width:var(--track-length);height:var(--track-width);transform:rotate(-90deg);transform-origin:bottom left;margin:0;appearance:none;border:0;border-radius:3px;overflow:hidden;background:#2b4657;accent-color:#76dfc6}
 #throttleMeter::-webkit-progress-bar{background:#2b4657}
 #throttleMeter::-webkit-progress-value{background:#76dfc6}
 #throttleMeter::-moz-progress-bar{background:#76dfc6}
-#flightHud{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 10px;max-width:100%;margin:0;padding:4px 8px;list-style:none;border:1px solid #4a6875;border-radius:5px;background:#0c1d2aee;color:#d6e8ee;font-size:11px;font-weight:600}
-#flightHud li{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
-#flightHud kbd{font:inherit;color:#a4f2db}
-@container (max-width:600px){
+#flightHud{position:absolute;z-index:5;top:var(--hud-edge);left:var(--hud-edge);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px;width:min(288px,42%);margin:0;padding:5px 8px;list-style:none;border:1px solid #4a6875;border-radius:5px;background:#0c1d2aee;color:#d6e8ee;font-size:11px;font-weight:600;line-height:1.25;pointer-events:none}
+#flightHud li{display:flex;align-items:baseline;justify-content:space-between;gap:4px;min-width:0}
+#flightHud kbd{font:inherit;color:#a4f2db;text-align:right;white-space:nowrap}
+@media(max-width:600px){#flightStage>.screen{--hud-edge:6px;--power-width:62px}}
+@container (max-width:660px){
  #flightViewTools{top:4px;right:4px;gap:3px;max-width:calc(100% - 8px);flex-wrap:nowrap}
  #flightViewTools button{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:9px;padding:5px 4px}
- #miniPanel,#fsim.expanded #miniPanel{top:auto;right:6px;bottom:5px}
- #flightHudStack{top:32px}
+ #flightHud{top:34px;display:flex;flex-wrap:wrap;width:max-content;max-width:66%;gap:2px 10px;padding:4px 6px;font-size:10px}
+ #flightHud:has(~ #miniPanel:not([hidden])){max-width:calc(100% - var(--power-width) - clamp(82px,24%,104px) - 4 * var(--hud-edge))}
+ #miniPanel{top:34px;right:calc(var(--power-width) + 2 * var(--hud-edge));width:clamp(82px,24%,104px);min-width:0}
+ .miniTools button{padding:2px 6px}
+ #throttleHud{font-size:9px;gap:2px;padding:4px}
+ #rotateCue{bottom:35%}
+ #gateFlightControls{gap:5px;padding:4px 5px;font-size:9px}
+ #gateFlightControls strong,.gateActions button{font-size:9px}
+ .gateActions{max-width:120px;gap:3px}
+ .gateActions button{padding:3px 5px}
 }
 .throttleLine{display:flex;align-items:center;gap:7px}
 .throttleLine input{min-width:0}

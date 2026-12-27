@@ -76,26 +76,50 @@ with sync_playwright() as pw:
             assert tab.is_visible("#settings") and ev("rebinding===null")
         press("#closeControls")
         assert tab.is_visible("#flightHud")
-        assert ev("""()=>{const strip=$('flightHud').getBoundingClientRect(),screen=c.getBoundingClientRect();
-         return Math.abs((strip.left+strip.right)-(screen.left+screen.right))<2
-          && strip.top>screen.top && strip.right<=screen.right}""")
+        ev("""window.checkHudLayout=()=>{
+         const rect=id=>$(id).getBoundingClientRect(),screen=c.getBoundingClientRect();
+         const guide=rect('flightHud'),tools=rect('flightViewTools'),gauge=rect('throttleHud'),bar=rect('throttleMeter');
+         const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+         return guide.left>=screen.left&&guide.left<=screen.left+10&&guide.top<screen.top+40&&!overlaps(guide,tools)
+          && gauge.right<=screen.right&&gauge.right>=screen.right-10&&gauge.bottom<=screen.bottom&&gauge.bottom>=screen.bottom-10
+          && bar.height>3*bar.width&&(!$('miniPanel').hidden?!overlaps(gauge,rect('miniPanel'))&&!overlaps(guide,rect('miniPanel')):true)
+          && (!$('gateFlightControls').hidden?!overlaps(gauge,rect('gateFlightControls')):true)
+          && (!$('mapTools').hidden?!overlaps(gauge,rect('mapTools')):true)
+          && !!$('flightmode').closest('.systemreadout');
+        }""")
+        assert ev("checkHudLayout()")
+        press("#miniToggle")
+        assert ev("checkHudLayout()")
+        press("#miniToggle")
+        assert ev("""()=>{
+         const initial=p.engine;
+         p.engine=.2;updateThrottleDisplay();
+         const low=$('spoolMarker').getBoundingClientRect().top;
+         p.engine=.8;updateThrottleDisplay();
+         const high=$('spoolMarker').getBoundingClientRect().top;
+         p.engine=initial;updateThrottleDisplay();
+         return low-high>$('throttleMeter').getBoundingClientRect().height*.5;
+        }""")
         ev("""()=>{const turn=$('yawControls').querySelector('[data-hold=yawRight]');
          turn.dispatchEvent(new PointerEvent('pointerdown',{pointerId:7,pointerType:'touch'}));
          if(!controlHeld('yawRight'))throw Error('Touch rudder did not engage');
          turn.dispatchEvent(new PointerEvent('pointercancel',{pointerId:7,pointerType:'touch'}));
          if(controlHeld('yawRight'))throw Error('Touch rudder stuck');}""")
-        ev("reset('takeoff')")
+        ev("beginAirportOps('gate')")
+        assert tab.is_visible("#gateFlightControls") and ev("checkHudLayout()")
         assert tab.locator("#flightHud").get_by_text("Reverse", exact=True).is_visible()
         assert tab.locator("#flightHud").get_by_text("Back up (hold)", exact=True).is_visible()
         assert not tab.locator("#flightHud").get_by_text("Roll", exact=True).count()
         ev("reset('free')")
         assert tab.locator("#flightHud").get_by_text("Roll", exact=True).is_visible()
         assert not tab.locator("#flightHud").get_by_text("Reverse", exact=True).count()
-        ev("reset('landing')")
+        ev("aircraft='rocket';reset('launch');toggleOrbitMap()")
+        assert tab.is_visible("#mapTools") and ev("checkHudLayout()")
+        ev("aircraft='737';reset('landing')")
         press("#fullscreenToggle")
         tab.wait_for_function("flightExpanded && document.querySelector('#fullControls').offsetWidth>0")
         assert tab.is_visible("#flightHud")
-        assert ev("$('flightHudStack').getBoundingClientRect().top >= $('flightViewTools').getBoundingClientRect().bottom")
+        assert ev("checkHudLayout()")
         tab.wait_for_function("""()=>{const r=c.getBoundingClientRect();
          return r.left>=-1 && r.top>=-1 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && r.height>80}""")
         print(width, height, "touch", touch, "native", ev("!!nativeFullscreen()"),

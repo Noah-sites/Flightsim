@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FlightSim | Aircraft & Spaceflight</title>
-<link rel="stylesheet" href="styles.css?v=0.17.4">
+<link rel="stylesheet" href="styles.css?v=0.17.5">
 </head>
 <body>
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.17.4</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.17.5</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div><div style="color:#a9c5d9"><a href="https://noah-sites.github.io/Home/" style="display:inline-block;color:inherit;font:600 12px/24px system-ui;letter-spacing:normal;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">← Project Hub</a></div>
@@ -35,7 +35,7 @@
 <div id="flightStage"><div class="screen">
 <canvas id="flightview" width="990" height="600">
 </canvas>
-<div class="mode" id="flightmode">FINAL APPROACH · RWY 36</div>
+<ul id="flightHud" aria-label="Keyboard quick reference" hidden></ul>
 <div id="rotateCue" hidden></div>
 <span id="mouseaim">
 </span>
@@ -55,14 +55,13 @@
 <header><strong>Flight desk</strong><button id="closeDesk">Close</button></header>
 <nav id="deskTabs"></nav><div id="deskPages"></div></aside>
 <div id="flightViewTools"><button id="deskButton">Flight desk</button><button id="miniToggle" aria-pressed="false" title="Toggle minimap">Minimap: Off</button><button id="expandControls" aria-haspopup="dialog" aria-controls="settings">Controls</button><button id="fullscreenToggle" aria-pressed="false">Fullscreen</button><button id="fullControls" hidden aria-pressed="true" title="Show or hide touch controls">Touch panel</button><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
-<div id="flightHudStack">
-<section class="hudPower" id="throttleHud" aria-label="Throttle status">
-<div><label for="throttleMeter">Throttle</label><span id="hudReverse" hidden>REVERSE ACTIVE</span><output id="hudPower">48%</output></div>
+<section id="throttleHud" aria-label="Throttle status">
+<label for="throttleMeter">Throttle</label>
+<output id="hudPower">48%</output>
 <div class="throttleTrack"><progress id="throttleMeter" max="100" value="48"></progress><span id="spoolMarker" aria-hidden="true"></span></div>
-<div class="hudPowerFooter"><span id="hudSpool">Engine 48%</span><span id="hudBackup" hidden>BACKING</span></div>
+<span id="hudSpool">Engine 48%</span>
+<span id="hudReverse" hidden>REVERSE ACTIVE</span><span id="hudBackup" hidden>BACKING</span>
 </section>
-<ul id="flightHud" aria-label="Keyboard quick reference" hidden></ul>
-</div>
 <aside id="miniPanel" hidden aria-label="Navigation minimap"><canvas id="miniCanvas" width="240" height="200" aria-label="Aircraft location and nearby landmarks; tap to set a waypoint"></canvas><div class="miniTools"><span>MAP</span><button id="miniOut" aria-label="Minimap zoom out">−</button><button id="miniIn" aria-label="Minimap zoom in">+</button></div></aside>
 <section id="gateFlightControls" aria-label="JFK ground operations" hidden>
 <div><strong id="gateTask"></strong><span id="gateHint"></span></div>
@@ -132,6 +131,7 @@
 </div>
 </div>
 <div class="systemreadout">
+<span id="flightmode">FINAL APPROACH · RWY 36</span>
 <span id="stallread" style="color:#ffd078">AOA 0°</span>
 <span id="trimread">TRIM 0.0°</span>
 <span id="engineread">ENGINE 48%</span>
@@ -183,60 +183,60 @@
 <button id="defaults">Restore default controls</button>
 </dialog>
 </main>
-<script src="js/core.js?v=0.17.4">
+<script src="js/core.js?v=0.17.5">
 </script>
-<script src="js/flight-state.js?v=0.17.4">
+<script src="js/flight-state.js?v=0.17.5">
 </script>
-<script src="js/physics.js?v=0.17.4">
+<script src="js/physics.js?v=0.17.5">
 </script>
-<script src="js/airports.js?v=0.17.4"></script>
-<script src="js/terrain.js?v=0.17.4">
+<script src="js/airports.js?v=0.17.5"></script>
+<script src="js/terrain.js?v=0.17.5">
 </script>
-<script src="js/geometry.js?v=0.17.4">
+<script src="js/geometry.js?v=0.17.5">
 </script>
-<script src="js/gpu-renderer.js?v=0.17.4"></script>
-<script src="js/aircraft-models.js?v=0.17.4">
+<script src="js/gpu-renderer.js?v=0.17.5"></script>
+<script src="js/aircraft-models.js?v=0.17.5">
 </script>
-<script src="js/landmarks.js?v=0.17.4">
+<script src="js/landmarks.js?v=0.17.5">
 </script>
-<script src="js/rocket.js?v=0.17.4">
+<script src="js/rocket.js?v=0.17.5">
 </script>
-<script src="js/orbit-map.js?v=0.17.4">
+<script src="js/orbit-map.js?v=0.17.5">
 </script>
-<script src="js/airport-scenery.js?v=0.17.4"></script>
-<script src="js/airport-architecture.js?v=0.17.4"></script>
-<script src="js/airport-ramp.js?v=0.17.4"></script>
-<script src="js/airport-lights.js?v=0.17.4"></script>
-<script src="js/airport-surroundings.js?v=0.17.4"></script>
-<script src="js/scenery.js?v=0.17.4">
+<script src="js/airport-scenery.js?v=0.17.5"></script>
+<script src="js/airport-architecture.js?v=0.17.5"></script>
+<script src="js/airport-ramp.js?v=0.17.5"></script>
+<script src="js/airport-lights.js?v=0.17.5"></script>
+<script src="js/airport-surroundings.js?v=0.17.5"></script>
+<script src="js/scenery.js?v=0.17.5">
 </script>
-<script src="js/water.js?v=0.17.4">
+<script src="js/water.js?v=0.17.5">
 </script>
-<script src="js/airport-district-plan.js?v=0.17.4"></script>
-<script src="js/metro.js?v=0.17.4"></script>
-<script src="js/airport-districts.js?v=0.17.4"></script>
-<script src="js/airport-district-sites.js?v=0.17.4"></script>
-<script src="js/terminal-frontage.js?v=0.17.4"></script>
-<script src="js/collisions.js?v=0.17.4">
+<script src="js/airport-district-plan.js?v=0.17.5"></script>
+<script src="js/metro.js?v=0.17.5"></script>
+<script src="js/airport-districts.js?v=0.17.5"></script>
+<script src="js/airport-district-sites.js?v=0.17.5"></script>
+<script src="js/terminal-frontage.js?v=0.17.5"></script>
+<script src="js/collisions.js?v=0.17.5">
 </script>
-<script src="js/naval.js?v=0.17.4"></script>
-<script src="js/cockpit.js?v=0.17.4"></script>
-<script src="js/navigation.js?v=0.17.4"></script>
-<script src="js/renderer.js?v=0.17.4">
+<script src="js/naval.js?v=0.17.5"></script>
+<script src="js/cockpit.js?v=0.17.5"></script>
+<script src="js/navigation.js?v=0.17.5"></script>
+<script src="js/renderer.js?v=0.17.5">
 </script>
-<script src="js/director.js?v=0.17.4"></script>
-<script src="js/reports.js?v=0.17.4"></script>
-<script src="js/sound.js?v=0.17.4"></script>
-<script src="js/suspension.js?v=0.17.4"></script>
-<script src="js/engines.js?v=0.17.4"></script>
-<script src="js/structure.js?v=0.17.4"></script>
-<script src="js/replay.js?v=0.17.4"></script>
-<script src="js/weather.js?v=0.17.4"></script>
-<script src="js/light.js?v=0.17.4"></script>
-<script src="js/challenges.js?v=0.17.4"></script>
-<script src="js/gate-operations.js?v=0.17.4"></script>
-<script src="js/flight-controls.js?v=0.17.4"></script>
-<script src="js/main.js?v=0.17.4">
+<script src="js/director.js?v=0.17.5"></script>
+<script src="js/reports.js?v=0.17.5"></script>
+<script src="js/sound.js?v=0.17.5"></script>
+<script src="js/suspension.js?v=0.17.5"></script>
+<script src="js/engines.js?v=0.17.5"></script>
+<script src="js/structure.js?v=0.17.5"></script>
+<script src="js/replay.js?v=0.17.5"></script>
+<script src="js/weather.js?v=0.17.5"></script>
+<script src="js/light.js?v=0.17.5"></script>
+<script src="js/challenges.js?v=0.17.5"></script>
+<script src="js/gate-operations.js?v=0.17.5"></script>
+<script src="js/flight-controls.js?v=0.17.5"></script>
+<script src="js/main.js?v=0.17.5">
 </script>
 </body>
 </html>
