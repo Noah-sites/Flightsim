@@ -22,11 +22,13 @@ function rotateLocal(pitch,roll,yaw){
  p.forward=unit(f);p.right=unit(cross(u,p.forward));p.up=cross(p.forward,p.right);attitude();
 }
 function reset(m=mode){
+ const gateScenario=airportOpsModes[m]&&aircraft==='737'&&selectedAirport==='jfk'?m:null;
+ if(airportOpsModes[m])m=gateScenario?airportOpsModes[m]:'free';
  if(p?.log)saveReport();
  bellySupportFlight=null;bellySupportVertices=[];
  if(mixer)mixer.plane=null;
  if(m==='carrierLaunch'||m==='carrierApproach'){if(fighter()){navalReset(m);return}m='free'}
- if(rocket()){clearTape();deskFlight=null;resetRocket();return}if(floatplane()&&m==='takeoff')m='water';
+ if(rocket()){$('gateFlightControls').hidden=true;$('gateStart').hidden=true;clearTape();deskFlight=null;resetRocket();return}if(floatplane()&&m==='takeoff')m='water';
 resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls.roll=controls.yaw=0;p={
  x:0,z:m==='landing'?-3400:m==='free'?100:90,y:m==='landing'?180:m==='free'?1800:0,v:m==='landing'?profile().approach:m==='free'?profile().free:0,hd:0,pitch:m==='landing'?-2.8:0,roll:0,vy:m==='landing'?-3.3:0,th:m==='landing'?profile().landingPower:m==='free'?.9:0,gear:m!=='free',flaps:m==='free'?0:20,brake:false,spoilers:false,reverse:false,trim:0,engine:m==='landing'?profile().landingPower:m==='free'?.9:0,pitchRate:0,rollRate:0,yawRate:0,
  structuralDamage:0,engineDamage:0,engineOut:false,gearCompression:0,bounced:false,ap:false,ground:m==='takeoff',ended:false,touch:false,takeoffComplete:false,ab:false,g:1,boom:0,supersonic:false,stallLevel:0,stallSide:1,
@@ -44,10 +46,13 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  $('pause').textContent='Ⅱ';
  $('flightmode').textContent=m==='landing'?'FINAL APPROACH · '+activeAirport().code+' RWY '+runwayName(airportRunways(activeAirport())[0]):m==='free'?'FREE FLIGHT · AEROBATICS':'DEPARTURE · '+activeAirport().code+' RWY '+runwayName(airportRunways(activeAirport())[0]);
  msg(fighter()?(m==='landing'?'Maintain about 145–165 knots, lower the gear and flare gently.':m==='takeoff'?'Advance throttle, rotate around 145 knots and retract gear after liftoff.':'F-16 free flight: arm afterburner with X, then advance throttle above 85%.'):(m==='landing'?'Maintain approach speed. Keep the runway centered and flare just before landing.':m==='free'?'Free flight: S pulls up, W pushes down, A/D roll, Q/E yaw. Try full loops and rolls.':'Set throttle to 100%. At 140 knots, gently pull the nose up.'));
- if(floatplane()){ $('flightmode').textContent=m==='water'?'BEAVER · LAKE TAKEOFF':m==='landing'?'BEAVER · LAKE APPROACH':'BEAVER · FREE FLIGHT';msg(m==='water'?'Advance throttle, accelerate, then gently pull back above 35 m/s (68 kt).':m==='landing'?'Approach the lake heading east, flare gently and touch down on the floats.':'Explore the waterways. Select Water takeoff to start at the lake.')}sync()}
+ if(floatplane()){ $('flightmode').textContent=m==='water'?'BEAVER · LAKE TAKEOFF':m==='landing'?'BEAVER · LAKE APPROACH':'BEAVER · FREE FLIGHT';msg(m==='water'?'Advance throttle, accelerate, then gently pull back above 35 m/s (68 kt).':m==='landing'?'Approach the lake heading east, flare gently and touch down on the floats.':'Explore the waterways. Select Water takeoff to start at the lake.')}
+ if(gateScenario){mode=gateScenario;initAirportOps(gateScenario);$('approach').classList.remove('active');$('departure').classList.remove('active')}
+ $('gateStart').classList.toggle('active',!!gateScenario);sync()}
 function msg(t){$('message').textContent=t}
 function sync(){
- syncDesk();syncNaval();syncNavigation();if(rocket()){syncRocket();return}
+ $('gateStart').hidden=rocket();$('brake').textContent='BRAKES';
+ syncDesk();syncNaval();syncNavigation();syncAirportOps();if(rocket()){syncRocket();return}
 for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','stallread','trimread','approach','freeflight'])$(id).hidden=false;
  $('departure').textContent=floatplane()?'Water takeoff':'Takeoff';
  if(floatplane())for(const id of ['gear','spoilers','reverse'])$(id).hidden=true;

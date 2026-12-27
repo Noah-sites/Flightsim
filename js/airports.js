@@ -245,7 +245,10 @@ function runwayContact(dt){
   return hardGearResponse(a.elev,p.velocity,Math.sin(hd*rad)*p.v+Math.abs(p.roll)*.45+Math.max(0,ias-profile().landingMax)*.5);
  }
  loadStruts(sink);p.tireSlip=dot(p.velocity,p.right);p.v=Math.max(0,dot(p.velocity,[Math.sin(p.hd*rad),0,Math.cos(p.hd*rad)]));touchdownSmoke();
- p.y=a.elev;p.groundAirport=a.id;p.ap=false;p.ground=true;p.touch=true;p.initialGlide=null;p.gearCompression=clamp(sink*.08,0,.45);orient(p.hd,0);p.vy=0;p.velocity=groundVelocity();p.th=p.engine=0;$('throttle').value=0;msg('Touchdown — '+a.name+' · '+Math.round(sink*196.85)+' ft/min. Brake to stop.');return true;
+ p.y=a.elev;p.groundAirport=a.id;
+ p.landedRunway=rawHd>90?runwayName(reverseRunway(a)):runwayName(a);
+ p.ap=false;p.ground=true;p.touch=true;p.initialGlide=null;p.gearCompression=clamp(sink*.08,0,.45);orient(p.hd,0);p.vy=0;p.velocity=groundVelocity();p.th=p.engine=0;$('throttle').value=0;
+ msg('Touchdown — '+a.name+' · '+Math.round(sink*196.85)+' ft/min. '+(p.airportOps?'Slow for the runway exit.':'Brake to stop.'));return true;
 }
 function airportCollisionTerrain(previous,next){
  if(rocket()||floatplane())return false;
