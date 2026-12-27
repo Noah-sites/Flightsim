@@ -2,6 +2,7 @@
 // Flightsim — physics
 // ISA atmosphere and subsonic pitot relation; speed in m/s internally.
 const KT=1.943844,A0=340.294;
+const AIRLINER_TAKEOFF_THRUST=3.8;
 function airData(h,v){
  h=clamp(h,0,blackbird()?32000:20000);const T=288.15-.0065*Math.min(h,11000);
  const pressure=Math.pow(T/288.15,5.25588)*Math.exp(-Math.max(0,h-11000)/6341.6);
@@ -202,7 +203,7 @@ function update(dt,framePad){
    const groundPitch=clamp(p.pitch+change,0,12);
    orient(p.hd+groundTurn,groundPitch);
    p.y+=mainGearRise(groundPitch)-mainGearRise(previousPitch);
-   if(!rotating||p.pitch>=11.99&&p.pitchRate>0||groundPitch===0&&p.pitchRate<0)p.pitchRate=0;
+   p.pitchRate=rotating&&groundPitch<12?(groundPitch-previousPitch)/dt:0;
    p.rollRate=0;
   }else{
    // Rudder authority is limited by lateral acceleration and falls with speed.
@@ -272,6 +273,10 @@ function update(dt,framePad){
  const thrust=effectivePower*10.8*Math.pow(air.density,.35);
  const rolling=p.ground?rollTires(dt,brake,wheels):0;
  let acc=.25*(thrust-parasitic-induced-config)-rolling;
+ if(aircraft==='737'&&p.ground&&!p.touch&&!p.reverse){
+  // Blend from the taxi throttle response into the airborne engine model.
+  acc+=(AIRLINER_TAKEOFF_THRUST-2.7)*effectivePower*Math.pow(air.density,.35)*terrainSmooth((p.engine-.5)/.5);
+ }
  if(fighter()){
   const ab=p.ab?clamp((p.engine-.85)/.15,0,1):0;
   const jetThrust=(effectivePower*(hornet()?6.5:7.2)+ab*(hornet()?4.6:5.8)*engineFactor)*Math.pow(air.density,.32);
@@ -299,7 +304,7 @@ function update(dt,framePad){
   const wingHealth=(wingEfficiency(-1)+wingEfficiency(1))*.5;
   const lift=Math.min(fighter()?9*9.81:3.5*9.81,Math.max(-3*9.81,q*wingArea/mass*cl))*liftEfficiency(wingHealth);
   const liftForce=Math.hypot(...liftDir)>.001?mul(unit(liftDir),lift):[0,0,0];
-  const thrustAcc=blackbird()?(effectivePower*5.5+(p.ab?clamp((p.engine-.85)/.15,0,1)*4*engineFactor:0))*Math.pow(air.density,.32):floatplane()?effectivePower*3.6*Math.pow(air.density,.55):concorde()?effectivePower*5.8*Math.pow(air.density,.32):fighter()?(effectivePower*(hornet()?6.5:7.2)+(p.ab?clamp((p.engine-.85)/.15,0,1)*(hornet()?4.6:5.8)*engineFactor:0))*Math.pow(air.density,.32):effectivePower*3.8*Math.pow(air.density,.35);
+  const thrustAcc=blackbird()?(effectivePower*5.5+(p.ab?clamp((p.engine-.85)/.15,0,1)*4*engineFactor:0))*Math.pow(air.density,.32):floatplane()?effectivePower*3.6*Math.pow(air.density,.55):concorde()?effectivePower*5.8*Math.pow(air.density,.32):fighter()?(effectivePower*(hornet()?6.5:7.2)+(p.ab?clamp((p.engine-.85)/.15,0,1)*(hornet()?4.6:5.8)*engineFactor:0))*Math.pow(air.density,.32):effectivePower*AIRLINER_TAKEOFF_THRUST*Math.pow(air.density,.35);
   const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
   const damageDrag=(1-wingHealth)*.12+Math.abs(wingEfficiency(-1)-wingEfficiency(1))*.025;
   const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+damageDrag+((fighter()||concorde()||blackbird())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
