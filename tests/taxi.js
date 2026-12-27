@@ -6,15 +6,18 @@ $('conditions').value='Clear';setClimate();Object.assign(weather,wxTarget);
 aircraft='737';reset('takeoff');
 putLever('throttle',31);
 check(Math.abs(p.th-.10)<.001&&$('powerlabel').textContent==='10.0%','extra slider travel at taxi power');
-check(Number($('hudThrottle').value)===31,'both levers show the same position');
+check(Math.abs($('throttleMeter').value-10)<.01&&$('hudPower').textContent==='10.0%','HUD shows throttle demand instead of position on the taxi scale');
+$('reverse').click();
+check(!$('hudReverse').hidden&&$('throttleMeter').value===0,'reverse has its own status alongside idle forward throttle');
+$('reverse').click();putLever('throttle',31);
 $('taxiIdle').click();check(p.th===0,'idle button returns to zero thrust');
 keys.throttleUp=true;runSteps(30,false);neutral();
 const pulse=p.th;
 check(pulse>.02&&pulse<.025,'short throttle input adds about two percentage points while taxiing');
-putLever('hudThrottle',100);check(p.th===1,'full takeoff power is always available');
+putLever('throttle',100);check(p.th===1&&$('throttleMeter').value===100,'full takeoff power is always available');
 putLever('throttle',31);p.ground=false;updateThrottleDisplay();
 check(Math.abs(p.th-.1)<.001&&Number($('throttle').value)===10,'changing to flight scale preserves thrust');
-putLever('hudThrottle',50);check(p.th===.5,'flight throttle remains linear');
+putLever('throttle',50);check(p.th===.5&&$('throttleMeter').value===50,'flight throttle remains linear');
 
 const surface={type:'asphalt',wet:false};
 function steadySteer(speed,road,command=1){
