@@ -1,3 +1,9 @@
+## 0.17.1 — Taxi handling and flight controls HUD
+
+- Expanded the low-power end of the ground throttle, added an Idle shortcut and showed groundspeed during slow rolls.
+- Modeled progressive nosewheel steering, with tighter turns at taxi speed and gentler steering during fast runway rolls. Wet pavement and unpaved surfaces reduce available grip.
+- Added an optional top-center flight control strip with throttle, gear, flaps, brakes, autopilot and expandable flight inputs. The HUD preference persists between sessions.
+
 ## 0.17.0 — JFK gate operations
 
 - Added Gate Start and landing practice for the 737 at JFK. Start Ready or Cold at G12, push back, and taxi to Runway 04L with ground guidance and a hold-short clearance.

@@ -8,23 +8,25 @@ function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(tape.activ
 function touchControlKey(key,touch){return touch?(key==='up'?'down':key==='down'?'up':key):key}
 const mobilePad=typeof matchMedia==='function'&&matchMedia('(hover: none), (pointer: coarse)').matches;
 document.querySelectorAll('[data-hold]').forEach(b=>{
- const physical=b.dataset.hold;let activeKey=null,activePointer=null;
+ const physical=b.dataset.hold;
  if(mobilePad&&(physical==='up'||physical==='down'))b.setAttribute('aria-label',physical==='up'?'Pitch down':'Pitch up');
  function on(e){
-  e.preventDefault();if(activePointer!==null)return;
-  activePointer=e.pointerId;
-  activeKey=touchControlKey(physical,mobilePad||e.pointerType==='touch'||e.pointerType==='pen');
-  keys[activeKey]=true;b.classList.add('held');
+  if(e.button!==0||tape.active)return;
+  e.preventDefault();if(heldControls.has(b))return;
+  const action=touchControlKey(physical,mobilePad||e.pointerType==='touch'||e.pointerType==='pen');
+  heldControls.set(b,{action,pointer:e.pointerId});b.classList.add('held');
   try{b.setPointerCapture(e.pointerId)}catch{}
  }
- function off(e){
-  if(activePointer===null||e.pointerId!==activePointer)return;
-  keys[activeKey]=false;activeKey=null;activePointer=null;b.classList.remove('held');
- }
+ function off(e){if(heldControls.get(b)?.pointer===e.pointerId)releaseHeldControl(b)}
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
- window.addEventListener('blur',()=>{if(activeKey!==null)keys[activeKey]=false;activeKey=null;activePointer=null;b.classList.remove('held')});
+ b.addEventListener('keydown',e=>{
+  if(tape.active||e.code!=='Space'&&e.code!=='Enter')return;
+  e.preventDefault();e.stopPropagation();
+  if(!e.repeat&&!heldControls.has(b)){heldControls.set(b,{action:physical,key:e.code});b.classList.add('held')}
+ });
+ b.addEventListener('keyup',e=>{if(heldControls.get(b)?.key===e.code)releaseHeldControl(b)});
+ b.addEventListener('blur',()=>{if(heldControls.get(b)?.key)releaseHeldControl(b)});
 });
-$('throttle').oninput=e=>{p.ap=false;if(airportOpsPowerLocked()||p.water&&!p.water.seaplane){e.target.value=0;return}p.th=Number(e.target.value)/100;if(p.th>0)p.reverse=false;sync()};
 $('gear').onclick=()=>{if(!p.ground&&!floatplane()&&!p.gearLost&&!p.bellySkid)p.gear=!p.gear;sync()};
 $('flaps').onclick=()=>{if(blackbird())return;p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
 $('brake').onclick=()=>{p.brake=!p.brake;sync()};
@@ -75,6 +77,7 @@ document.addEventListener('keydown',e=>{
   if(code==='Enter'||code==='Escape'){if(!e.target.matches('button'))e.target.blur();return}
   if(e.target.matches('input,select'))return;
  }
+ if(e.target.closest?.('#flightHud, #hudToggle, #taxiIdle')&&(code==='Enter'||code==='Space'))return;
  if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
@@ -99,7 +102,7 @@ c.addEventListener('pointerup',stopOrbit);c.addEventListener('pointercancel',sto
 c.addEventListener('pointerleave',()=>{if(!orbitDrag){mouseX=mouseY=0;$('mouseaim').style.left='50%';$('mouseaim').style.top='47%'}});
 c.addEventListener('wheel',e=>{if(rocket()&&orbitMapOpen){e.preventDefault();changeMapZoom(Math.exp(-e.deltaY*.0012));return}if(external){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),profile().near,profile().far)}},{passive:false});
 c.addEventListener('dblclick',()=>{if(rocket()&&orbitMapOpen){fitOrbitMap();return}if(external)recenter()});
-window.addEventListener('blur',()=>{clearMapPointers();neutral();document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))});
+window.addEventListener('blur',()=>{clearMapPointers();neutral()});
 const renderMode=$('renderMode');
 try{gpuMode=localStorage.getItem('flightsim-renderer')==='webgl'?'webgl':'canvas'}catch{}
 renderMode.value=gpuMode;
@@ -129,7 +132,11 @@ function setFlightExpanded(on){
  $('fullControls').hidden=!on;if(on)fsRoot.classList.toggle('hide-flight-controls',!mobilePad);
  syncFullscreenControls();fitFlightScreen();neutral();
 }
-function syncFullscreenControls(){const visible=!fsRoot.classList.contains('hide-flight-controls');$('fullControls').textContent=visible?'Hide controls':'Show controls';$('fullControls').setAttribute('aria-pressed',String(visible))}
+function syncFullscreenControls(){
+ const visible=!fsRoot.classList.contains('hide-flight-controls'),button=$('fullControls');
+ button.setAttribute('aria-label',visible?'Hide lower flight controls':'Show lower flight controls');
+ button.setAttribute('aria-pressed',String(visible));
+}
 function exitFlightFullscreen(){
  fullscreenAttempt++;const native=nativeFullscreen()===fsRoot;enteredNative=false;setFlightExpanded(false);
  if(native){const exit=document.exitFullscreen||document.webkitExitFullscreen;try{const result=exit?.call(document);result?.catch?.(()=>{})}catch{}}

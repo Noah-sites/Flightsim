@@ -124,11 +124,6 @@ function updateAirportPushback(dt){
  }
  return true;
 }
-function airportOpsTiller(speed){
- const rudder=clamp(speed*.32,0,12);
- if(!p.airportOps||!p.ground)return rudder;
- return Math.min(20,rudder+speed*3.1*clamp((15-speed)/8,0,1));
-}
 function airportOpsAt(point,radius){
  return Math.hypot(p.x-point[0],p.z-point[1])<=radius;
 }

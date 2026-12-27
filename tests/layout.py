@@ -17,6 +17,7 @@ with sync_playwright() as pw:
     for width, height, touch in [(1440,960,False), (1024,768,True), (390,844,True), (844,390,True)]:
         tab = browser.new_page(viewport={"width":width,"height":height}, has_touch=touch, is_mobile=touch)
         tab.set_default_timeout(6000)
+        tab.set_default_navigation_timeout(20000)
         errors = []
         tab.on("pageerror", lambda error: errors.append(str(error)))
         tab.add_init_script("localStorage.setItem('flightsim-distance','5000')")
@@ -39,8 +40,26 @@ with sync_playwright() as pw:
         press("#miniToggle")
         assert tab.is_visible("#miniPanel")
         press("#miniToggle")
+        assert not tab.is_visible("#flightHud")
+        press("#hudToggle")
+        assert tab.is_visible("#flightHud")
+        assert ev("""()=>{const strip=$('flightHud').getBoundingClientRect(),screen=c.getBoundingClientRect();
+         return Math.abs((strip.left+strip.right)-(screen.left+screen.right))<2
+          && strip.top>screen.top && strip.right<=screen.right}""")
+        press("#hudStickToggle")
+        assert tab.is_visible("#hudStick")
+        ev("""()=>{const turn=$('hudStick').querySelector('[data-hold=yawRight]');
+         turn.dispatchEvent(new PointerEvent('pointerdown',{pointerId:7,pointerType:'touch'}));
+         if(!controlHeld('yawRight'))throw Error('HUD rudder did not engage');
+         turn.dispatchEvent(new PointerEvent('pointercancel',{pointerId:7,pointerType:'touch'}));
+         if(controlHeld('yawRight'))throw Error('HUD rudder stuck');}""")
+        press("#hudStickToggle")
+        press('[data-hud="gear"]')
+        assert ev("!p.gear")
         press("#fullscreenToggle")
         tab.wait_for_function("flightExpanded && document.querySelector('#fullControls').offsetWidth>0")
+        assert tab.is_visible("#flightHud")
+        assert ev("$('flightHud').getBoundingClientRect().top >= $('flightViewTools').getBoundingClientRect().bottom")
         tab.wait_for_function("""()=>{const r=c.getBoundingClientRect();
          return r.left>=-1 && r.top>=-1 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && r.height>80}""")
         print(width, height, "touch", touch, "native", ev("!!nativeFullscreen()"),
@@ -49,6 +68,11 @@ with sync_playwright() as pw:
         press("#fullControls")
         press("#fullscreenToggle")
         tab.wait_for_function("!flightExpanded")
+        if not touch:
+            tab.reload()
+            assert tab.is_visible("#flightHud")
+        press("#hudToggle")
+        assert not tab.is_visible("#flightHud")
         assert not errors, errors
         tab.close()
     browser.close()

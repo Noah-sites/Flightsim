@@ -51,12 +51,14 @@ function gearMesh(contact=false){
   const l=p.legs[i];if(l.lost)return;
   const source=contact?part.tris:part.faces;
   const flat=l.tires.some(t=>t.blown);
-  if(l.compression<.001&&!flat){out.push(...source);return}
+  const steer=i===1&&p.ground&&!p.deck?(p.noseSteer||0)*rad:0;
+  const pivot=part.contacts[0][2],c=Math.cos(steer),s=Math.sin(steer);
+  if(l.compression<.001&&!flat&&!steer){out.push(...source);return}
   for(const f of source){
    const vertices=f.v.map(([x,y,z])=>{
     const index=part.contacts.length===1?0:aircraft==='737'?+(x>part.side*3):+(z>(i===1?5:-9.5));
     const offset=flat&&l.tires[index].blown?Math.max(0,part.low+.13-y):0;
-    return [x,y+offset+l.compression*clamp((part.low+1.2-y)/.85,0,1),z];
+    return [steer?x*c+(z-pivot)*s:x,y+offset+l.compression*clamp((part.low+1.2-y)/.85,0,1),steer?pivot+(z-pivot)*c-x*s:z];
    });
    const result=contact?triangle(...vertices,'gear'):{...f,v:vertices};
    if(result)out.push(result);
@@ -125,8 +127,25 @@ function tireGrip(l){
  let sum=0;for(const t of l.tires)sum+=t.blown?0:.7+.3*t.health;
  return sum/l.tires.length;
 }
-function rollTires(dt,brake){
- const surface=groundSurface(),grip=(surface.type==='asphalt'?1:surface.type==='grass'?.42:.31)*(surface.wet?.58:1);
+function nosewheelSteering(dt,command,surface){
+ const v=p.v,legs=struts(),layout=gearLayout();
+ const wheelbase=layout[1].contacts[0][2]-(layout[0].contacts[0][2]+layout[2].contacts[0][2])/2;
+ const tiller=1-terrainSmooth((v-8)/17);
+ const contact=legs[1].lost?0:1-terrainSmooth((p.pitch-1.5)/5);
+ const grip=(surface.type==='asphalt'?1:surface.type==='grass'?.60:.51)*(surface.wet?.72:1);
+ const target=clamp(command*settings.yaw,-1,1)*mix(9,46,tiller)*contact;
+ const current=p.noseSteer||0;
+ p.noseSteer=current+clamp(target-current,-dt*125,dt*125);
+ const yaw=v*Math.tan(p.noseSteer*rad)/Math.max(4.5,wheelbase)/rad;
+ const wheelRate=yaw*tireGrip(legs[1])*grip*contact;
+ // Let the rudder take over as the aircraft unloads its nose or picks up speed.
+ const rudder=controls.yaw*settings.yaw*clamp(v*.32,0,12);
+ const rate=mix(rudder,wheelRate,tiller);
+ const lateralLimit=(3.3+1.6*grip)*grip/Math.max(1,v)/rad;
+ return clamp(rate,-lateralLimit,lateralLimit);
+}
+function rollTires(dt,brake,surface=groundSurface()){
+ const grip=(surface.type==='asphalt'?1:surface.type==='grass'?.42:.31)*(surface.wet?.58:1);
  const legs=struts(),left=tireGrip(legs[0]),right=tireGrip(legs[2]),nose=tireGrip(legs[1]);
  const intact=(left+right)*.5,limit=(brake?3.1:5.8)*grip*(.28+.6*intact+.12*nose);
  const slip=p.tireSlip||0;

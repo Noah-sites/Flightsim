@@ -56,7 +56,7 @@ function startLandingGlide(){
 }
 function updateInitialGlide(dt,pc,rc,yc,power,gp){
  const g=p.initialGlide;if(!g)return;
- if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.055||Math.abs(power)>.055||Math.abs(p.th-g.command)>.012||p.gear!==g.gear||p.flaps!==g.flaps||p.brake||gp.brake||keys.wheelBrake||p.spoilers||p.ap||p.ground||p.water||p.engineOut||p.structuralDamage>.01||p.wingCuts||axis('trimUp','trimDown')){
+ if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.055||Math.abs(power)>.055||Math.abs(p.th-g.command)>.012||p.gear!==g.gear||p.flaps!==g.flaps||p.brake||gp.brake||controlHeld('wheelBrake')||p.spoilers||p.ap||p.ground||p.water||p.engineOut||p.structuralDamage>.01||p.wingCuts||axis('trimUp','trimDown')){
   p.initialGlide=null;return;
  }
  g.time=Math.min(g.duration,g.time+dt);
@@ -65,7 +65,6 @@ function updateInitialGlide(dt,pc,rc,yc,power,gp){
  const pitch=mix(g.pitch0,g.pitch3,s);
  rotateLocal(clamp((pitch-p.pitch)*3,-4,4)*dt,0,0);
  p.th=g.command=mix(g.throttle0,g.throttle3,s);
- $('throttle').value=p.th*100;
 }
 function initialGlideForce(dt){
  const g=p.initialGlide;if(!g)return;
@@ -117,9 +116,10 @@ function update(dt,framePad){
  if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.08)p.ap=false;
  const power=airportOpsPowerLocked()?0:strongest(axis('throttleUp','throttleDown'),gp.throttle);
  updateInitialGlide(dt,pc,rc,yc,power,gp);
- if(power){p.th=clamp(p.th+power*dt*.28,0,1);if(p.th>0)p.reverse=false;$('throttle').value=p.th*100}
+ if(power){adjustThrottle(power*dt*.28);if(p.th>0)p.reverse=false}
  p.trim=clamp(p.trim+axis('trimUp','trimDown')*dt*1.3,-5,5);
- const brake=p.brake||keys.wheelBrake||gp.brake;
+ const brake=p.brake||controlHeld('wheelBrake')||gp.brake;
+ const wheels=p.ground?groundSurface():null;
  if(!p.ground)p.reverse=false;
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));
  const engineFactor=(1-(p.engineDamage||0));
@@ -155,12 +155,15 @@ function update(dt,framePad){
   p.rollRate=angularStep(p.rollRate,rollTarget,dt,'roll',authority,is737?1.8:1);
   if(p.ground){
    // On wheels only rudder steers. Bank inputs do not steer the aircraft.
-   const heading=p.hd+(engineYaw(ias)*clamp(p.v/50,0,1)+(p.groundYawRate||0)+controls.yaw*settings.yaw*airportOpsTiller(p.v))*dt;
+   const heading=p.hd+(engineYaw(ias)*clamp(p.v/50,0,1)+(p.groundYawRate||0)+nosewheelSteering(dt,yc,wheels))*dt;
    // Resolve the same horizontal momentum in the new wheel axes.
    const turn=(heading-p.hd)*rad,along=p.v,across=p.tireSlip||0;
    p.tireSlip=across*Math.cos(turn)-along*Math.sin(turn);
    p.v=Math.max(0,along*Math.cos(turn)+across*Math.sin(turn));
-   orient(heading,clamp(p.pitch+p.pitchRate*dt,0,12));if(p.pitch>=11.99&&p.pitchRate>0)p.pitchRate=0;p.rollRate=0;
+   // Weight settles the nose after rollout as elevator authority fades.
+   const settle=1-terrainSmooth((p.v-14)/23);
+   const groundPitch=clamp(p.pitch+p.pitchRate*dt,0,12)*Math.exp(-3.5*settle*dt);
+   orient(heading,groundPitch);if(p.pitch>=11.99&&p.pitchRate>0)p.pitchRate=0;p.rollRate=0;
   }else{
    // Rudder authority is limited by lateral acceleration and falls with speed.
    const yawLimit=(fighter()?1.5:.35)*9.81/Math.max(35,p.v)/rad;
@@ -227,7 +230,7 @@ function update(dt,framePad){
  const parasitic=.00033*ias*ias;
  const config=.00030*ias*ias*(p.flaps/20+(p.gear?.5:0)+(p.spoilers?1.35:0));
  const thrust=effectivePower*10.8*Math.pow(air.density,.35);
- const rolling=p.ground?rollTires(dt,brake):0;
+ const rolling=p.ground?rollTires(dt,brake,wheels):0;
  let acc=.25*(thrust-parasitic-induced-config)-rolling;
  if(fighter()){
   const ab=p.ab?clamp((p.engine-.85)/.15,0,1):0;

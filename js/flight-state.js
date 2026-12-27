@@ -74,7 +74,7 @@ for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','stallr
  $('brake').classList.toggle('active',p.brake);
  $('autopilot').textContent='AP '+(p.ap?'ON':'OFF');
  $('autopilot').classList.toggle('active',p.ap);
- $('powerlabel').textContent=Math.round(p.th*100)+'%';
+ updateThrottleDisplay();syncFlightHud();
  $('spoilers').classList.toggle('active',p.spoilers);
  $('reverse').classList.toggle('active',p.reverse);
  $('reverse').textContent=p.reverse?'REVERSE ON':'REVERSE';

@@ -136,3 +136,29 @@ body.flight-expanded{overflow:hidden}
 .gateActions button{border:1px solid #426979;padding:6px 8px;font-size:11px;background:#254452}
 .gateActions #gateAction{color:#eefbf5;background:#236656}
 @media(max-width:600px){#gateFlightControls{left:5px;bottom:4px;gap:5px;padding:4px 5px;font-size:9px;max-width:calc(100% - 10px)}#gateFlightControls strong,.gateActions button{font-size:9px}.gateActions{max-width:120px;gap:3px}.gateActions button{padding:3px 5px}}
+
+#flightHud{position:absolute;z-index:5;top:max(36px,11%);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);padding:5px;background:#122a39f7;border:1px solid #446975;border-radius:9px;box-shadow:0 4px 16px #05141e55}
+.has-flight-hud #flightStage>.screen{container-type:inline-size}
+.has-flight-hud #flightViewTools{z-index:6}
+#fsim.reviewing #flightHud{display:none}
+.hudMain,.hudSystems,#hudStick{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px}
+.hudPower{width:128px;padding:2px 7px 0;color:#bddce4;font-size:10px;font-weight:650}
+.hudPower>div{display:flex;justify-content:space-between;gap:6px}
+.hudPower output{color:#d4ffed;font-variant-numeric:tabular-nums}
+.hudPower input{display:block;width:100%;height:18px;margin:0;accent-color:#7ee5ce;touch-action:pan-x}
+#flightHud button{min-height:32px;padding:5px 8px;border-radius:5px;border:1px solid #406172;background:#244455;color:#eef9fa;font-size:11px;white-space:nowrap}
+#flightHud button.active,#flightHud button.held,#flightHud button[aria-expanded=true]{background:#276a66;border-color:#81d5c0}
+#flightHud button:disabled{opacity:.55;cursor:default}
+#hudStick{margin-top:4px;padding-top:4px;border-top:1px solid #345766}
+@container (max-width:600px){
+ #flightHud{max-width:calc(100% - 12px)}
+ #flightHud button{min-height:35px;padding:4px 6px;font-size:10px}
+ .hudPower{width:110px}
+ .has-flight-hud #flightViewTools{top:4px;right:4px;gap:2px;max-width:calc(100% - 8px);flex-wrap:nowrap}
+ .has-flight-hud #flightViewTools button{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:9px;padding:5px 4px}
+ .has-flight-hud #miniPanel,#fsim.expanded.has-flight-hud #miniPanel{top:auto;right:6px;bottom:5px}
+}
+@media(pointer:coarse){#flightHud button{min-height:36px}.hudPower input{height:23px}}
+.throttleLine{display:flex;align-items:center;gap:7px}
+.throttleLine input{min-width:0}
+.throttleLine button{flex:none;padding:5px 9px}
