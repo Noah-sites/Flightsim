@@ -92,7 +92,7 @@ function hardGearResponse(floor,relative=p.velocity,sideSpeed=0){
  p.pitchRate=clamp((p.pitchRate||0)+Math.min(9,load*.7)*clamp(lowest[2]/Math.max(1,shadowDimensions[aircraft][1]*.35),-1,1),-12,12);
  p.rollRate=clamp((p.rollRate||0)-Math.min(6,load*.45)*clamp(lowest[0]/Math.max(.5,shadowDimensions[aircraft][0]*.18),-1,1),-12,12);
  const cross=dot(p.velocity,p.right),grip=clamp(load*.16,0,.65);p.velocity=add(p.velocity,mul(p.right,-cross*grip));p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];p.travel=unit(p.velocity);
- p.ground=false;p.touch=false;p.initialGlide=null;p.rotationAssist=0;p.gearGroundResponse=true;p.bounced=true;
+ p.ground=false;p.touch=false;p.initialGlide=null;p.gearGroundResponse=true;p.bounced=true;
  p.gearCompression=snap?0:Math.min(.45,load*.065);
  const at=modelWorld(lowest);at[1]=floor+.12;
  impactFX(at,incoming);
@@ -159,7 +159,7 @@ function beginBellySlide(floor,deck=null){
  if(sink>11.5||Math.abs(p.roll)>35||p.pitch< -19||p.pitch>27)return bellyCrash('severe airframe impact');
  const q=deck?shipPose(carrier):null;
  const s=p.bellySkid={deck:!!deck,deckVX:q?.velocity[0]||0,deckVZ:q?.velocity[2]||0,contact:false,bounces:0,spark:0};
- p.initialGlide=null;p.rotationAssist=0;p.ap=false;p.ab=false;p.ground=false;p.touch=false;p.th=0;p.engine=0;
+ p.initialGlide=null;p.ap=false;p.ab=false;p.ground=false;p.touch=false;p.th=0;p.engine=0;
  // Remaining deployed legs collapse rather than disappearing into the fuselage.
  if(p.gear&&p.legs?.some(l=>l.lost))for(let i=0;i<3;i++)if(!p.legs[i].lost)loseLeg(i,p.velocity);
  p.gear=false;$('throttle').value=0;
@@ -260,5 +260,5 @@ function airportCollisionTerrain(previous,next){
 function runwayRotationClearance(){
  const mesh=currentAirframeTriangles().concat(p.gear?gearMesh(true):[]);let lowest=0;
  for(const t of mesh)for(const v of t.v)lowest=Math.min(lowest,profile().height+dot(v,[p.right[1],p.up[1],p.forward[1]]));
- return -lowest+.35;
+ return -lowest+.07;
 }

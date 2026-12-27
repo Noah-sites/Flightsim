@@ -126,7 +126,7 @@ function impactResponse(hit,kind='body'){
  p.yawRate=clamp((p.yawRate||0)+dot(torque,p.up)/rad,-limit,limit);
  p.rollRate=clamp((p.rollRate||0)-dot(torque,p.forward)/rad,-limit,limit);
  p.vy=p.velocity[1];if(p.wind&&!p.ground)relativeFlow();else{p.v=Math.hypot(...p.velocity);p.travel=p.v>.01?unit(p.velocity):p.forward.slice()}
- p.ap=false;p.initialGlide=null;p.rotationAssist=0;
+ p.ap=false;p.initialGlide=null;
  // Ground motion uses a separate tire solver. Carry the post-impact lateral
  // component into it rather than silently resetting velocity next tick.
  if(p.ground&&!p.deck){p.tireSlip=dot(p.velocity,p.right);p.v=Math.max(0,dot(p.velocity,p.forward));if(p.velocity[1]>1.4){p.ground=false;p.touch=false;p.groundAirport=null;p.y+=.12}}
