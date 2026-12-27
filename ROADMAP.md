@@ -41,6 +41,10 @@ Not yet approved for implementation:
 - Mechanical failures: engine failure, fuel leaks, hydraulic issues and emergency landing scenarios.
 - Related gameplay: flight replay, missions, aircraft customization, procedural cities, AI traffic, condensation effects and flight statistics/records.
 
+## Ground handling backlog
+
+- [ ] **Low-speed taxi backup.** Let the player move back a few feet after overshooting a taxi line or hold-short marking, so they can reposition without circling. Keep the action available only at very low ground speed and give the player precise control over when it stops. Keep `V` available for reverse thrust during landing rollout.
+
 ## Development guardrails
 
 Preserve existing aircraft and spaceflight controls and features. Keep modules separated, avoid unnecessary dependencies and verify each change against the current main branch. Do not implement deferred features simply because they are recorded here.
