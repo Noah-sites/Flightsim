@@ -79,6 +79,11 @@ function placeAtHold(u,v,speed){
 placeAtHold(73,75,0);
 $('gateAction').click();
 check(ops.stage==='departure'&&$('gateHint').textContent.includes('Return behind'),'Reject when the nose has crossed the line');
+$('brake').click();keys.taxiBackup=true;
+step(1470);$('gateAction').click();
+check(ops.stage==='departure'&&$('gateHint').textContent.includes('Stop completely'),'Require a stop after backing behind the line');
+delete keys.taxiBackup;step(55);$('brake').click();
+check(jfkTakeoffClearance(map.runway).ready,'Backing up corrects a missed hold-short stop');
 placeAtHold(123,112,3);
 $('gateAction').click();
 check(ops.stage==='departure'&&$('gateHint').textContent.includes('Stop completely'),'Moving aircraft gets a stop instruction');

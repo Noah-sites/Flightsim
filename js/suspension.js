@@ -128,9 +128,11 @@ function suspensionStep(dt){
  p.gearCompression=sum/3;
  if(p.ground&&!p.deck)p.y=floor-p.gearCompression+mainGearRise(p.pitch);
 }
+function groundRollSpeed(){return p.v-(p.backupSpeed||0)}
 function groundVelocity(){
  const h=p.hd*rad,x=Math.sin(h),z=Math.cos(h),slip=p.tireSlip||0;
- return [x*p.v+z*slip,0,z*p.v-x*slip];
+ const speed=groundRollSpeed();
+ return [x*speed+z*slip,0,z*speed-x*slip];
 }
 function mainGearRise(pitch){
  const {mainY,mainZ}=mainGearGeometry(),angle=pitch*rad;
@@ -156,14 +158,14 @@ function tireGrip(l){
  return sum/l.tires.length;
 }
 function nosewheelSteering(dt,command,surface){
- const v=p.v,legs=struts(),{wheelbase}=mainGearGeometry();
+ const speed=groundRollSpeed(),v=Math.abs(speed),legs=struts(),{wheelbase}=mainGearGeometry();
  const tiller=1-terrainSmooth((v-8)/17);
  const contact=legs[1].lost?0:1-terrainSmooth((p.pitch-1.5)/5);
  const grip=(surface.type==='asphalt'?1:surface.type==='grass'?.60:.51)*(surface.wet?.72:1);
  const target=clamp(command*settings.yaw,-1,1)*mix(9,44,tiller)*contact;
  const current=p.noseSteer||0;
  p.noseSteer=current+clamp(target-current,-dt*100,dt*100);
- const yaw=v*Math.tan(p.noseSteer*rad)/wheelbase/rad;
+ const yaw=speed*Math.tan(p.noseSteer*rad)/wheelbase/rad;
  const wheelRate=yaw*tireGrip(legs[1])*grip*contact;
  // Let the rudder take over as the aircraft unloads its nose or picks up speed.
  const rudder=controls.yaw*settings.yaw*clamp(v*.32,0,12);

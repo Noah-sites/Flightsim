@@ -42,9 +42,23 @@ with sync_playwright() as pw:
         press("#miniToggle")
         assert not tab.is_visible("#flightHud")
         assert tab.is_visible("#throttleHud")
+        assert tab.is_visible("#spoolMarker")
         press("#expandControls")
         assert tab.get_by_role("dialog", name="Controls").is_visible()
         assert tab.locator("[data-binding]").count() == ev("Object.keys(settings.bindings).length")
+        assert ev("""()=>{
+          for(const craft of ['737','rocket']){
+           const previous=aircraft;aircraft=craft;
+           const scope=rocket()?'rocket':'plane';
+           const correct=Object.keys(defaultBindings)
+            .filter(action=>['all',scope].includes(bindingDefinitions[action].scope))
+            .every(action=>getAction(settings.bindings[action])===action);
+           aircraft=previous;
+           if(!correct)return false;
+          }
+          const legacy=loadBindings({throttleUp:'KeyH',mouse:'KeyN'});
+          return legacy.throttleUp==='KeyH'&&legacy.taxiBackup!=='KeyH'&&legacy.mouse==='KeyN'&&legacy.miniToggle!=='KeyN';
+        }""")
         saved_tick = ev("p.log.time")
         tab.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))")
         assert ev("p.log.time") == saved_tick
@@ -72,6 +86,7 @@ with sync_playwright() as pw:
          if(controlHeld('yawRight'))throw Error('Touch rudder stuck');}""")
         ev("reset('takeoff')")
         assert tab.locator("#flightHud").get_by_text("Reverse", exact=True).is_visible()
+        assert tab.locator("#flightHud").get_by_text("Back up (hold)", exact=True).is_visible()
         assert not tab.locator("#flightHud").get_by_text("Roll", exact=True).count()
         ev("reset('free')")
         assert tab.locator("#flightHud").get_by_text("Roll", exact=True).is_visible()
@@ -104,6 +119,20 @@ with sync_playwright() as pw:
         press("#closeControls")
         assert not tab.is_visible("#flightHud")
         assert tab.is_visible("#throttleHud")
+        if not touch:
+            tab.select_option("#aircraftSelect", "hornet")
+            tab.keyboard.press("5")
+            assert ev("!!p.deck")
+            tab.keyboard.press("7")
+            assert ev("p.hook")
+            tab.select_option("#aircraftSelect", "rocket")
+            tab.locator("#flightview").click(position={"x":100,"y":100})
+            tab.keyboard.press("m")
+            assert ev("orbitMapOpen")
+            tab.keyboard.press("Space")
+            assert ev("p.ignited")
+            tab.keyboard.press("o")
+            assert ev("!p.autoStage")
         assert not errors, errors
         tab.close()
     browser.close()

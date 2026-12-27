@@ -2,11 +2,16 @@ const check=(ok,why)=>{if(!ok)throw Error('Taxi controls: '+why)};
 const putLever=(id,value)=>{
  const slider=$(id);slider.value=value;slider.dispatchEvent(new Event('input'));
 };
+const keyboard=(type,code)=>document.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
 $('conditions').value='Clear';setClimate();Object.assign(weather,wxTarget);
 aircraft='737';reset('takeoff');
 putLever('throttle',31);
 check(Math.abs(p.th-.10)<.001&&$('powerlabel').textContent==='10.0%','extra slider travel at taxi power');
 check(Math.abs($('throttleMeter').value-10)<.01&&$('hudPower').textContent==='10.0%','HUD shows throttle demand instead of position on the taxi scale');
+check($('hudSpool').textContent==='Engine 0%'&&parseFloat($('spoolMarker').style.getPropertyValue('--engine-spool'))===0,'spool marker starts at engine speed, independently of the lever');
+runSteps(60,false);sync();
+const spooling=parseFloat($('spoolMarker').style.getPropertyValue('--engine-spool'));
+check(spooling>0&&spooling<10,'engine spool marker follows the modeled lag');
 $('reverse').click();
 check(!$('hudReverse').hidden&&$('throttleMeter').value===0,'reverse has its own status alongside idle forward throttle');
 $('reverse').click();putLever('throttle',31);
@@ -18,6 +23,29 @@ putLever('throttle',100);check(p.th===1&&$('throttleMeter').value===100,'full ta
 putLever('throttle',31);p.ground=false;updateThrottleDisplay();
 check(Math.abs(p.th-.1)<.001&&Number($('throttle').value)===10,'changing to flight scale preserves thrust');
 putLever('throttle',50);check(p.th===.5&&$('throttleMeter').value===50,'flight throttle remains linear');
+
+reset('takeoff');
+const track=airportRunways(activeAirport())[0],initialAlong=airportLocal(track,p.x,p.z)[1];
+keyboard('keydown','KeyO');keyboard('keyup','KeyO');
+check(p.brake,'parking brake has its own binding');
+keyboard('keydown','KeyH');runSteps(90,false);sync();
+check(!p.backupSpeed&&$('hudBackup').textContent==='RELEASE BRAKES','backup is blocked by the parking brake');
+keyboard('keydown','KeyO');keyboard('keyup','KeyO');
+runSteps(300);sync();
+check(p.backupSpeed>1.3&&p.backupSpeed<=1.45&&p.v===0&&!p.reverse&&$('hudBackup').textContent==='BACKING','hold backup to move slowly with forward throttle at idle');
+const backedAlong=airportLocal(track,p.x,p.z)[1];
+check(backedAlong<initialAlong-2&&!airportOpsStopped(),'backup moves backwards and does not satisfy a hold-short stop');
+const beforeTurn=p.hd;
+keyboard('keydown','KeyE');runSteps(110);keyboard('keyup','KeyE');
+check(headingError(p.hd,beforeTurn)<-2,'nosewheel steering reverses the turn while rolling backwards');
+keyboard('keyup','KeyH');const release=[p.x,p.z];runSteps(100);
+check(!p.backupSpeed&&Math.hypot(p.x-release[0],p.z-release[1])<.35,'release stops backing within a short distance');
+p.v=9;keyboard('keydown','KeyH');runSteps(60,false);keyboard('keyup','KeyH');
+check(!p.backupSpeed&&p.v>8,'backup does not latch on at normal taxi speed');
+keyboard('keydown','KeyV');keyboard('keyup','KeyV');runSteps(90,false);
+check(p.reverse&&p.v<8.5&&!p.backupSpeed,'V still slows forward rollout without moving backwards');
+putLever('throttle',25);keyboard('keydown','KeyI');keyboard('keyup','KeyI');
+check(p.th===0,'idle has a dedicated shortcut');
 
 const surface={type:'asphalt',wet:false};
 function steadySteer(speed,road,command=1){

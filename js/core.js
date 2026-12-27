@@ -15,10 +15,66 @@ const profiles={
 let aircraft='737';const profile=()=>profiles[aircraft],hornet=()=>aircraft==='hornet',fighter=()=>aircraft==='f16'||hornet(),blackbird=()=>aircraft==='sr71',concorde=()=>aircraft==='concorde',rocket=()=>aircraft==='rocket',floatplane=()=>aircraft==='beaver';
 let boomAudio=null;function unlockAudio(){try{const A=window.AudioContext||window.webkitAudioContext;if(A){boomAudio??=new A();if(boomAudio.state==='suspended')boomAudio.resume().catch(()=>{})}}catch{}}
 function sonicBoom(){try{if(!boomAudio||boomAudio.state!=='running')return;const a=boomAudio,t=a.currentTime,b=a.createBuffer(1,Math.ceil(a.sampleRate*.42),a.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++){let x=i/a.sampleRate;d[i]=(Math.random()*2-1)*Math.exp(-x*22)*(1+.6*Math.exp(-Math.pow((x-.065)/.013,2)))}const src=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain();src.buffer=b;filter.type='lowpass';filter.frequency.value=420;gain.gain.value=.28;src.connect(filter).connect(gain).connect(mixer?.bus.Effects||a.destination);src.start(t)}catch{}}
-const defaultBindings={pitchDown:'KeyW',pitchUp:'KeyS',rollLeft:'KeyA',rollRight:'KeyD',yawLeft:'KeyQ',yawRight:'KeyE',throttleUp:'ShiftLeft',throttleDown:'ControlLeft',wheelBrake:'Space',gear:'KeyG',flapsExtend:'KeyF',flapsRetract:'KeyR',trimUp:'KeyT',trimDown:'KeyY',spoilers:'KeyB',reverse:'KeyV',autopilot:'KeyZ',camera:'KeyC',pause:'KeyP',mouse:'KeyM',recenter:'Home'};
-const names={pitchDown:'Pitch down',pitchUp:'Pitch up',rollLeft:'Roll left',rollRight:'Roll right',yawLeft:'Rudder left',yawRight:'Rudder right',throttleUp:'Throttle up',throttleDown:'Throttle down',wheelBrake:'Wheel brakes',gear:'Landing gear',flapsExtend:'Extend flaps',flapsRetract:'Retract flaps',trimUp:'Trim nose up',trimDown:'Trim nose down',spoilers:'Speedbrakes',reverse:'Reverse thrust',autopilot:'Autopilot',camera:'Camera',pause:'Pause',mouse:'Mouse yoke',recenter:'Center camera'};
+const bindingGroups=[
+ ['Flight','all',[
+  ['pitchDown','Pitch down','KeyW'],['pitchUp','Pitch up','KeyS'],['rollLeft','Roll left','KeyA'],['rollRight','Roll right','KeyD'],
+  ['yawLeft','Rudder left','KeyQ'],['yawRight','Rudder right','KeyE'],['level','Level aircraft','KeyL'],
+  ['throttleUp','Throttle up','ShiftLeft'],['throttleDown','Throttle down','ControlLeft']
+ ]],
+ ['Aircraft systems','plane',[
+  ['wheelBrake','Wheel brakes (hold)','Space'],['brake','Toggle parking brake','KeyO'],['taxiIdle','Idle throttle','KeyI'],
+  ['reverse','Reverse thrust','KeyV'],['taxiBackup','Taxi backup (hold)','KeyH'],['gear','Landing gear','KeyG'],
+  ['flapsExtend','Extend flaps','KeyF'],['flapsRetract','Retract flaps','KeyR'],['autopilot','Autopilot','KeyZ'],
+  ['trimUp','Trim nose up','KeyT'],['trimDown','Trim nose down','KeyY'],['spoilers','Speedbrakes','KeyB'],['afterburner','Afterburner (fighters, SR-71)','KeyX']
+ ]],
+ ['View and session','all',[
+  ['camera','Cycle camera','KeyC'],['recenter','Center camera','Home'],['cameraIn','Zoom camera in','PageUp'],
+  ['cameraOut','Zoom camera out','PageDown'],['pause','Pause','KeyP'],['expandControls','Controls reference','Slash'],
+  ['fullscreenToggle','Fullscreen','KeyU'],['fullControls','Fullscreen touch panel','Backslash'],
+  ['deskButton','Flight desk','Semicolon'],['review','Replay flight','End']
+ ]],
+ ['Airport and maps','plane',[
+  ['mouse','Mouse yoke','KeyM'],['rollFollow','Follow roll','KeyK'],['gateAction','Gate action / runway clearance','KeyJ'],['gateChart','Ground chart','Quote'],
+  ['miniToggle','Minimap','KeyN'],['miniIn','Zoom minimap in','Equal'],['miniOut','Zoom minimap out','Minus'],
+  ['navToggle','Navigation map','Backquote'],['navZoomIn','Zoom chart in','BracketRight'],['navZoomOut','Zoom chart out','BracketLeft'],
+  ['navFollow','Follow on chart','Period'],['navClear','Clear waypoint','Delete']
+ ]],
+ ['Scenarios and carrier','plane',[
+  ['approach','Start landing','Digit1'],['departure','Start takeoff','Digit2'],['freeflight','Start free flight','Digit3'],['gateStart','Gate operations','Digit4'],
+  ['carrierLaunch','Carrier launch scenario','Digit5'],['carrierApproach','Carrier landing scenario','Digit6'],
+  ['hook','Tailhook','Digit7'],['catapult','Catapult','Digit8'],['wingFold','Fold / extend wings','Digit9']
+ ]],
+ ['Aurora V','rocket',[
+  ['launch','Ignite / engine cutoff','Space'],['stage','Separate stage','KeyJ'],['warp','Time warp','KeyK'],['autostage','Auto stage','KeyO'],
+  ['mapToggle','Orbital map','KeyM'],['mapIn','Zoom orbital map in','Equal'],['mapOut','Zoom orbital map out','Minus'],
+  ['mapFit','Fit orbit','Digit0'],['mapFollow','Follow spacecraft','Period'],['rocketMouse','Mouse yoke','KeyV']
+ ]]
+];
+const bindingDefinitions=Object.fromEntries(bindingGroups.flatMap(([,scope,rows])=>rows.map(([action,label,key])=>[action,{scope,label,key}])));
+const defaultBindings=Object.fromEntries(Object.entries(bindingDefinitions).map(([action,{key}])=>[action,key]));
+const names=Object.fromEntries(Object.entries(bindingDefinitions).map(([action,{label}])=>[action,label]));
+function sharedBindingScope(a,b){
+ const first=bindingDefinitions[a].scope,second=bindingDefinitions[b].scope;
+ return first===second||first==='all'||second==='all';
+}
+const reservedBindingCodes=new Set(['','Enter','Escape','Tab','AltLeft','AltRight','MetaLeft','MetaRight','F5','F11','F12']);
+function loadBindings(saved){
+ const assigned={},valid=Object.keys(defaultBindings);
+ const available=(action,key)=>!reservedBindingCodes.has(key)&&!Object.keys(assigned).some(other=>assigned[other]===key&&sharedBindingScope(action,other));
+ // Keep existing preferences ahead of new defaults when loading an older save.
+ for(const action of valid){
+  const key=saved?.[action];
+  if(typeof key==='string'&&available(action,key))assigned[action]=key;
+ }
+ const fallbacks=[...new Set([...Object.values(defaultBindings),'Comma','Digit0','Insert',
+  ...Array.from({length:10},(_,i)=>'Numpad'+i),'NumpadAdd','NumpadSubtract','NumpadMultiply','NumpadDivide','NumpadDecimal'])];
+ for(const action of valid){
+  if(!assigned[action])assigned[action]=[defaultBindings[action],...fallbacks].find(key=>available(action,key));
+ }
+ return assigned;
+}
 let settings={pitch:1,roll:1,yaw:1,mouse:1,invert:false,bindings:{...defaultBindings}};
-try{const saved=JSON.parse(localStorage.getItem('flight737-controls-v2')||'null');if(saved){for(const k of ['pitch','roll','yaw','mouse'])if(Number.isFinite(saved[k]))settings[k]=clamp(saved[k],.3,1.8);settings.invert=!!saved.invert;for(const k of Object.keys(defaultBindings))if(typeof saved.bindings?.[k]==='string')settings.bindings[k]=saved.bindings[k]}}catch{}
+try{const saved=JSON.parse(localStorage.getItem('flight737-controls-v2')||'null');if(saved){for(const k of ['pitch','roll','yaw','mouse'])if(Number.isFinite(saved[k]))settings[k]=clamp(saved[k],.3,1.8);settings.invert=!!saved.invert;settings.bindings=loadBindings(saved.bindings)}}catch{}
 let mouseMode=false,mouseX=0,mouseY=0,orbitYaw=0,orbitElev=12,zoom=72,orbitDrag=null,rebinding=null,gamepadPrev=[],padConnected=false,spaceBrake=false;
 const controls={pitch:0,roll:0,yaw:0};
 const heldControls=new Map();
@@ -44,10 +100,12 @@ function controlHeld(action){
 function axis(a,b){return Number(controlHeld(a))-Number(controlHeld(b))}
 function strongest(...v){return v.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0)}
 function action(a){
- if(a==='flapsExtend'||a==='flapsRetract'){p.flaps=clamp(p.flaps+(a==='flapsExtend'?10:-10),0,30);return}
+ if(a==='flapsExtend'||a==='flapsRetract'){if(!rocket()&&!blackbird()){p.flaps=clamp(p.flaps+(a==='flapsExtend'?10:-10),0,30);sync()}return}
  if(a==='recenter'){recenter();return}
- if(a==='mouse'){toggleMouse();return}
- if(['gear','spoilers','reverse','autopilot','camera','pause'].includes(a))$(a).click()
+ if(a==='mouse'||a==='rocketMouse'){toggleMouse();return}
+ if(a==='cameraIn'||a==='cameraOut'){zoomCamera(a==='cameraIn'?1/1.2:1.2);return}
+ const button=$(a);
+ if(button&&!button.hidden&&!button.disabled)button.click();
 }
 
 // Orthonormal body frame: X right, Y up, Z forward. Integrate rotations

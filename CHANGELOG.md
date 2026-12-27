@@ -1,3 +1,9 @@
+## 0.17.4 — Taxi backup and keyboard shortcuts
+
+- Added a hold-to-back-up control for low-speed taxi corrections. Reverse thrust still decelerates the aircraft during rollout.
+- Added an engine spool marker to the throttle bar so the engine response is visible independently of throttle demand.
+- Added editable shortcuts for parking brake, idle, airport clearance, carrier systems, maps and rocket systems. The Controls reference shows the current bindings.
+
 ## 0.17.3 — Compact key guide and controls reference
 
 - Replaced the top button strip with an optional, context-sensitive keyboard guide that follows custom bindings.

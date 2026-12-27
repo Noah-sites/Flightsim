@@ -92,7 +92,7 @@ function initAirportOps(kind){
   orient(map.gateHeading,0);p.travel=p.forward.slice();p.velocity=[0,0,0];
  }
  $('flightmode').textContent=kind==='gate'?'JFK · GATE '+map.gate.id:'JFK · FINAL 04L';
- msg(kind==='gate'?'Use the gate controls to push back. Taxi with light power, Q/E or the rudder controls, and brakes.':
+ msg(kind==='gate'?'Use the gate controls to push back. Taxi with light power, steer with '+boundKey('yawLeft')+' / '+boundKey('yawRight')+', and brake for the turns.':
   'Land on JFK Runway 04L, then follow the taxi route to Gate '+map.gate.id+'.');
  navLast=miniLast=-Infinity;
 }
@@ -128,7 +128,7 @@ function airportOpsAt(point,radius){
  return Math.hypot(p.x-point[0],p.z-point[1])<=radius;
 }
 function airportOpsStopped(){
- return p.ground&&Math.hypot(p.v,p.tireSlip||0)<.75;
+ return p.ground&&!p.backupSpeed&&Math.hypot(p.v,p.tireSlip||0)<.75;
 }
 function airportOpsOnRunway(runway,margin=0){
  const [u,v]=airportLocal(runway,p.x,p.z);

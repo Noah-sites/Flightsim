@@ -31,7 +31,7 @@ $('gear').onclick=()=>{if(!p.ground&&!floatplane()&&!p.gearLost&&!p.bellySkid)p.
 $('flaps').onclick=()=>{if(blackbird())return;p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
 $('brake').onclick=()=>{p.brake=!p.brake;sync()};
 $('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
-$('reverse').onclick=()=>{if(fighter()||blackbird())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
+$('reverse').onclick=()=>{if(fighter()||blackbird()||floatplane()||rocket())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
 $('autopilot').onclick=()=>{toggleDirector();sync()};
 $('level').onclick=()=>{orient(p.hd,rocket()?90:0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
 $('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
@@ -49,21 +49,22 @@ $('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpi
 
 $('mousemode').onclick=toggleMouse;
 
-const continuous=new Set(['pitchUp','pitchDown','rollLeft','rollRight','yawLeft','yawRight','throttleUp','throttleDown','wheelBrake','trimUp','trimDown']);
+const continuous=new Set(['pitchUp','pitchDown','rollLeft','rollRight','yawLeft','yawRight','throttleUp','throttleDown','wheelBrake','trimUp','trimDown','taxiBackup']);
 const arrows={ArrowUp:'pitchDown',ArrowDown:'pitchUp',ArrowLeft:'rollLeft',ArrowRight:'rollRight'};
 const canonical=code=>code==='ShiftRight'?'ShiftLeft':code==='ControlRight'?'ControlLeft':code;
-function getAction(code){return Object.keys(settings.bindings).find(a=>settings.bindings[a]===canonical(code))||arrows[code]}
-const controlGroups=[
- ['Flight',['pitchDown','pitchUp','rollLeft','rollRight','yawLeft','yawRight','trimUp','trimDown']],
- ['Power and braking',['throttleUp','throttleDown','wheelBrake','reverse','spoilers',['Afterburner (fighters, SR-71)','X']]],
- ['Aircraft systems',['gear','flapsExtend','flapsRetract','autopilot']],
- ['View and session',['camera','mouse','recenter','pause',['Orbit camera','Right-drag'],['Zoom camera','Scroll'],
-  ['Minimap','KeyN'],['Fullscreen','KeyU'],['Restart flight','Enter']]],
- ['Aurora V',[['Ignite / engine cutoff','Space'],['Separate stage','J'],['Time warp','K'],['Orbital map','M']]]
+function getAction(code){
+ const scope=rocket()?'rocket':'plane',key=canonical(code);
+ return Object.keys(settings.bindings).find(action=>settings.bindings[action]===key&&['all',scope].includes(bindingDefinitions[action].scope))||arrows[key];
+}
+const referenceOnly=[
+ ['Camera, menus and replay',[
+  ['Orbit camera','Right-drag'],['Restart flight','Enter'],['Navigate buttons and menus','Tab / Shift + Tab'],
+  ['Activate focused button','Enter / Space'],['Play or pause replay','Space'],['Jump five seconds in replay','← / →'],['Exit replay','Esc']
+ ]]
 ];
 const bindingStatus=$('bindingStatus'),bindingInstructions=bindingStatus.textContent;
 const bindingsGrid=$('bindgrid'),bindingButtons=new Map();
-for(const [title,entries] of controlGroups){
+for(const [title,entries] of [...bindingGroups.map(([heading,,rows])=>[heading,rows.map(row=>row[0])]),...referenceOnly]){
  const group=document.createElement('section'),heading=document.createElement('h3');
  heading.textContent=title;group.className='bindingGroup';group.append(heading);
  for(const entry of entries){
@@ -73,8 +74,6 @@ for(const [title,entries] of controlGroups){
   if(editable){
    row.type='button';row.dataset.binding=entry;bindingButtons.set(entry,row);
    row.onclick=()=>{rebinding=rebinding===entry?null:entry;neutral();drawBindings()};
-  }else if(entry[1]==='KeyN'||entry[1]==='KeyU'){
-   key.dataset.fallback=entry[1];
   }else key.textContent=entry[1];
   row.append(label,key);group.append(row);
  }
@@ -88,9 +87,20 @@ function drawBindings(){
   row.lastElementChild.textContent=editing?'Press key…':displayKey(key)+(alternate?' / '+displayKey(alternate):'');
   row.setAttribute('aria-pressed',String(editing));
  }
- for(const key of bindingsGrid.querySelectorAll('[data-fallback]'))key.textContent=getAction(key.dataset.fallback)?'Toolbar':displayKey(key.dataset.fallback);
  bindingStatus.textContent=rebinding?'Press a new key for '+names[rebinding].toLowerCase()+', or Escape to cancel.':bindingInstructions;
+ $('taxiBackup').title='Hold '+boundKey('taxiBackup')+' or hold this button to back up near a stop, at idle, with brakes released.';
+ syncOrbitMapLabel();
  renderedGuide=null;syncFlightHud();
+}
+function assignBinding(action,key){
+ const updated={...settings.bindings},previous=updated[action];
+ const displaced=Object.keys(updated).filter(other=>other!==action&&updated[other]===key&&sharedBindingScope(action,other));
+ updated[action]=key;
+ for(const other of displaced)delete updated[other];
+ for(const other of displaced){
+  if(!Object.keys(updated).some(bound=>updated[bound]===previous&&sharedBindingScope(bound,other)))updated[other]=previous;
+ }
+ settings.bindings=loadBindings(updated);saveControls();
 }
 $('expandControls').onclick=()=>{neutral();controlsDialog.showModal()};
 $('closeControls').onclick=()=>controlsDialog.close();
@@ -101,39 +111,41 @@ $('invert').onchange=e=>{settings.invert=e.target.checked;saveControls()};
 $('defaults').onclick=()=>{settings={pitch:1,roll:1,yaw:1,mouse:1,invert:false,bindings:{...defaultBindings}};rebinding=null;saveControls();drawSettings()};
 document.addEventListener('keydown',e=>{
  const code=canonical(e.code);
+ const focusable=e.target.matches?.('button, input, select, textarea, summary, a[href], [contenteditable=true]');
  if(tape.active){
   if(code==='Escape'){e.preventDefault();leaveReplay()}
-  else if(code==='Space'&&!e.target.matches('button,select,input')){e.preventDefault();$('playTape').click()}
+  else if(!focusable){
+   const replayActions={Space:'playTape',ArrowLeft:'backFive',ArrowRight:'aheadFive'};
+   if(replayActions[code]){e.preventDefault();if(!e.repeat)$(replayActions[code]).click()}
+  }
   return;
  }
  if(controlsDialog.open){
   if(!rebinding)return;
   if(code!=='Tab')e.preventDefault();
-  if(code==='Enter'){bindingStatus.textContent='Enter restarts the flight. Choose a different key.';return}
-  if(code!=='Escape'&&code!=='Tab'){
-   const other=Object.keys(settings.bindings).find(action=>action!==rebinding&&settings.bindings[action]===code);
-   if(other)settings.bindings[other]=settings.bindings[rebinding];
-   settings.bindings[rebinding]=code;saveControls();
+  if(code!=='Escape'&&code!=='Tab'&&(reservedBindingCodes.has(code)||e.metaKey||e.altKey||(e.ctrlKey&&code!=='ControlLeft'))){
+   bindingStatus.textContent='Choose a different key. This key is reserved for the browser or navigation.';return;
   }
+  if(code!=='Escape'&&code!=='Tab')assignBinding(rebinding,code);
   rebinding=null;drawBindings();return;
  }
  if(e.target.closest?.('#consoleDeck')&&e.target.matches('input,select,button')){
   if(code==='Enter'||code==='Escape'){if(!e.target.matches('button'))e.target.blur();return}
   if(e.target.matches('input,select'))return;
  }
- if(e.target.closest?.('#flightViewTools, #taxiIdle')&&(code==='Enter'||code==='Space'))return;
- if(code==='Enter'&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
+ if(focusable&&(code==='Enter'||code==='Space'))return;
+ if(code==='Enter'){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
  if(e.target?.matches?.('input,select,textarea,[contenteditable=true]'))return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
  if(code==='Escape'&&flightExpanded&&!nativeFullscreen()){e.preventDefault();exitFlightFullscreen();return}
- if(!getAction(code)&&code==='KeyN'&&!rocket()){e.preventDefault();if(!e.repeat)toggleMinimap();return}
- if(!getAction(code)&&code==='KeyU'){e.preventDefault();if(!e.repeat)toggleFlightFullscreen();return}
- if(rocket()&&code==='KeyM'){e.preventDefault();if(!e.repeat)toggleOrbitMap();return}
- if(rocket()&&(code==='KeyJ'||code==='KeyK')){e.preventDefault();if(!e.repeat)(code==='KeyJ'?separateRocket:cycleRocketWarp)();return}
- if(code==='Space'&&rocket()){e.preventDefault();if(!e.repeat)igniteRocket();return}if(code==='KeyX'&&(fighter()||blackbird())&&!e.repeat){e.preventDefault();$('afterburner').click();return}const a=getAction(code);if(!a)return;e.preventDefault();
+ const a=getAction(code);if(!a)return;e.preventDefault();
  if(continuous.has(a)){keys[a]=true;return}if(!e.repeat)action(a)
 });
 document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});
+document.addEventListener('click',e=>{
+ const button=e.target.closest?.('button');
+ if(e.detail>0&&button&&!button.closest('#settings, #consoleDeck, #transport'))button.blur();
+});
 c.addEventListener('contextmenu',e=>e.preventDefault());
 c.addEventListener('pointerdown',e=>{if(rocket()&&orbitMapOpen){mapPointerDown(e);return}if((e.button===2||e.pointerType==='touch')&&external){orbitDrag={x:e.clientX,y:e.clientY};c.setPointerCapture?.(e.pointerId);e.preventDefault()}});
 c.addEventListener('pointermove',e=>{
@@ -144,7 +156,11 @@ c.addEventListener('pointermove',e=>{
 function stopOrbit(e){mapPointers.delete(e.pointerId);orbitDrag=null}
 c.addEventListener('pointerup',stopOrbit);c.addEventListener('pointercancel',stopOrbit);c.addEventListener('lostpointercapture',stopOrbit);
 c.addEventListener('pointerleave',()=>{if(!orbitDrag){mouseX=mouseY=0;$('mouseaim').style.left='50%';$('mouseaim').style.top='47%'}});
-c.addEventListener('wheel',e=>{if(rocket()&&orbitMapOpen){e.preventDefault();changeMapZoom(Math.exp(-e.deltaY*.0012));return}if(external){e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.0012),profile().near,profile().far)}},{passive:false});
+function zoomCamera(scale){
+ if(rocket()&&orbitMapOpen)changeMapZoom(1/scale);
+ else if(external)zoom=clamp(zoom*scale,profile().near,profile().far);
+}
+c.addEventListener('wheel',e=>{if(external||rocket()&&orbitMapOpen){e.preventDefault();zoomCamera(Math.exp(e.deltaY*.0012))}},{passive:false});
 c.addEventListener('dblclick',()=>{if(rocket()&&orbitMapOpen){fitOrbitMap();return}if(external)recenter()});
 window.addEventListener('blur',()=>{clearMapPointers();neutral()});
 const renderMode=$('renderMode');
