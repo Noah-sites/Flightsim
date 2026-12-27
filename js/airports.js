@@ -92,7 +92,7 @@ function hardGearResponse(floor,relative=p.velocity,sideSpeed=0){
  p.pitchRate=clamp((p.pitchRate||0)+Math.min(9,load*.7)*clamp(lowest[2]/Math.max(1,shadowDimensions[aircraft][1]*.35),-1,1),-12,12);
  p.rollRate=clamp((p.rollRate||0)-Math.min(6,load*.45)*clamp(lowest[0]/Math.max(.5,shadowDimensions[aircraft][0]*.18),-1,1),-12,12);
  const cross=dot(p.velocity,p.right),grip=clamp(load*.16,0,.65);p.velocity=add(p.velocity,mul(p.right,-cross*grip));p.v=Math.hypot(...p.velocity);p.vy=p.velocity[1];p.travel=unit(p.velocity);
- p.ground=false;p.touch=false;p.initialGlide=null;p.rotationAssist=0;p.gearGroundResponse=true;p.bounced=true;
+ p.ground=false;p.touch=false;p.initialGlide=null;p.gearGroundResponse=true;p.bounced=true;
  p.gearCompression=snap?0:Math.min(.45,load*.065);
  const at=modelWorld(lowest);at[1]=floor+.12;
  impactFX(at,incoming);
@@ -159,7 +159,7 @@ function beginBellySlide(floor,deck=null){
  if(sink>11.5||Math.abs(p.roll)>35||p.pitch< -19||p.pitch>27)return bellyCrash('severe airframe impact');
  const q=deck?shipPose(carrier):null;
  const s=p.bellySkid={deck:!!deck,deckVX:q?.velocity[0]||0,deckVZ:q?.velocity[2]||0,contact:false,bounces:0,spark:0};
- p.initialGlide=null;p.rotationAssist=0;p.ap=false;p.ab=false;p.ground=false;p.touch=false;p.th=0;p.engine=0;
+ p.initialGlide=null;p.ap=false;p.ab=false;p.ground=false;p.touch=false;p.th=0;p.engine=0;
  // Remaining deployed legs collapse rather than disappearing into the fuselage.
  if(p.gear&&p.legs?.some(l=>l.lost))for(let i=0;i<3;i++)if(!p.legs[i].lost)loseLeg(i,p.velocity);
  p.gear=false;$('throttle').value=0;
@@ -207,7 +207,9 @@ function updateBellySlide(dt,framePad){
  if(p.structuralDamage>=.98||Math.abs(p.roll)>50)bellyCrash('airframe failed during belly landing');
 }
 function runwayContact(dt){
- if(rocket()||floatplane()||p.velocity[1]>=0)return false;
+ if(rocket()||floatplane())return false;
+ const rising=p.velocity[1]>=0;
+ if(rising&&(!p.gear||p.pitch<=4||p.pitchRate<=0))return false;
  const x=p.x+p.velocity[0]*dt,z=p.z+p.velocity[2]*dt,a=airportAt(x,z);
  if(!a||p.y+p.velocity[1]*dt>a.elev+40)return false;
  const wheel=p.gear&&!p.gearLost;
@@ -215,10 +217,11 @@ function runwayContact(dt){
  // that contact here instead of sending normal forward speed to breakup.
  const wheelY=wheel?wheelContactHeight():0;
  const bodyY=!wheel?bellyContactHeight():p.pitch>4||Math.abs(p.roll)>4?bodyContactHeight():0;
+ if(rising&&(!wheel||bodyY<=wheelY+.02||Math.abs(p.roll)>=10))return false;
  const contact=a.elev+(wheel?Math.max(wheelY,bodyY):bodyY);
  if(p.y+p.velocity[1]*dt>contact||p.y<a.elev-5)return false;
  const rawHd=Math.abs(((p.hd-a.hd+540)%360)-180),hd=Math.min(rawHd,180-rawHd),sink=-p.velocity[1],ias=airData(p.y,p.v).ias;
- if(wheel&&bodyY>wheelY+.02&&Math.abs(p.roll)>=8&&Math.abs(p.roll)<32&&sink<8){
+ if(!rising&&wheel&&bodyY>wheelY+.02&&Math.abs(p.roll)>=8&&Math.abs(p.roll)<32&&sink<8){
   const {point,height}=bellySupport(),side=Math.sign(point[0])||Math.sign(p.roll),incoming=p.velocity.slice();
   p.y=Math.max(p.y,a.elev+height);
   damageWing(side,clamp((Math.abs(p.roll)-7)*.018+sink*.025,.08,.42),'runway scrape');
@@ -238,6 +241,7 @@ function runwayContact(dt){
   if(!p.scraped){const at=modelWorld(bellySupport().point);impactFX(at,p.velocity);addGroundMark('scrape',[at[0],a.elev+.21,at[2]],p.hd,.56);p.scraped=true;msg('Tail scrape — ease the nose down.')}
   return true;
  }
+ if(rising)return false;
  const local=airportLocal(a,x,z);if(rawHd>90){local[0]*=-1;local[1]=a.length-local[1]}recordContact(a.code,p.velocity,hd,...local,Math.min(300,a.length*.16));
  p.x=x;p.z=z;p.y=contact;
  if(!wheel||p.legs?.some(l=>l.lost))return beginBellySlide(a.elev);
@@ -254,7 +258,10 @@ function airportCollisionTerrain(previous,next){
  if(rocket()||floatplane())return false;
  const a=airportAt(next.center[0],next.center[2],2);if(!a)return false;
  const height=next.center[1]-profile().height-a.elev;
- return !!p.bellySkid||(!p.gear&&height<2&&height> -5)||p.tailContact||p.gearGroundResponse||(p.ground&&p.groundAirport===a.id)||(previous.ground&&!p.ground&&height>=0&&p.velocity[1]>0)||height>=-.05&&height<1.2&&p.gear&&Math.abs(p.roll)<15&&p.velocity[1]<0&&p.velocity[1]>-5.8;
+ const rolling=p.ground&&p.groundAirport===a.id;
+ const departing=previous.ground&&!p.ground&&height>=0&&p.velocity[1]>=0;
+ const gearNearRunway=height>=-.05&&height<1.2&&p.gear&&Math.abs(p.roll)<15&&Math.abs(p.velocity[1])<5.8;
+ return !!p.bellySkid||(!p.gear&&height<2&&height> -5)||p.tailContact||p.gearGroundResponse||rolling||departing||gearNearRunway;
 }
 // Rotate around the lowest actual wheel/body point rather than the origin.
 function runwayRotationClearance(){

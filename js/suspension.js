@@ -1,6 +1,7 @@
 'use strict';
 // Bind the visual mesh and swept contacts to the same three struts.
 const gearSets=new Map();
+const wheelbases=new Map();
 function gearLayout(){
  if(!gearSets.has(aircraft)){
   const parts=[-1,0,1].map(side=>({side,faces:[],tris:[],low:Infinity}));
@@ -20,8 +21,17 @@ function gearLayout(){
     [[l.side?l.side*(hornet()?1.26:concorde()?4:.8):0,y,l.side?(hornet()?-1.9:-1.6):concorde()?22:4]];
   }
   gearSets.set(aircraft,parts);
+  const mains=parts[0].contacts.concat(parts[2].contacts);
+  const mainY=mains.reduce((sum,point)=>sum+point[1],0)/mains.length;
+  const mainZ=mains.reduce((sum,point)=>sum+point[2],0)/mains.length;
+  const noseZ=parts[1].contacts.reduce((sum,point)=>sum+point[2],0)/parts[1].contacts.length;
+  wheelbases.set(aircraft,{mainY,mainZ,wheelbase:noseZ-mainZ});
  }
  return gearSets.get(aircraft);
+}
+function mainGearGeometry(){
+ gearLayout();
+ return wheelbases.get(aircraft);
 }
 function struts(){
  return p.legs??=gearLayout().map(part=>({wear:0,compression:0,rate:0,lost:false,tires:part.contacts.map(()=>({health:1,blown:false}))}));
@@ -116,11 +126,29 @@ function suspensionStep(dt){
   sum+=l.compression;
  });
  p.gearCompression=sum/3;
- if(p.ground&&!p.deck)p.y=floor-p.gearCompression;
+ if(p.ground&&!p.deck)p.y=floor-p.gearCompression+mainGearRise(p.pitch);
 }
 function groundVelocity(){
  const h=p.hd*rad,x=Math.sin(h),z=Math.cos(h),slip=p.tireSlip||0;
  return [x*p.v+z*slip,0,z*p.v-x*slip];
+}
+function mainGearRise(pitch){
+ const {mainY,mainZ}=mainGearGeometry(),angle=pitch*rad;
+ return mainY*(1-Math.cos(angle))-mainZ*Math.sin(angle);
+}
+function groundArcVelocity(dt,heading,pitch,turn,speed){
+ const {mainY,mainZ}=mainGearGeometry();
+ const old=heading*rad,pitchBefore=pitch*rad,pitchAfter=p.pitch*rad;
+ const half=turn*rad/2,mid=old+half,next=old+2*half;
+ const axleTravel=speed*(half?Math.sin(half)/half:1);
+ const oldOffset=mainZ*Math.cos(pitchBefore)-mainY*Math.sin(pitchBefore);
+ const newOffset=mainZ*Math.cos(pitchAfter)-mainY*Math.sin(pitchAfter);
+ const lateral=p.tireSlip||0;
+ return [
+  axleTravel*Math.sin(mid)+lateral*Math.cos(mid)+(oldOffset*Math.sin(old)-newOffset*Math.sin(next))/dt,
+  0,
+  axleTravel*Math.cos(mid)-lateral*Math.sin(mid)+(oldOffset*Math.cos(old)-newOffset*Math.cos(next))/dt
+ ];
 }
 function tireGrip(l){
  if(l.lost)return 0;
@@ -128,15 +156,14 @@ function tireGrip(l){
  return sum/l.tires.length;
 }
 function nosewheelSteering(dt,command,surface){
- const v=p.v,legs=struts(),layout=gearLayout();
- const wheelbase=layout[1].contacts[0][2]-(layout[0].contacts[0][2]+layout[2].contacts[0][2])/2;
+ const v=p.v,legs=struts(),{wheelbase}=mainGearGeometry();
  const tiller=1-terrainSmooth((v-8)/17);
  const contact=legs[1].lost?0:1-terrainSmooth((p.pitch-1.5)/5);
  const grip=(surface.type==='asphalt'?1:surface.type==='grass'?.60:.51)*(surface.wet?.72:1);
- const target=clamp(command*settings.yaw,-1,1)*mix(9,46,tiller)*contact;
+ const target=clamp(command*settings.yaw,-1,1)*mix(9,44,tiller)*contact;
  const current=p.noseSteer||0;
- p.noseSteer=current+clamp(target-current,-dt*125,dt*125);
- const yaw=v*Math.tan(p.noseSteer*rad)/Math.max(4.5,wheelbase)/rad;
+ p.noseSteer=current+clamp(target-current,-dt*100,dt*100);
+ const yaw=v*Math.tan(p.noseSteer*rad)/wheelbase/rad;
  const wheelRate=yaw*tireGrip(legs[1])*grip*contact;
  // Let the rudder take over as the aircraft unloads its nose or picks up speed.
  const rudder=controls.yaw*settings.yaw*clamp(v*.32,0,12);

@@ -30,6 +30,19 @@ check(wetRate<taxiRate*.85&&grassRate<wetRate,'wet pavement and grass reduce gri
 check(runwayRate>0&&runwayRate<taxiRate/3,'fast runway roll has much gentler steering');
 check(steadySteer(0,surface)===0,'heading does not turn at a standstill');
 check(Math.abs(steadySteer(6,surface,-1)+taxiRate)<.001,'left and right steering match');
+const dt=1/120,{mainZ,wheelbase}=mainGearGeometry(),speed=6;
+const axle=()=>[p.x+mainZ*p.forward[0],p.z+mainZ*p.forward[2]];
+const start=axle(),initialHeading=p.hd*rad,radius=wheelbase/Math.tan(Math.abs(p.noseSteer)*rad);
+for(let i=0;i<120;i++){
+ const heading=p.hd,turn=-taxiRate*dt;
+ orient(heading+turn,0);
+ const [vx,,vz]=groundArcVelocity(dt,heading,0,turn,speed);
+ p.x+=vx*dt;p.z+=vz*dt;
+}
+const finish=axle(),sweep=taxiRate*rad;
+const expectedX=start[0]+radius*(Math.cos(initialHeading-sweep)-Math.cos(initialHeading));
+const expectedZ=start[1]+radius*(Math.sin(initialHeading)-Math.sin(initialHeading-sweep));
+check(Math.hypot(finish[0]-expectedX,finish[1]-expectedZ)<.001,'main axle follows the radius set by nosewheel angle and wheelbase');
 reset('takeoff');p.v=6;controls.yaw=1;
 const first=nosewheelSteering(1/120,1,surface);
 check(first>0&&first<taxiRate*.15,'nosewheel turns in progressively');

@@ -1,3 +1,10 @@
+## 0.17.2 — JFK clearance and takeoff handling
+
+- Widened and marked the 04L holding area at JFK. The request now explains when to approach, stop, or move behind the hold line.
+- Made taxi turns follow the nosewheel around the main gear, with steering that builds and releases gradually.
+- Added a configuration-dependent ROTATE cue. Elevator authority governs when the nose can rise, and wing lift determines when the aircraft leaves the runway.
+- Hide ground instructions after liftoff and restore them after landing.
+
 ## 0.17.1 — Taxi handling and flight controls HUD
 
 - Expanded the low-power end of the ground throttle, added an Idle shortcut and showed groundspeed during slow rolls.

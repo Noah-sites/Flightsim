@@ -69,20 +69,51 @@ check(offRoute&&ops.guide?.distance<8,'Detect a missed turn and recapture the ce
 
 const departureError=taxi(map.departure);
 check(departureError<8&&!p.runwayExcursion,'Taxi to hold line without leaving pavement');
+check(jfkTakeoffClearance(map.runway).ready,'The guided hold still accepts a stopped aircraft');
+function placeAtHold(u,v,speed){
+ const [x,,z]=airportWorld(map.runway,u,v);
+ p.x=x;p.z=z;p.v=speed;
+ orient(map.runway.hd-90,0);
+ check(airportPaved(x,z),'The marked holding area is paved');
+}
+placeAtHold(73,75,0);
 $('gateAction').click();
-check(ops.stage==='lineup','Clearance issued when stopped at hold line');
-taxi(map.line);
-check(Math.abs(headingError(40,p.hd))<3&&airportOpsOnRunway(map.runway),'Line up on 04L');
+check(ops.stage==='departure'&&$('gateHint').textContent.includes('Return behind'),'Reject when the nose has crossed the line');
+placeAtHold(123,112,3);
+$('gateAction').click();
+check(ops.stage==='departure'&&$('gateHint').textContent.includes('Stop completely'),'Moving aircraft gets a stop instruction');
+p.v=0;sync();
+check(!airportOpsAt(map.hold,16)&&$('gateHint').textContent.includes('ready to request'),'Ready at a previously rejected point');
+orient(map.runway.hd-135,0);
+$('gateAction').click();
+check(ops.stage==='lineup','Accept a stop outside the old hold circle');
+taxi(ops.route);
+check(Math.abs(headingError(40,p.hd))<3&&airportOpsOnRunway(map.runway)&&!p.runwayExcursion,'Line up on 04L from the expanded hold');
 $('brake').click();throttle(1);
+sync();
+const rotateLabel=$('rotateCue');
+check(!rotateLabel.hidden&&rotateLabel.textContent.startsWith('ROTATE AT'),'Show configuration-specific rotation speed on the runway');
+const flap10=takeoffRotation().speed;
+$('flaps').click();
+check(takeoffRotation().speed<flap10,'Additional flaps lower required rotation speed');
+p.flaps=10;
+let rotatedOnWheels=false,liftAtRelease=0;
 for(let i=0;i<13000&&p.y<90;i++){
- input.pitch=p.v>68?(p.pitch<8?.55:0):0;
+ const rotation=p.ground?takeoffRotation():null;
+ if(rotation&&!rotation.ready)check(p.pitch===0,'Pitch remains level below rotation authority with back pressure');
+ if(rotation&&p.pitch>1){rotatedOnWheels=true;liftAtRelease=rotation.lift}
+ input.pitch=p.ground?.85:clamp((11-p.pitch)*.18-p.pitchRate*.09,-.3,.45);
  step();
 }
+check(rotatedOnWheels&&liftAtRelease>9.5,'Nose rotates while the main gear remains loaded until the wing can support the aircraft');
+sync();
 check(ops.stage==='flight'&&p.y>=90,'The real takeoff transitions to the arrival objective');
+check($('gateFlightControls').hidden&&rotateLabel.hidden,'Taxi guidance and rotation cue clear after liftoff');
 
 input.pitch=0;
 ops=startGate('gateArrival');
 check(ops.stage==='approach'&&p.initialGlide,'Practice arrival uses the normal landing spawn');
+check($('gateFlightControls').hidden,'Taxi instructions stay hidden on approach');
 $('course').value='final';$('setSpeed').value='141';$('engage').click();
 for(let i=0;i<13000&&!p.touch;i++){
  if(!p.ap){
@@ -98,6 +129,8 @@ for(let i=0;i<13000&&!p.touch;i++){
  step();
 }
 check(p.touch&&p.landedRunway==='04L'&&ops.stage==='rollout'&&ops.exit,'Landing transitions to exit selection');
+sync();
+check(!$('gateFlightControls').hidden&&$('gateTask').textContent==='RUNWAY ROLLOUT','Ground instructions resume on touchdown');
 const first=ops.exit.label;input.pitch=0;
 for(let i=0;i<300&&airportLocal(map.runway,p.x,p.z)[1]<1915;i++){
  throttle(.12);step(20);

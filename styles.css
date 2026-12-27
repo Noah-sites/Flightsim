@@ -11,6 +11,8 @@ button.active{background:#265674;border-color:#65b3da}
 .screen{position:relative;overflow:hidden}
 canvas{width:100%;height:auto;aspect-ratio:1.65;display:block;background:#729fbe}
 .mode{position:absolute;top:10px;left:10px;background:#102333bb;padding:6px 9px;border-radius:4px;font-size:10px;letter-spacing:1px}
+#rotateCue{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);pointer-events:none;padding:5px 9px;border:1px solid #8baab7;border-radius:4px;background:#102333e8;color:#e8f0f6;font-size:11px;font-weight:700;letter-spacing:.07em;white-space:nowrap}
+#rotateCue.ready{border-color:#9bedd0;color:#9bedd0}
 .pause{position:absolute;top:8px;right:8px;background:#152638aa}
 .readings{display:grid;grid-template-columns:repeat(4,1fr);background:#0a121b;border-bottom:1px solid #324657}
 .read{padding:10px 8px;text-align:center;border-right:1px solid #243342}
@@ -114,7 +116,7 @@ body.flight-expanded{overflow:hidden}
 #transport button,#transport select{padding:6px;font-size:12px}
 #timeAgo{color:#87eaca;font-variant-numeric:tabular-nums}
 #returnLive{background:#16595d}
-#fsim.reviewing #flightViewTools,#fsim.reviewing #miniPanel,#fsim.reviewing .mode{display:none}
+#fsim.reviewing #flightViewTools,#fsim.reviewing #miniPanel,#fsim.reviewing #rotateCue,#fsim.reviewing .mode{display:none}
 
 #fsim.expanded>#renderControls{display:none!important}
 #consoleDeck header{position:sticky;top:-12px;background:#0d1b29;z-index:1;padding:5px 0}

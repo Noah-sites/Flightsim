@@ -134,6 +134,21 @@ function airportOpsOnRunway(runway,margin=0){
  const [u,v]=airportLocal(runway,p.x,p.z);
  return Math.abs(u)<runway.width/2+margin&&v>=-margin&&v<=runway.length+margin;
 }
+function jfkTakeoffClearance(runway){
+ const {line,outline}=jfkDepartureHold;
+ const [u,v]=airportLocal(runway,p.x,p.z);
+ const angle=headingError(p.hd,runway.hd)*rad;
+ const nearest=u-Math.max(20*Math.abs(Math.sin(angle)),18*Math.abs(Math.cos(angle)));
+ const inside=outline.every(([a,b],i)=>{
+  const [c,d]=outline[(i+1)%outline.length];
+  return (c-a)*(v-b)-(d-b)*(u-a)>=0;
+ });
+ if(airportOpsOnRunway(runway,1)||v>=45&&v<=145&&nearest<line)
+  return {ready:false,hint:'Return behind the hold line · keep the whole aircraft on the taxiway side'};
+ if(!inside)return {ready:false,hint:'Stop in the marked 04L holding area behind the yellow line'};
+ if(!airportOpsStopped())return {ready:false,hint:'Stop completely in the 04L holding area to request clearance'};
+ return {ready:true,hint:'Holding short of 04L · ready to request clearance'};
+}
 function airportOpsAction(){
  const o=p.airportOps;if(!o||paused||tape.active||p.crashing||p.ended)return;
  const {map}=o;
@@ -142,12 +157,11 @@ function airportOpsAction(){
  }else if(o.stage==='atGate'&&airportOpsStopped()&&p.th<.02){
   airportOpsSet('pushback');p.th=p.engine=0;p.brake=false;$('throttle').value='0';neutral();
  }else if(o.stage==='departure'){
-  const [u,v]=airportLocal(map.runway,p.x,p.z);
-  if(!airportOpsStopped()||!airportOpsAt(map.hold,16)||u<88||Math.abs(v-85)>17||
-    Math.abs(headingError(map.runway.hd-90,p.hd))>75){
-   o.notice='Stop on the taxiway side of the 04L hold line, facing the runway.';o.noticeUntil=p.log.time+5;syncAirportOps();return;
-  }
-  o.notice='';airportOpsSet('lineup',map.line);
+  const clearance=jfkTakeoffClearance(map.runway);
+  if(!clearance.ready){o.clearanceUntil=p.log.time+5;syncAirportOps();return}
+  const projection=airportOpsProjection(map.line,p.x,p.z,p.hd);
+  const route=projection.distance>14?makeAirportOpsRoute([[p.x,p.z],...map.line.points],map.line.goal):map.line;
+  o.notice='';airportOpsSet('lineup',route);
   msg('Cleared for takeoff, runway 04L. Line up on heading 040° and advance takeoff power.');
  }else if(o.stage==='crossing'){
   const [,v]=airportLocal(map.runway,p.x,p.z);
@@ -176,9 +190,6 @@ function updateAirportOps(dt){
  if(o.stage==='starting'){
   o.timer-=dt;
   if(o.timer<=0){airportOpsSet('atGate');msg('Engines ready. Begin pushback when clear.')}
- }
- if(o.stage==='departure'&&airportOpsOnRunway(map.runway,1)){
-  o.notice='Runway entered before clearance. Return to the hold line.';o.noticeUntil=p.log.time+5;
  }
  if(o.stage==='crossing'&&airportOpsOnRunway(airportRunways(map.airport)[2])){
   o.notice='13L crossing requires clearance. Return to the hold line.';o.noticeUntil=p.log.time+5;
@@ -224,11 +235,11 @@ function updateAirportOps(dt){
 }
 function syncAirportOps(){
  const panel=$('gateFlightControls'),o=p.airportOps;
- panel.hidden=!o||tape.active;
- if(!o||tape.active)return;
+ panel.hidden=!o||!p.ground||tape.active;
+ if(panel.hidden)return;
  const {stage,map,guide}=o,action=$('gateAction'),titles={
   cold:'COLD AT GATE '+map.gate.id,starting:'ENGINE START',atGate:'GATE '+map.gate.id,pushback:'PUSHBACK',
-  departure:'TAXI TO 04L',lineup:'CLEARED FOR 04L',flight:'RETURN TO JFK 04L',approach:'LAND ON 04L',
+  departure:'TAXI TO 04L',lineup:'CLEARED FOR 04L',
   rollout:'RUNWAY ROLLOUT',crossing:'TAXI TO 13L HOLD',parking:'TAXI TO GATE '+map.gate.id,
   otherRunway:'ARRIVAL RUNWAY CHANGED',complete:'PARKED · GATE '+map.gate.id
  };
@@ -237,7 +248,9 @@ function syncAirportOps(){
  action.hidden=!buttons[stage];action.disabled=paused||p.crashing||p.ended;
  if(buttons[stage])action.textContent=buttons[stage];
  $('brake').textContent='PARKING BRAKE';
+ const clearance=stage==='departure'?jfkTakeoffClearance(map.runway):null;
  let hint=o.noticeUntil>p.log.time?o.notice:'';
+ if(clearance&&(clearance.ready||o.clearanceUntil>p.log.time||!guide||guide.remaining<90||airportOpsOnRunway(map.runway,1)))hint=clearance.hint;
  if(!hint&&stage==='starting')hint='Starting engines… '+Math.ceil(o.timer)+' s';
  if(!hint&&stage==='pushback')hint=Math.round(o.pushDistance/map.push.length*100)+'% · Tug steering';
  if(!hint&&stage==='atGate')hint='Parking brake set · idle throttle for pushback';
@@ -245,7 +258,7 @@ function syncAirportOps(){
   hint=o.backtrack?'Slow down and turn back at the runway end for exit '+o.exit?.label:
    o.exit?'Slow to 12 kt or below for exit '+o.exit.label:'Brake for the next reachable exit';
  }
- if(!hint&&stage==='lineup'&&o.runwaySeen)hint='Runway 04L · rotate near 132 kt';
+ if(!hint&&stage==='lineup'&&takeoffAligned())hint='Runway 04L · advance takeoff power';
  if(!hint&&guide){
   if(guide.distance>24)hint='Off route · rejoin the marked taxiway ahead or turn back safely';
   else if(stage==='parking'&&airportOpsAt(map.gatePoint,22))hint='Align at the stand, stop and set the parking brake';
@@ -254,6 +267,7 @@ function syncAirportOps(){
    hint=turn+(guide.taxiway?' on '+guide.taxiway:'')+' · '+o.route.goal+' · '+Math.round(guide.remaining)+' m';
   }
  }
+ if(clearance&&!hint)hint=clearance.hint;
  if(!hint&&stage==='complete')hint='Parking brake set. Flight complete.';
  if(!hint&&stage==='lineup')hint='Line up on 040°. Advance takeoff power once aligned.';
  $('gateHint').textContent=hint;
@@ -263,6 +277,15 @@ function airportOpsGroundMap(){return !!p.airportOps&&(p.ground||p.airportOps.st
 function drawAirportOpsChart(g,{point}){
  const o=p.airportOps;if(!o?.route||tape.active)return;
  const {points,lengthAt}=o.route,active=o.guide?.along??0;
+ if(o.stage==='departure'){
+  g.beginPath();
+  for(const [i,[u,v]] of jfkDepartureHold.outline.entries()){
+   const [x,,z]=airportWorld(o.map.runway,u,v);
+   g[i?'lineTo':'moveTo'](...point(x,z));
+  }
+  g.closePath();g.fillStyle='#ffd58b44';g.fill();
+  g.strokeStyle='#ffd58b';g.lineWidth=1;g.stroke();
+ }
  const start=Math.max(lengthAt[0],active-24);
  g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...point(...airportOpsRoutePoint(o.route,start)));
  for(let i=1;i<points.length;i++)if(lengthAt[i]>start)g.lineTo(...point(...points[i]));
