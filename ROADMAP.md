@@ -43,7 +43,11 @@ Not yet approved for implementation:
 
 ## Ground handling backlog
 
-- [ ] **Low-speed taxi backup.** Let the player move back a few feet after overshooting a taxi line or hold-short marking, so they can reposition without circling. Keep the action available only at very low ground speed and give the player precise control over when it stops. Keep `V` available for reverse thrust during landing rollout.
+- [x] **Low-speed taxi backup.** Hold H or the backup button near a stop on pavement, at idle with the brakes released. V remains the reverse-thrust command for rollout.
+
+## Aircraft visual backlog
+
+- [ ] Add visible flap deployment and extend input-driven rudder, elevator and aileron motion across the fleet. The F-16 already has some animated surfaces.
 
 ## Development guardrails
 

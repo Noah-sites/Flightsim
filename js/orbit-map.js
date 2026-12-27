@@ -32,8 +32,9 @@ const mapPointers=new Map();
 function clearMapPointers(){mapPointers.clear()}
 function fitOrbitMap(){mapZoom=1;mapYaw=.75;mapPitch=.35;mapFollow=false;mapTextureKey='';const b=$('mapFollow');if(b){b.classList.remove('active');b.setAttribute('aria-pressed','false')}}
 function toggleMapFollow(){mapFollow=!mapFollow;const b=$('mapFollow');b.classList.toggle('active',mapFollow);b.setAttribute('aria-pressed',String(mapFollow));if(mapFollow)mapZoom=Math.max(mapZoom,2)}
-function resetOrbitMap(){orbitMapOpen=false;fitOrbitMap();clearMapPointers();const b=$('mapToggle');if(b){b.textContent='Orbital map (M)';b.classList.remove('active');b.setAttribute('aria-pressed','false');$('mapTools').hidden=true;c.parentElement.classList.remove('orbit-map')}}
-function toggleOrbitMap(){if(!rocket())return;orbitMapOpen=!orbitMapOpen;mouseX=mouseY=0;orbitDrag=null;clearMapPointers();mapTextureKey='';$('mapToggle').textContent=orbitMapOpen?'Flight view (M)':'Orbital map (M)';$('mapToggle').classList.toggle('active',orbitMapOpen);$('mapToggle').setAttribute('aria-pressed',String(orbitMapOpen));$('mapTools').hidden=!orbitMapOpen;c.parentElement.classList.toggle('orbit-map',orbitMapOpen)}
+function syncOrbitMapLabel(){$('mapToggle').textContent=(orbitMapOpen?'Flight view':'Orbital map')+' ('+boundKey('mapToggle')+')'}
+function resetOrbitMap(){orbitMapOpen=false;fitOrbitMap();clearMapPointers();const b=$('mapToggle');if(b){syncOrbitMapLabel();b.classList.remove('active');b.setAttribute('aria-pressed','false');$('mapTools').hidden=true;c.parentElement.classList.remove('orbit-map')}}
+function toggleOrbitMap(){if(!rocket())return;orbitMapOpen=!orbitMapOpen;mouseX=mouseY=0;orbitDrag=null;clearMapPointers();mapTextureKey='';syncOrbitMapLabel();$('mapToggle').classList.toggle('active',orbitMapOpen);$('mapToggle').setAttribute('aria-pressed',String(orbitMapOpen));$('mapTools').hidden=!orbitMapOpen;c.parentElement.classList.toggle('orbit-map',orbitMapOpen)}
 function changeMapZoom(factor){mapZoom=clamp(mapZoom*factor,.55,80)}
 function mapPointerDown(e){if(e.pointerType==='mouse'&&e.button!==0&&e.button!==2)return;mapPointers.set(e.pointerId,[e.clientX,e.clientY]);c.setPointerCapture?.(e.pointerId);e.preventDefault()}
 function mapPointerMove(e){

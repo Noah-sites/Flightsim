@@ -159,10 +159,10 @@ function update(dt,framePad){
  p.trim=clamp(p.trim+axis('trimUp','trimDown')*dt*1.3,-5,5);
  const brake=p.brake||controlHeld('wheelBrake')||gp.brake;
  const wheels=p.ground?groundSurface():null;
- const previousHeading=p.hd,previousPitch=p.pitch,previousSpeed=p.v;
- const departureRoll=p.ground&&p.gear&&!p.touch&&!p.wingsFolded&&!brake&&!p.reverse&&takeoffAligned();
+ const previousHeading=p.hd,previousPitch=p.pitch,previousSpeed=groundRollSpeed();
+ const departureRoll=p.ground&&p.gear&&!p.touch&&!p.wingsFolded&&!brake&&!p.reverse&&previousSpeed>=0&&takeoffAligned();
  let groundTurn=0,rotating=false;
- if(!p.ground)p.reverse=false;
+ if(!p.ground){p.reverse=false;p.backupSpeed=0}
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));
  const engineFactor=(1-(p.engineDamage||0));
  const effectivePower=p.engine*engineFactor;
@@ -290,8 +290,8 @@ function update(dt,framePad){
  if(blackbird()&&p.ground)acc=(effectivePower*5.5+(p.ab?clamp((p.engine-.85)/.15,0,1)*4*engineFactor:0))-.00004*ias*ias-rolling;
  if(concorde()&&p.ground)acc=effectivePower*5.8-.000035*ias*ias-rolling;
  if(p.ground){
-  p.v=clamp(p.v+acc*dt,0,p.wingsFolded?12:air.maxTAS);
-  p.velocity=groundArcVelocity(dt,previousHeading,previousPitch,groundTurn,(previousSpeed+p.v)/2);
+  updateTaxiRoll(dt,wheels,brake,acc,p.wingsFolded?12:air.maxTAS);
+  p.velocity=groundArcVelocity(dt,previousHeading,previousPitch,groundTurn,(previousSpeed+groundRollSpeed())/2);
  }
  else{
   // Specific forces (N/kg): lift perpendicular to airflow, thrust along nose,
@@ -348,7 +348,7 @@ p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;
    p.structuralDamage=clamp(p.structuralDamage+dt*.08,0,1);
    if(Math.abs(p.groundYawRate)>55)crash('ground loop');
   }
-  if(!p.crashing&&p.touch&&Math.hypot(p.v,p.tireSlip)<1.3&&(!p.airportOps||p.airportOps.stage==='otherRunway'))
+  if(!p.crashing&&p.touch&&!p.backupSpeed&&Math.hypot(p.v,p.tireSlip)<1.3&&(!p.airportOps||p.airportOps.stage==='otherRunway'))
    finish(airportAt(p.x,p.z)?'SUCCESS — safely landed and stopped.':'Stopped off the runway.');
  }
  if(mode==='takeoff'&&p.y-activeAirport().elev>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}
