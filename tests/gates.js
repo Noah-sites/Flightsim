@@ -2,7 +2,7 @@ const check=(ok,message)=>{if(!ok)throw Error(message)};
 const input={pitch:0,roll:0,yaw:0,throttle:0,brake:false};
 function throttle(value){
  const slider=$('throttle');
- slider.value=Math.round(100*clamp(value,0,1));
+ slider.value=100*throttleLever(clamp(value,0,1));
  slider.dispatchEvent(new Event('input'));
 }
 function step(count=1){
@@ -39,7 +39,7 @@ function taxi(route,observe=()=>{}){
   }
   step();
  }
- throw Error('Taxi time exceeded for '+route.goal+' at '+[p.x,p.z,p.hd,p.v]);
+ throw Error('Taxi time exceeded for '+route.goal+' at '+[p.x,p.z,p.hd,p.v]+' · '+groundSurface().key+' · pitch '+p.pitch+' · power '+p.th);
 }
 function startGate(kind){
  $('gateStart').click();$(kind).click();

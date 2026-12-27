@@ -38,7 +38,7 @@ function enterReplay(){
  Object.assign(tape,{active:true,playing:true,cursor:Math.max(0,tape.count-151),saved:{cameraMode,orbitYaw,orbitElev,zoom,chase}});
  neutral();$('consoleDeck').hidden=true;$('transport').hidden=false;$('timeline').max=tape.count-1;
  $('playbackCamera').value=cameraMode;$('fsim').classList.add('reviewing');chase=null;
- for(const el of document.querySelectorAll('#fsim > :not(#flightStage),#flightViewTools,#miniPanel'))el.inert=true;
+ for(const el of document.querySelectorAll('#fsim > :not(#flightStage),#flightViewTools,#miniPanel,#flightHud'))el.inert=true;
  if(mixer)mixer.bus.Master.gain.setTargetAtTime(0,boomAudio.currentTime,.02);
 }
 function leaveReplay(){
@@ -46,7 +46,7 @@ function leaveReplay(){
  const saved=tape.saved;selectCamera(saved.cameraMode);
  ({orbitYaw,orbitElev,zoom,chase}=saved);
  $('transport').hidden=true;$('fsim').classList.remove('reviewing');
- for(const el of document.querySelectorAll('#fsim > :not(#flightStage),#flightViewTools,#miniPanel'))el.inert=false;
+ for(const el of document.querySelectorAll('#fsim > :not(#flightStage),#flightViewTools,#miniPanel,#flightHud'))el.inert=false;
  miniLast=navLast=-Infinity;lastHudSync=-Infinity;sync();
 }
 function chooseFrame(n){tape.cursor=clamp(n,0,tape.count-1);chase=null;tape.playing=false}

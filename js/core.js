@@ -21,8 +21,9 @@ let settings={pitch:1,roll:1,yaw:1,mouse:1,invert:false,bindings:{...defaultBind
 try{const saved=JSON.parse(localStorage.getItem('flight737-controls-v2')||'null');if(saved){for(const k of ['pitch','roll','yaw','mouse'])if(Number.isFinite(saved[k]))settings[k]=clamp(saved[k],.3,1.8);settings.invert=!!saved.invert;for(const k of Object.keys(defaultBindings))if(typeof saved.bindings?.[k]==='string')settings.bindings[k]=saved.bindings[k]}}catch{}
 let mouseMode=false,mouseX=0,mouseY=0,orbitYaw=0,orbitElev=12,zoom=72,orbitDrag=null,rebinding=null,gamepadPrev=[],padConnected=false,spaceBrake=false;
 const controls={pitch:0,roll:0,yaw:0};
+const heldControls=new Map();
 function saveControls(){try{localStorage.setItem('flight737-controls-v2',JSON.stringify(settings))}catch{}}
-function neutral(){keys={};mouseX=mouseY=0;spaceBrake=false;orbitDrag=null}
+function neutral(){keys={};clearHeldControls();mouseX=mouseY=0;spaceBrake=false;orbitDrag=null}
 function recenter(){orbitYaw=cameraMode===3?34:0;orbitElev=cameraMode===3?18:profile().elev;zoom=profile().zoom*(cameraMode===3?1.35:1);chase=null}
 function toggleMouse(){mouseMode=!mouseMode;mouseX=mouseY=0;$('mousemode').textContent='Mouse yoke: '+(mouseMode?'On':'Off');$('mousemode').classList.toggle('active',mouseMode);$('mouseaim').classList.toggle('active',mouseMode);c.parentElement.classList.toggle('mouseflight',mouseMode)}
 function dead(x){return Math.abs(x)<.12?0:Math.sign(x)*(Math.abs(x)-.12)/.88}
@@ -35,7 +36,12 @@ function gamepad(){
  for(const i of Object.keys(actions)){let v=b(+i)>.5;if(v&&!gamepadPrev[i])action(actions[i]);gamepadPrev[i]=v}
  return {pitch:dead(gp.axes[1]||0),roll:dead(gp.axes[0]||0),yaw:dead(gp.axes[2]||0),throttle:b(7)-b(6),brake:b(0)>.5}
 }
-function axis(a,b){return (keys[a]?1:0)-(keys[b]?1:0)}
+function controlHeld(action){
+ if(keys[action])return true;
+ for(const input of heldControls.values())if(input.action===action)return true;
+ return false;
+}
+function axis(a,b){return Number(controlHeld(a))-Number(controlHeld(b))}
 function strongest(...v){return v.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0)}
 function action(a){
  if(a==='flapsExtend'||a==='flapsRetract'){p.flaps=clamp(p.flaps+(a==='flapsExtend'?10:-10),0,30);return}
