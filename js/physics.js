@@ -104,6 +104,7 @@ function update(dt,framePad){
  updateWeather(dt);suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);updateDamageEffects(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt,framePad);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
  const gp=framePad||gamepad();
  if(paused||p.ended)return;
+ if(updateAirportPushback(dt))return;
  if(!p.ground)relativeFlow();
  const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);
  const rc=strongest(axis('rollRight','rollLeft')+axis('right','left'),mouseMode?mouseX:0,gp.roll);
@@ -114,7 +115,7 @@ function update(dt,framePad){
  controls.roll=smooth(controls.roll,clamp(rc,-1,1));
  controls.yaw=smooth(controls.yaw,clamp(yc,-1,1));
  if(Math.abs(pc)+Math.abs(rc)+Math.abs(yc)>.08)p.ap=false;
- const power=strongest(axis('throttleUp','throttleDown'),gp.throttle);
+ const power=airportOpsPowerLocked()?0:strongest(axis('throttleUp','throttleDown'),gp.throttle);
  updateInitialGlide(dt,pc,rc,yc,power,gp);
  if(power){p.th=clamp(p.th+power*dt*.28,0,1);if(p.th>0)p.reverse=false;$('throttle').value=p.th*100}
  p.trim=clamp(p.trim+axis('trimUp','trimDown')*dt*1.3,-5,5);
@@ -154,7 +155,7 @@ function update(dt,framePad){
   p.rollRate=angularStep(p.rollRate,rollTarget,dt,'roll',authority,is737?1.8:1);
   if(p.ground){
    // On wheels only rudder steers. Bank inputs do not steer the aircraft.
-   const heading=p.hd+(engineYaw(ias)*clamp(p.v/50,0,1)+(p.groundYawRate||0)+controls.yaw*settings.yaw*clamp(p.v*.32,0,12))*dt;
+   const heading=p.hd+(engineYaw(ias)*clamp(p.v/50,0,1)+(p.groundYawRate||0)+controls.yaw*settings.yaw*airportOpsTiller(p.v))*dt;
    // Resolve the same horizontal momentum in the new wheel axes.
    const turn=(heading-p.hd)*rad,along=p.v,across=p.tireSlip||0;
    p.tireSlip=across*Math.cos(turn)-along*Math.sin(turn);
@@ -296,7 +297,7 @@ p.x+=p.velocity[0]*dt;p.z+=p.velocity[2]*dt;
    p.structuralDamage=clamp(p.structuralDamage+dt*.08,0,1);
    if(Math.abs(p.groundYawRate)>55)crash('ground loop');
   }
-  if(!p.crashing&&p.touch&&Math.hypot(p.v,p.tireSlip)<1.3)
+  if(!p.crashing&&p.touch&&Math.hypot(p.v,p.tireSlip)<1.3&&(!p.airportOps||p.airportOps.stage==='otherRunway'))
    finish(airportAt(p.x,p.z)?'SUCCESS — safely landed and stopped.':'Stopped off the runway.');
  }
  if(mode==='takeoff'&&p.y-activeAirport().elev>460&&!p.gear&&!p.takeoffComplete){p.takeoffComplete=true;msg('SUCCESS — takeoff complete. Continue flying freely!')}}

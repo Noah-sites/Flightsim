@@ -1,3 +1,9 @@
+## 0.17.0 — JFK gate operations
+
+- Added Gate Start and landing practice for the 737 at JFK. Start Ready or Cold at G12, push back, and taxi to Runway 04L with ground guidance and a hold-short clearance.
+- Added exit reassignment during rollout, a separate clearance for late exits that cross 13L, and a taxi-in route back to G12.
+- Connected the gate apron to Taxiways E, A and K, added a low-speed tiller response in gate scenarios, and highlighted the route in the flight view and navigation chart.
+
 ## 0.16.1 — Terminal road access
 
 - Connected passenger terminals to existing streets and airport approach roads at all seven airports. Added signed entrances, sidewalks, drop-off lanes and crosswalks.
