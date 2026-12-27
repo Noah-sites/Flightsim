@@ -23,16 +23,17 @@ function updateThrottleDisplay(){
  const taxi=taxiThrottleActive(),travel=(throttleLever(p.th,taxi)*100).toFixed(1);
  const percent=(taxi&&p.th<.2?(p.th*100).toFixed(1):Math.round(p.th*100))+'%';
  const locked=airportOpsPowerLocked()||!!(p.water&&!p.water.seaplane);
- for(const slider of [$('throttle'),$('hudThrottle')]){
-  if(Math.abs(Number(slider.value)-Number(travel))>=.09)slider.value=travel;
-  slider.setAttribute('aria-valuetext',percent+' thrust');
-  slider.disabled=locked;
- }
+ const slider=$('throttle');
+ if(Math.abs(Number(slider.value)-Number(travel))>=.09)slider.value=travel;
+ slider.setAttribute('aria-valuetext',percent+' throttle');
+ slider.disabled=locked;
  $('throttleMode').textContent=taxi?'TAXI THROTTLE':'THROTTLE';
- $('hudPowerLabel').textContent=taxi?'Taxi power':'Throttle';
  $('throttleMode').title=taxi?'Fine control below 20% thrust. Full travel gives takeoff power.':'';
  $('powerlabel').textContent=$('hudPower').textContent=percent;
- for(const idle of [$('taxiIdle'),$('hudIdle')]){idle.hidden=!taxi;idle.disabled=locked}
+ $('throttleMeter').value=p.th*100;
+ $('throttleHud').classList.toggle('reversing',!!p.reverse);
+ $('hudReverse').hidden=!p.reverse;
+ $('taxiIdle').hidden=!taxi;$('taxiIdle').disabled=locked;
 }
 function commandThrottle(power){
  if(tape.active||airportOpsPowerLocked()||p.water&&!p.water.seaplane){updateThrottleDisplay();return}
@@ -48,42 +49,58 @@ function releaseHeldControl(button){
  heldControls.delete(button);button.classList.remove('held');
  if(input.pointer!=null&&button.hasPointerCapture?.(input.pointer))button.releasePointerCapture(input.pointer);
 }
-function clearHeldControls(root){
- for(const button of heldControls.keys())if(!root||root.contains(button))releaseHeldControl(button);
+function clearHeldControls(){
+ for(const button of heldControls.keys())releaseHeldControl(button);
 }
 
-const hud=$('flightHud'),hudStick=$('hudStick'),hudToggle=$('hudToggle'),hudSetting=$('hudSetting');
-const hudSystemButtons=[...hud.querySelectorAll('[data-hud]')];
-let showFlightHud=false;
+const hud=$('flightHud'),hudSetting=$('hudSetting'),controlsDialog=$('settings');
+const throttleHints=[['Throttle up','throttleUp'],['Throttle down','throttleDown']];
+const flightGuide=[
+ ['Pitch','pitchDown','pitchUp'],['Roll','rollLeft','rollRight'],['Rudder','yawLeft','yawRight'],
+ ...throttleHints,['Gear','gear'],['Flaps','flapsExtend','flapsRetract']
+];
+const groundGuide=[...throttleHints,['Steer','yawLeft','yawRight'],['Brake','wheelBrake']];
+const keyGuides={
+ flight:flightGuide,
+ taxi:[...groundGuide,['Reverse','reverse']],
+ deck:groundGuide,
+ water:[...throttleHints,['Pitch','pitchDown','pitchUp'],['Steer','yawLeft','yawRight']],
+ launch:[['Ignite','Space'],...throttleHints,['Orbital map','KeyM']],
+ rocket:[['Pitch','pitchDown','pitchUp'],['Roll','rollLeft','rollRight'],...throttleHints,
+  ['Ignite / Cutoff','Space'],['Separate','KeyJ'],['Warp','KeyK'],['Orbital map','KeyM']]
+};
+const keyNames={ShiftLeft:'Shift',ControlLeft:'Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',MetaLeft:'Left Meta',MetaRight:'Right Meta',
+ ArrowDown:'↓',ArrowUp:'↑',ArrowLeft:'←',ArrowRight:'→',Minus:'−',Equal:'=',Comma:',',Period:'.',
+ Slash:'/',Backslash:'\\',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']'};
+function displayKey(code){return keyNames[code]||code.replace(/^(Key|Digit)/,'').replace(/^Numpad/,'Num ')}
+const reservedRocketKeys=new Set(['Space','KeyJ','KeyK','KeyM']);
+let showFlightHud=false,renderedGuide;
 try{showFlightHud=localStorage.getItem('flightsim-top-controls')==='true'}catch{}
 function syncFlightHud(){
- const available=!rocket()&&!tape.active,visible=showFlightHud&&available;
- hud.hidden=!visible;hudToggle.hidden=!available;hudSetting.checked=showFlightHud;
- hudToggle.classList.toggle('active',visible);hudToggle.setAttribute('aria-pressed',String(visible));
- $('fsim').classList.toggle('has-flight-hud',visible);
- if(!visible){clearHeldControls(hud);return}
- const labels={gear:p.gearLost?'Gear lost':p.gear?'Gear down':'Gear up',flaps:'Flaps '+p.flaps+'°',
-  brake:p.airportOps?'Park brake':'Brake',autopilot:p.ap?'AP on':'AP off'};
- for(const button of hudSystemButtons){
-  const id=button.dataset.hud,original=$(id),active=original.classList.contains('active');
-  button.hidden=original.hidden;button.disabled=original.disabled;
-  button.classList.toggle('active',active);
-  button.textContent=labels[id];
-  if(id!=='flaps')button.setAttribute('aria-pressed',String(active));
- }
+ hud.hidden=!showFlightHud||tape.active||!!(p?.crashing||p?.bellySkid);
+ hudSetting.checked=showFlightHud;
+ if(hud.hidden||!p)return;
+ const phase=rocket()?(p.ground?'launch':'rocket'):p.water?.seaplane?'water':p.ground?(p.deck||fighter()||blackbird()?'deck':'taxi'):'flight';
+ const guide=phase+':'+aircraft;
+ if(renderedGuide===guide)return;
+ renderedGuide=guide;
+ hud.replaceChildren(...keyGuides[phase].map(([label,...actions])=>{
+  const keys=actions.map(action=>{
+   const binding=settings.bindings[action];
+   if(binding&&(rocket()&&reservedRocketKeys.has(binding)||(fighter()||blackbird())&&binding==='KeyX'))return '—';
+   return displayKey(binding||action);
+  });
+  const item=document.createElement('li'),text=document.createElement('span'),key=document.createElement('kbd');
+  text.textContent=label;key.textContent=keys.join(' / ');
+  item.append(text,key);
+  return item;
+ }));
 }
 function setFlightHud(show){
  showFlightHud=show;
  try{localStorage.setItem('flightsim-top-controls',String(show))}catch{}
  syncFlightHud();
 }
-hudToggle.onclick=()=>setFlightHud(!showFlightHud);
 hudSetting.onchange=()=>setFlightHud(hudSetting.checked);
-$('hudStickToggle').onclick=()=>{
- hudStick.hidden=!hudStick.hidden;
- $('hudStickToggle').setAttribute('aria-expanded',String(!hudStick.hidden));
- if(hudStick.hidden)clearHeldControls(hudStick);
-};
-$('throttle').oninput=$('hudThrottle').oninput=e=>commandThrottle(throttleFromLever(Number(e.target.value)/100));
-$('taxiIdle').onclick=$('hudIdle').onclick=()=>commandThrottle(0);
-for(const button of hudSystemButtons)button.onclick=()=>{if(!tape.active)$(button.dataset.hud).click()};
+$('throttle').oninput=e=>commandThrottle(throttleFromLever(Number(e.target.value)/100));
+$('taxiIdle').onclick=()=>commandThrottle(0);

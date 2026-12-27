@@ -1,3 +1,9 @@
+## 0.17.3 — Compact key guide and controls reference
+
+- Replaced the top button strip with an optional, context-sensitive keyboard guide that follows custom bindings.
+- Put the full controls reference and settings in one window accessible from the flight view and fullscreen.
+- Added an on-screen throttle meter with a reverse indicator and kept a single lower panel for touch inputs.
+
 ## 0.17.2 — JFK clearance and takeoff handling
 
 - Widened and marked the 04L holding area at JFK. The request now explains when to approach, stop, or move behind the hold line.

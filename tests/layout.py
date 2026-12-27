@@ -41,38 +41,69 @@ with sync_playwright() as pw:
         assert tab.is_visible("#miniPanel")
         press("#miniToggle")
         assert not tab.is_visible("#flightHud")
-        press("#hudToggle")
+        assert tab.is_visible("#throttleHud")
+        press("#expandControls")
+        assert tab.get_by_role("dialog", name="Controls").is_visible()
+        assert tab.locator("[data-binding]").count() == ev("Object.keys(settings.bindings).length")
+        saved_tick = ev("p.log.time")
+        tab.evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))")
+        assert ev("p.log.time") == saved_tick
+        press("#hudSetting")
+        if not touch:
+            press("[data-binding=throttleUp]")
+            tab.keyboard.press("h")
+            assert ev("settings.bindings.throttleUp==='KeyH'")
+            assert tab.locator("#flightHud").get_by_text("H", exact=True).is_visible()
+            press("[data-binding=gear]")
+            tab.keyboard.press("ArrowLeft")
+            assert tab.locator("[data-binding=rollLeft] kbd").inner_text() == "A"
+            press("[data-binding=reverse]")
+            tab.keyboard.press("Escape")
+            assert tab.is_visible("#settings") and ev("rebinding===null")
+        press("#closeControls")
         assert tab.is_visible("#flightHud")
         assert ev("""()=>{const strip=$('flightHud').getBoundingClientRect(),screen=c.getBoundingClientRect();
          return Math.abs((strip.left+strip.right)-(screen.left+screen.right))<2
           && strip.top>screen.top && strip.right<=screen.right}""")
-        press("#hudStickToggle")
-        assert tab.is_visible("#hudStick")
-        ev("""()=>{const turn=$('hudStick').querySelector('[data-hold=yawRight]');
+        ev("""()=>{const turn=$('yawControls').querySelector('[data-hold=yawRight]');
          turn.dispatchEvent(new PointerEvent('pointerdown',{pointerId:7,pointerType:'touch'}));
-         if(!controlHeld('yawRight'))throw Error('HUD rudder did not engage');
+         if(!controlHeld('yawRight'))throw Error('Touch rudder did not engage');
          turn.dispatchEvent(new PointerEvent('pointercancel',{pointerId:7,pointerType:'touch'}));
-         if(controlHeld('yawRight'))throw Error('HUD rudder stuck');}""")
-        press("#hudStickToggle")
-        press('[data-hud="gear"]')
-        assert ev("!p.gear")
+         if(controlHeld('yawRight'))throw Error('Touch rudder stuck');}""")
+        ev("reset('takeoff')")
+        assert tab.locator("#flightHud").get_by_text("Reverse", exact=True).is_visible()
+        assert not tab.locator("#flightHud").get_by_text("Roll", exact=True).count()
+        ev("reset('free')")
+        assert tab.locator("#flightHud").get_by_text("Roll", exact=True).is_visible()
+        assert not tab.locator("#flightHud").get_by_text("Reverse", exact=True).count()
+        ev("reset('landing')")
         press("#fullscreenToggle")
         tab.wait_for_function("flightExpanded && document.querySelector('#fullControls').offsetWidth>0")
         assert tab.is_visible("#flightHud")
-        assert ev("$('flightHud').getBoundingClientRect().top >= $('flightViewTools').getBoundingClientRect().bottom")
+        assert ev("$('flightHudStack').getBoundingClientRect().top >= $('flightViewTools').getBoundingClientRect().bottom")
         tab.wait_for_function("""()=>{const r=c.getBoundingClientRect();
          return r.left>=-1 && r.top>=-1 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 && r.height>80}""")
         print(width, height, "touch", touch, "native", ev("!!nativeFullscreen()"),
               "canvas", tab.locator("#flightview").bounding_box(),flush=True)
+        original_touch_visibility = tab.is_visible(".controls")
         press("#fullControls")
+        assert tab.is_visible(".controls") != original_touch_visibility
         press("#fullControls")
+        assert tab.is_visible(".controls") == original_touch_visibility
+        press("#expandControls")
+        assert tab.is_visible("#settings")
+        press("#closeControls")
         press("#fullscreenToggle")
         tab.wait_for_function("!flightExpanded")
         if not touch:
             tab.reload()
             assert tab.is_visible("#flightHud")
-        press("#hudToggle")
+            assert tab.locator("#flightHud").get_by_text("H", exact=True).is_visible()
+        press("#expandControls")
+        press("#hudSetting")
+        press("#closeControls")
         assert not tab.is_visible("#flightHud")
+        assert tab.is_visible("#throttleHud")
         assert not errors, errors
         tab.close()
     browser.close()

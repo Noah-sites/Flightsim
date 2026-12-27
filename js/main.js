@@ -2,7 +2,7 @@
 // Flightsim — main
 let physicsAccumulator=0;
 const PHYSICS_STEP=1/120;
-function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(tape.active){drawReplay(dt);requestAnimationFrame(loop);return}if(paused||p.ended){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);afterStep(PHYSICS_STEP);if(typeof stepChallenge==='function')stepChallenge();physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}mixFlight();draw();requestAnimationFrame(loop)}
+function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(tape.active){drawReplay(dt);requestAnimationFrame(loop);return}if(paused||p.ended||controlsDialog.open){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);afterStep(PHYSICS_STEP);if(typeof stepChallenge==='function')stepChallenge();physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}mixFlight();draw();requestAnimationFrame(loop)}
 // Touchscreen pitch follows conventional flight-stick directions:
 // push forward (upper arrow) to lower the nose; pull back to raise it.
 function touchControlKey(key,touch){return touch?(key==='up'?'down':key==='down'?'up':key):key}
@@ -48,23 +48,57 @@ $('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profil
 $('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpit';
 
 $('mousemode').onclick=toggleMouse;
-$('settingsToggle').onclick=()=>{$('settings').hidden=!$('settings').hidden;neutral()};
-function displayKey(code){return code.replace(/^Key/,'').replace(/^Digit/,'').replace(/Left$|Right$/,'').replace('Control','Ctrl')}
-function drawBindings(){
- const grid=$('bindgrid');grid.replaceChildren();
- for(const [a,k] of Object.entries(settings.bindings)){
-  const b=document.createElement('button'),label=document.createElement('span'),key=document.createElement('kbd');label.textContent=names[a];key.textContent=rebinding===a?'Press key…':displayKey(k);b.append(label,key);
-  b.onclick=()=>{rebinding=a;neutral();drawBindings()};grid.append(b);
- }
-}
-function drawSettings(){for(const k of ['pitch','roll','yaw','mouse']){$(k+'Sens').value=Math.round(settings[k]*100);$(k+'Val').textContent=Math.round(settings[k]*100)+'%'}$('invert').checked=settings.invert;drawBindings()}
-for(const k of ['pitch','roll','yaw','mouse'])$(k+'Sens').oninput=e=>{settings[k]=Number(e.target.value)/100;$(k+'Val').textContent=e.target.value+'%';saveControls()};
-$('invert').onchange=e=>{settings.invert=e.target.checked;saveControls()};
-$('defaults').onclick=()=>{settings={pitch:1,roll:1,yaw:1,mouse:1,invert:false,bindings:{...defaultBindings}};rebinding=null;saveControls();drawSettings()};
+
 const continuous=new Set(['pitchUp','pitchDown','rollLeft','rollRight','yawLeft','yawRight','throttleUp','throttleDown','wheelBrake','trimUp','trimDown']);
 const arrows={ArrowUp:'pitchDown',ArrowDown:'pitchUp',ArrowLeft:'rollLeft',ArrowRight:'rollRight'};
 const canonical=code=>code==='ShiftRight'?'ShiftLeft':code==='ControlRight'?'ControlLeft':code;
 function getAction(code){return Object.keys(settings.bindings).find(a=>settings.bindings[a]===canonical(code))||arrows[code]}
+const controlGroups=[
+ ['Flight',['pitchDown','pitchUp','rollLeft','rollRight','yawLeft','yawRight','trimUp','trimDown']],
+ ['Power and braking',['throttleUp','throttleDown','wheelBrake','reverse','spoilers',['Afterburner (fighters, SR-71)','X']]],
+ ['Aircraft systems',['gear','flapsExtend','flapsRetract','autopilot']],
+ ['View and session',['camera','mouse','recenter','pause',['Orbit camera','Right-drag'],['Zoom camera','Scroll'],
+  ['Minimap','KeyN'],['Fullscreen','KeyU'],['Restart flight','Enter']]],
+ ['Aurora V',[['Ignite / engine cutoff','Space'],['Separate stage','J'],['Time warp','K'],['Orbital map','M']]]
+];
+const bindingStatus=$('bindingStatus'),bindingInstructions=bindingStatus.textContent;
+const bindingsGrid=$('bindgrid'),bindingButtons=new Map();
+for(const [title,entries] of controlGroups){
+ const group=document.createElement('section'),heading=document.createElement('h3');
+ heading.textContent=title;group.className='bindingGroup';group.append(heading);
+ for(const entry of entries){
+  const editable=typeof entry==='string',row=document.createElement(editable?'button':'div');
+  const label=document.createElement('span'),key=document.createElement('kbd');
+  row.className='bindingRow';label.textContent=editable?names[entry]:entry[0];
+  if(editable){
+   row.type='button';row.dataset.binding=entry;bindingButtons.set(entry,row);
+   row.onclick=()=>{rebinding=rebinding===entry?null:entry;neutral();drawBindings()};
+  }else if(entry[1]==='KeyN'||entry[1]==='KeyU'){
+   key.dataset.fallback=entry[1];
+  }else key.textContent=entry[1];
+  row.append(label,key);group.append(row);
+ }
+ bindingsGrid.append(group);
+}
+function drawBindings(){
+ const assigned=Object.values(settings.bindings);
+ for(const [action,row] of bindingButtons){
+  const key=settings.bindings[action],editing=rebinding===action;
+  const alternate=Object.keys(arrows).find(code=>arrows[code]===action&&!assigned.includes(code));
+  row.lastElementChild.textContent=editing?'Press key…':displayKey(key)+(alternate?' / '+displayKey(alternate):'');
+  row.setAttribute('aria-pressed',String(editing));
+ }
+ for(const key of bindingsGrid.querySelectorAll('[data-fallback]'))key.textContent=getAction(key.dataset.fallback)?'Toolbar':displayKey(key.dataset.fallback);
+ bindingStatus.textContent=rebinding?'Press a new key for '+names[rebinding].toLowerCase()+', or Escape to cancel.':bindingInstructions;
+ renderedGuide=null;syncFlightHud();
+}
+$('expandControls').onclick=()=>{neutral();controlsDialog.showModal()};
+$('closeControls').onclick=()=>controlsDialog.close();
+controlsDialog.addEventListener('close',()=>{rebinding=null;neutral();drawBindings()});
+function drawSettings(){for(const k of ['pitch','roll','yaw','mouse']){$(k+'Sens').value=Math.round(settings[k]*100);$(k+'Val').textContent=Math.round(settings[k]*100)+'%'}$('invert').checked=settings.invert;drawBindings()}
+for(const k of ['pitch','roll','yaw','mouse'])$(k+'Sens').oninput=e=>{settings[k]=Number(e.target.value)/100;$(k+'Val').textContent=e.target.value+'%';saveControls()};
+$('invert').onchange=e=>{settings.invert=e.target.checked;saveControls()};
+$('defaults').onclick=()=>{settings={pitch:1,roll:1,yaw:1,mouse:1,invert:false,bindings:{...defaultBindings}};rebinding=null;saveControls();drawSettings()};
 document.addEventListener('keydown',e=>{
  const code=canonical(e.code);
  if(tape.active){
@@ -72,14 +106,24 @@ document.addEventListener('keydown',e=>{
   else if(code==='Space'&&!e.target.matches('button,select,input')){e.preventDefault();$('playTape').click()}
   return;
  }
- if(rebinding){e.preventDefault();if(code==='Escape'){rebinding=null;drawBindings();return}const old=settings.bindings[rebinding],other=Object.keys(settings.bindings).find(a=>a!==rebinding&&settings.bindings[a]===code);if(other)settings.bindings[other]=old;settings.bindings[rebinding]=code;rebinding=null;saveControls();drawBindings();return}
+ if(controlsDialog.open){
+  if(!rebinding)return;
+  if(code!=='Tab')e.preventDefault();
+  if(code==='Enter'){bindingStatus.textContent='Enter restarts the flight. Choose a different key.';return}
+  if(code!=='Escape'&&code!=='Tab'){
+   const other=Object.keys(settings.bindings).find(action=>action!==rebinding&&settings.bindings[action]===code);
+   if(other)settings.bindings[other]=settings.bindings[rebinding];
+   settings.bindings[rebinding]=code;saveControls();
+  }
+  rebinding=null;drawBindings();return;
+ }
  if(e.target.closest?.('#consoleDeck')&&e.target.matches('input,select,button')){
   if(code==='Enter'||code==='Escape'){if(!e.target.matches('button'))e.target.blur();return}
   if(e.target.matches('input,select'))return;
  }
- if(e.target.closest?.('#flightHud, #hudToggle, #taxiIdle')&&(code==='Enter'||code==='Space'))return;
- if(code==='Enter'&&$('settings').hidden&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
- if(e.target?.matches?.('input,select,textarea,[contenteditable=true]')||!$('settings').hidden)return;
+ if(e.target.closest?.('#flightViewTools, #taxiIdle')&&(code==='Enter'||code==='Space'))return;
+ if(code==='Enter'&&!e.target?.matches?.('textarea,[contenteditable=true],select')){e.preventDefault();if(!e.repeat){neutral();physicsAccumulator=0;reset()}return}
+ if(e.target?.matches?.('input,select,textarea,[contenteditable=true]'))return;
  if((e.metaKey||e.altKey||e.ctrlKey)&&code!=='ControlLeft'&&!keys.throttleDown)return;
  if(code==='Escape'&&flightExpanded&&!nativeFullscreen()){e.preventDefault();exitFlightFullscreen();return}
  if(!getAction(code)&&code==='KeyN'&&!rocket()){e.preventDefault();if(!e.repeat)toggleMinimap();return}
@@ -95,7 +139,7 @@ c.addEventListener('pointerdown',e=>{if(rocket()&&orbitMapOpen){mapPointerDown(e
 c.addEventListener('pointermove',e=>{
  if(rocket()&&orbitMapOpen){mapPointerMove(e);return}
  if(orbitDrag){orbitYaw=(orbitYaw-(e.clientX-orbitDrag.x)*.35+540)%360-180;orbitElev=clamp(orbitElev+(e.clientY-orbitDrag.y)*.25,-5,65);orbitDrag={x:e.clientX,y:e.clientY};return}
- if(mouseMode&&e.pointerType==='mouse'&&$('settings').hidden){const r=c.getBoundingClientRect();mouseX=clamp((e.clientX-r.left-r.width/2)/(r.width*.27)*settings.mouse,-1,1);mouseY=clamp((e.clientY-r.top-r.height*.47)/(r.height*.30)*settings.mouse*(settings.invert?-1:1),-1,1);$('mouseaim').style.left=((e.clientX-r.left)/r.width*100)+'%';$('mouseaim').style.top=((e.clientY-r.top)/r.height*100)+'%'}
+ if(mouseMode&&e.pointerType==='mouse'&&!controlsDialog.open){const r=c.getBoundingClientRect();mouseX=clamp((e.clientX-r.left-r.width/2)/(r.width*.27)*settings.mouse,-1,1);mouseY=clamp((e.clientY-r.top-r.height*.47)/(r.height*.30)*settings.mouse*(settings.invert?-1:1),-1,1);$('mouseaim').style.left=((e.clientX-r.left)/r.width*100)+'%';$('mouseaim').style.top=((e.clientY-r.top)/r.height*100)+'%'}
 });
 function stopOrbit(e){mapPointers.delete(e.pointerId);orbitDrag=null}
 c.addEventListener('pointerup',stopOrbit);c.addEventListener('pointercancel',stopOrbit);c.addEventListener('lostpointercapture',stopOrbit);
