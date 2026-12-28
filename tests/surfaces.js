@@ -10,11 +10,11 @@ function trailingEdgeMotion(kind,axisIndex,side){
  const surface=aircraftMeshRegistry[aircraft].surfaces.find(s=>s.faces[0].control===kind&&
   (side===undefined||s.faces[0].wingSide===side||s.faces[0].tailSection===(side<0?'left':'right')));
  check(surface,'missing '+kind);
- const rest=surface.faces[0].v,axis=surface.axis,origin=surface.origin;
+ const rest=surface.faces.flatMap(f=>f.v),axis=surface.axis,origin=surface.origin;
  const span=kind==='rudder'?1:0;
  const aft=v=>v[2]-origin[2]-(v[span]-origin[span])*axis[2]/axis[span];
  const trailing=rest.reduce((index,v,i)=>aft(v)<aft(rest[index])?i:index,0);
- return movingControlFaces([surface])[0].v[trailing][axisIndex]-rest[trailing][axisIndex];
+ return movingControlFaces([surface]).flatMap(f=>f.v)[trailing][axisIndex]-rest[trailing][axisIndex];
 }
 
 aircraft='737';beginAirportOps('gate');
@@ -23,7 +23,7 @@ check(p.flaps===10&&p.flapVisual===10,'JFK gate starts at its configured flap de
 key('KeyR');runSteps(70);
 check(p.flaps===0&&p.flapVisual===0,'keyboard retracts the flaps');
 const airlinerMesh=aircraftMeshRegistry['737'];
-for(const panel of airlinerMesh.surfaces){
+for(const panel of airlinerMesh.surfaces.filter(s=>['aileron','elevator','rudder'].includes(s.faces[0].control))){
  const {v:[front],control,wingSide,tailSection}=panel.faces[0];
  const fixedSkin=airlinerMesh.body.filter(f=>f.wingSide===wingSide&&f.tailSection===tailSection).flatMap(f=>f.v);
  const gap=Math.min(...fixedSkin.map(v=>Math.hypot(...v.map((value,i)=>value-front[i]))));
@@ -40,7 +40,7 @@ for(const detent of [10,20,30]){
  check(p.flapVisual===detent&&lower<last-.08,'flap geometry follows detent '+detent);
  last=lower;
 }
-check(coordinate(visible(),'flap',2)<flapRetracted-.19,'extended flaps shift aft as well as down');
+check(coordinate(visible(),'flap',2)<flapRetracted-.075,'extended flaps shift aft as well as down');
 const rudderNeutral=coordinate(visible(),'rudder',0);
 const beforeNose=JSON.stringify(gearMesh());
 key('KeyE');runSteps(120);
@@ -69,6 +69,66 @@ clearTape();key('KeyF');runSteps(34,false);
 const cursor=tape.count-1.5;
 const a=tapeAt(Math.floor(cursor)).frame.flapVisual,b=tapeAt(Math.ceil(cursor)).frame.flapVisual;
 check(a<b&&playbackPose(cursor).flapVisual>a&&playbackPose(cursor).flapVisual<b,'replay interpolates moving flaps');
+
+// Reference dimensions use the rendered mesh, independent of the authored constants.
+reset('free');
+const mesh=visible().flatMap(f=>f.v);
+const extent=(vertices,i)=>Math.max(...vertices.map(v=>v[i]))-Math.min(...vertices.map(v=>v[i]));
+check(Math.abs(extent(mesh,2)-39.47)<.018,'Boeing three-view length '+extent(mesh,2));
+check(Math.abs(extent(mesh,0)-35.79)<.018,'Boeing three-view wingspan');
+check(Math.abs(Math.max(...mesh.map(v=>v[1]))+profile().height-12.55)<.015,'Boeing standing tail height');
+const tailplanes=visible().filter(f=>['left','right'].includes(f.tailSection)).flatMap(f=>f.v);
+check(Math.abs(extent(tailplanes,0)-14.35)<.018,'Boeing horizontal tail span');
+const elevatorY=coordinate(visible(),'elevator',1,1);
+p.trim=4;
+check(coordinate(visible(),'elevator',1,1)>elevatorY+.13,'pitch trim moves the stabilizer and elevator together');
+p.trim=0;
+const layout=gearLayout();
+check(Math.abs(layout[2].contacts[0][0]-layout[0].contacts[0][0]-5.72)<.001,'Boeing main gear track');
+check(Math.abs(mainGearGeometry().wheelbase-15.60)<.001,'Boeing wheelbase');
+check(p.boeingGear===0,'free flight begins with gear stowed');
+$('gear').click();runSteps(120,false);
+check(p.boeingGear>.35&&p.boeingGear<.45,'gear extends continuously through the middle of its travel');
+runSteps(200,false);
+check(p.boeingGear===1,'gear reaches its fully extended pose');
+$('gear').click();runSteps(120,false);
+check(p.boeingGear>.55&&p.boeingGear<.65,'gear retracts continuously');
+runSteps(200,false);
+check(p.boeingGear===0,'gear reaches its stowed pose');
+const spoilerRest=coordinate(visible(),'spoiler',1);
+const fanPhase=p.engines[0].fanPhase;
+$('spoilers').click();runSteps(64,false);
+check(coordinate(visible(),'spoiler',1)>spoilerRest+.09,'speed-brake animation raises the flight spoilers');
+check(p.engines[0].fanPhase>fanPhase,'powered fan keeps spinning');
+const overlapTriangle=(ta,tb)=>{
+ const crossEdge=(source,target)=>source.v.some((a,i)=>{
+  const move=add(source.v[(i+1)%3],mul(a,-1)),from=target.v[0];
+  const u=add(target.v[1],mul(from,-1)),v=add(target.v[2],mul(from,-1));
+  const h=cross(move,v),det=dot(u,h);
+  if(Math.abs(det)<1e-8)return false;
+  const s=add(a,mul(from,-1)),j=dot(s,h)/det;
+  if(j<0||j>1)return false;
+  const q=cross(s,u),k=dot(move,q)/det,t=dot(v,q)/det;
+  return k>=0&&j+k<=1&&t>1e-5&&t<1-1e-5;
+ });
+ return overlaps(ta,tb)&&[crossEdge(ta,tb),crossEdge(tb,ta)].some(Boolean);
+};
+const fairings=trianglesFrom(airlinerMesh.body.filter(f=>f.flapFairing),'track fairing');
+for(let setting=0;setting<=30;setting+=2.5){
+ p.flapVisual=setting;
+ const top=visible().filter(f=>['flap','flapTab'].includes(f.control)&&f.color===boeingPanelPaint[0]);
+ const triangles=trianglesFrom(top,'flap skin');
+ check(visible().every(f=>f.v.every(v=>v.every(Number.isFinite))),'finite 737 geometry at '+setting+'°');
+ check(!triangles.some(a=>fairings.some(b=>overlapTriangle(a,b))), 'track fairings clear the flap tops at '+setting+'°');
+}
+const deployed=coordinate(visible(),'slat',2);
+p.flapVisual=0;
+check(deployed>coordinate(visible(),'slat',2)+.07,'leading edge slats extend forward');
+reset('takeoff');
+p.v=4;stepBoeingVisuals(.25);
+check(p.boeingWheelTravel>.9,'wheel motion uses the aircraft ground speed');
+$('reverse').click();stepBoeingVisuals(.25);
+check(p.boeingReverse>.4&&p.boeingReverse<.5,'reverser follows deployment instead of jumping');
 
 const systems={737:'aileron',f16:'flaperon',hornet:'aileron',beaver:'aileron',concorde:'elevon',sr71:'elevon'};
 for(const [plane,rollSurface] of Object.entries(systems)){

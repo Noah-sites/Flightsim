@@ -24,6 +24,7 @@ function grade(r){
 function afterStep(dt){
  if(rocket())return;
  updateFlapVisual(dt);
+ if(aircraft==='737')stepBoeingVisuals(dt);
  updateAirportOps(dt);
  const r=p.log;r.time+=dt;r.alt=Math.max(r.alt,p.y);r.speed=Math.max(r.speed,p.v);
  r.distance+=Math.hypot(p.x-r.x,p.z-r.z);r.x=p.x;r.z=p.z;

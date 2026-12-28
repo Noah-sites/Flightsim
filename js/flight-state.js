@@ -49,6 +49,7 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  if(floatplane()){ $('flightmode').textContent=m==='water'?'BEAVER · LAKE TAKEOFF':m==='landing'?'BEAVER · LAKE APPROACH':'BEAVER · FREE FLIGHT';msg(m==='water'?'Advance throttle, accelerate, then gently pull back above 35 m/s (68 kt).':m==='landing'?'Approach the lake heading east, flare gently and touch down on the floats.':'Explore the waterways. Select Water takeoff to start at the lake.')}
  if(gateScenario){mode=gateScenario;initAirportOps(gateScenario);$('approach').classList.remove('active');$('departure').classList.remove('active')}
  p.flapVisual=p.flaps;
+ if(aircraft==='737')initBoeingVisuals();
  $('gateStart').classList.toggle('active',!!gateScenario);sync()}
 function msg(t){$('message').textContent=t}
 function sync(){

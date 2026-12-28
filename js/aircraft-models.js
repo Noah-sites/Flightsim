@@ -1,7 +1,4 @@
 'use strict';
-/* Procedural 737-inspired mesh, dimensions in meters. All components share the
-   world projection, so the fuselage, wings and engines turn in three dimensions. */
-const jetFaces=[],gearFaces=[],jetSurfaces=[],jetWingDetails=[];
 function face(dst,v,color){dst.push({v,color})}
 function tube(dst,rings,segments,color){
  const points=rings.map(r=>Array.from({length:segments},(_,i)=>{
@@ -18,70 +15,7 @@ function slab(dst,outline,thickness,top,bottom,edge,axis=1){
  face(dst,upper,top);face(dst,lower.slice().reverse(),bottom);
  for(let i=0;i<upper.length;i++){let j=(i+1)%upper.length;face(dst,[upper[i],lower[i],lower[j],upper[j]],edge)}
 }
-const bodyR=[[-18.8,.20,.12],[-17.4,.10,.66],[-14.5,.03,1.45],[-10,0,1.83],[-5,0,1.91],[0,0,1.91],[6,0,1.91],[12,0,1.9],[15.3,.02,1.72],[17.1,.04,1.20],[18.7,.02,.62],[19.3,0,.08]];
-tube(jetFaces,bodyR.map(r=>[0,r[1],r[0],r[2],r[2]*1.02]),24,(j,i)=>Math.sin((i+.5)*Math.PI/12)<-.35?'#96a9ba':'#edf2f5');
-const jetWingPaint=[['#d2dbe1','#aab9c5','#8595a2'],['#cfd9df','#a6b6c3','#758895']];
-const jetTailPaint=[['#d8e1e7','#acbbc8','#8495a2'],['#d4dfe5','#a8b7c4','#798d9b']];
-// Blue accent stripe and passenger windows follow the curvature of the fuselage.
-for(let s of [-1,1]){
- for(let z=-10;z<14;z+=.86){let x=s*1.83;face(jetFaces,[[x,.53,z],[x,.53,z+.30],[x,.80,z+.30],[x,.80,z]],'#304960')}
- for(let z=-11;z<14;z+=2)face(jetFaces,[[s*1.84,-.48,z],[s*1.84,-.48,z+2],[s*1.89,-.19,z+2],[s*1.89,-.19,z]],'#28618a');
- // Cockpit glazing near the rounded nose.
- face(jetFaces,[[s*1.39,.70,16.0],[s*.97,.84,17.0],[s*.70,1.30,16.05],[s*1.18,1.42,15.42]],'#223b51');
- const wing=[[s*1.3,-.45,4.8],[s*17.8,.75,-4.25],[s*17.9,.75,-6.05],[s*6.4,-.15,-6.8],[s*1.3,-.45,-5.3]];
- const wingStart=jetFaces.length;
- slab(jetFaces,wing,.34,...jetWingPaint[0]);
- profiledPanels(jetFaces,wingStart,jetSurfaces,
-  [[1.3,-.45,4.8,-5.3,.56],[6.4,-.15,2,-6.8,.42],[12.8,.35,-1.5,-6.38,.26],
-   [17.8,.75,-4.25,-6.06,.12],[17.9,.75,-6.02,-6.05,.07]],
-  [{lo:1.88,hi:5.88,hinge:.75,control:'flap',deflection:{flap:-s},travel:[-.11,-.50]},
-   {lo:6.04,hi:12.72,hinge:.76,control:'flap',deflection:{flap:-s},travel:[-.09,-.43]},
-   {lo:12.86,hi:17.68,hinge:.74,control:'aileron',deflection:{roll:21}}],
-  s,1,jetWingPaint,{wingSide:s});
- for(const [x,y,z] of [[3.7,-.58,-5.59],[8.0,-.26,-6.52],[11.45,.03,-6.29]]){
-  const fairings=[];
-  tube(fairings,[[s*x,y,z-.45,.035,.028],[s*x,y,z-.10,.14,.10],
-   [s*x,y+.015,z+.55,.19,.13],[s*x,y+.06,z+1.15,.13,.085],
-   [s*x,y+.10,z+1.38,.025,.025]],8,'#a0b2bf');
-  for(const f of fairings)jetWingDetails.push({...f,wingSide:s});
- }
- slab(jetFaces,[[s*17.68,.75,-4.25],[s*18.05,3.0,-5.3],[s*18.1,3.0,-6.05],[s*17.82,.75,-6.1]],.12,'#295c83','#315b7a','#64849a');
- const tail=[[s*.8,.18,-12.3],[s*6.8,.57,-16.5],[s*6.8,.57,-17.75],[s*.8,.18,-17.5]];
- const tailStart=jetFaces.length;
- slab(jetFaces,tail,.20,...jetTailPaint[0]);
- profiledPanels(jetFaces,tailStart,jetSurfaces,[[.8,.18,-12.3,-17.5,.28],[6.8,.57,-16.5,-17.75,.10]],
-  [{lo:1.04,hi:6.64,hinge:.70,control:'elevator',deflection:{pitch:s*26}}],
-  s,1,jetTailPaint,{tailSection:s<0?'left':'right'});
- // Twin underwing turbofan nacelles with actual circular exhaust openings.
- const x=s*5.55,y=-1.20,first=jetFaces.length;
- tube(jetFaces,[[x,y,-2.5,.76,.76],[x,y,-1.7,1.12,1.10],[x,y,1.8,1.31,1.25],[x,y,2.8,1.27,1.22],[x,y,3.0,1.05,1.02]],20,'#dfe8ed');
- tube(jetFaces,[[x,y,-2.52,.75,.75],[x,y,-2.72,.54,.54],[x,y,-2.40,.44,.44]],20,'#697984');
- disc(jetFaces,x,y,-2.43,.44,.44,'#202c36');
- disc(jetFaces,x,y,2.98,1.03,.99,'#27323d');
- disc(jetFaces,x,y,3.0,.27,.27,'#73818c');
- const pylonStart=jetFaces.length;
- slab(jetFaces,[[x-.30,-.4,-.7],[x+.30,-.4,-.7],[x+.32,-.4,2.0],[x-.32,-.4,2.0]],.95,'#b1bfca','#8798a4','#9aaab8');
- // Keep the nacelle and pylon below the wing skin in external views.
- for(let i=first;i<jetFaces.length;i++){
-  const f=jetFaces[i];f.station=x;
-  const v=f.v.map(([x,y,z])=>[x,i<pylonStart?y-.24:Math.min(y,-.19),z]);
-  visualFaceReplacements.set(f,[{...f,v}]);
- }
-}
-// Vertical stabilizer, painted blue; two sides and a narrow leading edge.
-const fin=[[0,.5,-10.8],[0,6.5,-16.2],[0,6.5,-18.0],[0,.4,-18.2]],jetFin=jetFaces.length;
-for(let s of [-1,1])face(jetFaces,fin.map(v=>[s*.14,v[1],v[2]]),'#285c86');
-for(let i=0;i<fin.length;i++){let a=fin[i],b=fin[(i+1)%fin.length];face(jetFaces,[[-.14,a[1],a[2]],[.14,a[1],a[2]],[.14,b[1],b[2]],[-.14,b[1],b[2]]],'#244763')}
-profiledPanels(jetFaces,jetFin,jetSurfaces,[[.4,0,-10.9,-18.2,.36],[6.5,0,-16.2,-18,.14]],
- [{lo:.96,hi:6.35,hinge:.73,control:'rudder',deflection:{rudder:-30}}],1,0,
- [['#2d6087','#2d6087','#254a67'],['#2f638a','#2f638a','#254a67']],{tailSection:'fin'});
-function strut(x,z,y){slab(gearFaces,[[x-.09,y,z-.1],[x+.09,y,z-.1],[x+.09,y,z+.1],[x-.09,y,z+.1]],1.25,'#b9c5cd','#8999a5','#8795a0')}
-function wheel(x,y,z,r,w){
- let n=16;for(let i=0;i<n;i++){let a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;let v=(side,a)=>[x+side*w/2,y+r*Math.cos(a),z+r*Math.sin(a)];face(gearFaces,[v(-1,a),v(1,a),v(1,b),v(-1,b)],'#222b32')}
- for(let s of [-1,1]){face(gearFaces,Array.from({length:n},(_,i)=>[x+s*w/2,y+r*Math.cos(i*2*Math.PI/n),z+r*Math.sin(i*2*Math.PI/n)]),'#323b41');face(gearFaces,Array.from({length:n},(_,i)=>[x+s*(w/2+.012),y+r*.48*Math.cos(i*2*Math.PI/n),z+r*.48*Math.sin(i*2*Math.PI/n)]),'#a0acb4')}
-}
-for(let s of [-1,1]){strut(s*3,-2.5,-2.25);wheel(s*3-.27,-3.0,-2.5,.48,.36);wheel(s*3+.27,-3.0,-2.5,.48,.36)}
-strut(0,13,-2.25);wheel(-.23,-3.1,13,.38,.27);wheel(.23,-3.1,13,.38,.27);
+const boeing737=buildBoeing737();
 function modelWorld(v){return add([p.x,p.y+profile().height,p.z],add(add(mul(p.right,v[0]),mul(p.up,v[1])),mul(p.forward,v[2])))}
 function shade(color,n){
  const l=Math.hypot(...n)||1;
@@ -146,7 +80,7 @@ function beaverPropeller(){
  return fs;
 }
 // Heading-aware silhouette follows terrain and carrier deck, not sea level.
-const shadowDimensions={ sr71:[8.45,16.35,1.12], '737':[18.1,19.05,1.9],concorde:[12.8,30.8,1.5],f16:[4.95,7.48,1.05],hornet:[6.8,9.15,1.55],beaver:[7.3,4.56,.74]};
+const shadowDimensions={ sr71:[8.45,16.35,1.12], '737':[boeing737Dimensions.span/2,20.9,boeing737Dimensions.bodyWidth/2],concorde:[12.8,30.8,1.5],f16:[4.95,7.48,1.05],hornet:[6.8,9.15,1.55],beaver:[7.3,4.56,.74]};
 function shadowSurface(x,z){
  const q=shipPose(carrier),l=shipLocal(q,[x,0,z]);
  return deckArea(l[0],l[2])?carrier.deck:Math.max(terrainHeight(x,z),waterAt(x,z)??-Infinity);
@@ -164,16 +98,40 @@ function drawAircraftShadow(){
  const s=aircraftShadowGeometry();if(!s.points)return;
  for(let i=0;i<s.points.length;i++)poly([s.center,s.points[i],s.points[(i+1)%s.points.length]],'rgba(24,35,32,'+s.alpha+')');
 }
+const aircraftFaceNormals=new WeakMap(),aircraftPaint=new Map();
+function aircraftFaceNormal(face){
+ let n=aircraftFaceNormals.get(face);
+ if(n)return n;
+ const [a,b,c]=face.v;
+ n=unit(cross(add(b,mul(a,-1)),add(c,mul(a,-1))));
+ aircraftFaceNormals.set(face,n);
+ return n;
+}
+function aircraftPaintColor(color,light){
+ let shades=aircraftPaint.get(color);
+ if(!shades){
+  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));
+  shades=Array.from({length:49},(_,i)=>'rgb('+rgb.map(v=>Math.round(v*(.56+.44*i/48))).join(',')+')');
+  aircraftPaint.set(color,shades);
+ }
+ return shades[Math.min(48,Math.round(48*light))];
+}
 function drawJet(){
  if(!p.broken&&!p.water)drawAircraftShadow();
- const faces=p.broken?[]:aircraftFaces({gear:p.gear,effects:true});
- const sorted=damagedFaces(faces).map(f=>{
-  const world=clipSubmerged(f.v.map(modelWorld));if(world.length<3)return null;const view=gpuFrame?null:world.map(trans);
-  let u=world[1].map((x,i)=>x-world[0][i]),v=world[2].map((x,i)=>x-world[0][i]);
-  const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-  return {world,view,depth:view?view.reduce((s,v)=>s+v[2],0)/view.length:0,color:f.color.startsWith('#')?shade(f.color,n):f.color};
- }).filter(Boolean);
- for(const f of sorted)poly(f.world,f.color,f.view);
+ const faces=p.broken?[]:aircraftFaces({gear:p.gear||aircraft==='737',effects:true});
+ const {right:r,up:u,forward:f}=p,oy=p.y+profile().height,light=[-.35,.87,.35];
+ const matrix=([x,y,z])=>[p.x+r[0]*x+u[0]*y+f[0]*z,oy+r[1]*x+u[1]*y+f[1]*z,p.z+r[2]*x+u[2]*y+f[2]*z];
+ const localLight=[dot(light,r),dot(light,u),dot(light,f)];
+ const eye=[cam.x-p.x,cam.y-oy,cam.z-p.z],localEye=[dot(eye,r),dot(eye,u),dot(eye,f)];
+ for(const face of damagedFaces(faces)){
+  const decal=face.decalNormal;
+  const cull=decal||face.cullNormal||face.winding&&aircraftFaceNormal(face);
+  if(!gpuFrame&&cull&&dot(cull,add(localEye,mul(face.v[0],-1)))*(face.winding||1)<0)continue;
+  const points=face.v.map(matrix),world=p.water||p.crashing?clipSubmerged(points):points;
+  if(world.length<3)continue;
+  const color=face.color[0]==='#'?aircraftPaintColor(face.color,Math.abs(dot(aircraftFaceNormal(face),localLight))):face.color;
+  poly(world,color,null,false,decal?-.32:0);
+ }
  for(const d of p.debris||[]){if(Math.hypot(d.center[0]-p.x,d.center[1]-p.y,d.center[2]-p.z)>1800)continue;const c=Math.cos(d.angle),s=Math.sin(d.angle);for(const f of d.faces){const v=clipSubmerged(f.v.map(v=>add(d.center,d.angles?fragmentRotate(v,d.angles):[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]])));if(v.length>=3)poly(v,f.color)}}
 }
 
@@ -274,7 +232,7 @@ function sr71Dynamic(effects=true){
 
 const aircraftMeshRegistry={
  sr71:{body:visualAirframe(sr71Body.concat(sr71WingFaces)),gear:sr71Gear,surfaces:sr71Surfaces,dynamic:sr71Dynamic},
- '737':{body:visualAirframe(jetFaces).concat(jetWingDetails),gear:gearFaces,surfaces:jetSurfaces},
+ '737':boeing737,
  concorde:{body:visualAirframe(concordeFaces),gear:concordeGear,surfaces:concordeSurfaces},
  f16:{body:visualAirframe(f16Faces),gear:f16Gear,surfaces:f16Surfaces,dynamic:fighterDynamic},
  hornet:{body:visualAirframe(hornetBody.concat(hornetWingFaces)),gear:hornetGear,surfaces:hornetSurfaces,dynamic:hornetDynamic},
@@ -282,5 +240,6 @@ const aircraftMeshRegistry={
 };
 function aircraftFaces({gear=false,effects=true}={}){
  const m=aircraftMeshRegistry[aircraft];if(!m)return [];
- return m.body.concat(movingControlFaces(m.surfaces),gear&&!p.gearLost?gearMesh():[],m.dynamic?m.dynamic(effects):[]);
+ const airframe=m.body.concat(movingControlFaces(m.surfaces),gear&&!p.gearLost?gearMesh():[],m.dynamic?m.dynamic(effects):[]);
+ return aircraft==='737'?boeingTrimTail(airframe):airframe;
 }

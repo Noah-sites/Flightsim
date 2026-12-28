@@ -15,7 +15,7 @@ function gearLayout(){
    l.tris=trianglesFrom(l.faces,'gear');
    // Use the bottom center of each wheel represented in the model.
    const [,y,z]=l.point;
-   l.contacts=blackbird()?[[l.side*4.1,y,l.side?-5:9]]:aircraft==='737'?[l.side*3-.27,l.side*3+.27].map((u,i)=>[l.side?u:(i?.23:-.23),y,z]):
+   l.contacts=aircraft==='737'?boeing737.legs[l.side+1].contacts:blackbird()?[[l.side*4.1,y,l.side?-5:9]]:
     concorde()&&l.side?[[l.side*4,y,-10],[l.side*4,y,-9]]:
     hornet()&&!l.side?[[0,y,4.83],[0,y,5.17]]:
     [[l.side?l.side*(hornet()?1.26:concorde()?4:.8):0,y,l.side?(hornet()?-1.9:-1.6):concorde()?22:4]];
@@ -55,6 +55,7 @@ function groundSurface(){
 }
 function groundLevel(){const a=airportAt(p.x,p.z,1);return a?a.elev:terrainHeight(p.x,p.z)}
 function gearMesh(contact=false){
+ if(aircraft==='737'&&!contact)return boeingGearPose();
  if(!p.legs)return contact?wheelTriangles[aircraft]:aircraftMeshRegistry[aircraft].gear;
  const out=[];
  gearLayout().forEach((part,i)=>{
@@ -66,7 +67,7 @@ function gearMesh(contact=false){
   if(l.compression<.001&&!flat&&!steer){out.push(...source);return}
   for(const f of source){
    const vertices=f.v.map(([x,y,z])=>{
-    const index=part.contacts.length===1?0:aircraft==='737'?+(x>part.side*3):+(z>(i===1?5:-9.5));
+    const index=part.contacts.length===1?0:aircraft==='737'?+(x>part.side*boeing737Dimensions.mainX):+(z>(i===1?5:-9.5));
     const offset=flat&&l.tires[index].blown?Math.max(0,part.low+.13-y):0;
     return [steer?x*c+(z-pivot)*s:x,y+offset+l.compression*clamp((part.low+1.2-y)/.85,0,1),steer?pivot+(z-pivot)*c-x*s:z];
    });
@@ -87,8 +88,9 @@ function wheelClearance(){
 function loseLeg(i,velocity){
  const leg=struts()[i];if(leg.lost)return;
  const part=gearLayout()[i],center=modelWorld(part.point);
+ const detached=aircraft==='737'?boeingGearPose(i):part.faces;
  leg.lost=true;leg.wear=1;p.ap=false;
- const faces=part.faces.map(f=>({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))}));
+ const faces=detached.map(f=>({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))}));
  (p.debris??=[]).push({faces,center,velocity:add(velocity,mul(p.right,part.side*2)),angle:0,angles:[0,0,0],spin:[2,part.side*4,3],radius:.65,fragment:true});
  p.gearLost=p.legs.every(l=>l.lost);if(p.gearLost)p.gear=false;
 }

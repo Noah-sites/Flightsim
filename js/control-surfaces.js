@@ -73,71 +73,28 @@ function stabilator(surfaces,outline,side,thickness,colors,pitch,roll){
  addHingedPanel(surfaces,outline,hinge,{pitch:side*pitch,roll},thickness,colors,1,{tailSection:side<0?'left':'right'});
 }
 
-// Each span station describes the centerline, leading and trailing edges,
-// and peak thickness. Both fixed skins and moving panels use the same profile.
-function profiledPanels(body,start,surfaces,stations,panels,side,axis,colors,tag){
- const profile=[[0,.11],[.15,.79],[.32,1],[.56,.75],[.76,.43],[.91,.18],[1,.06]];
- const sample=(rows,x)=>{
-  const i=rows.findIndex(row=>row[0]>=x);
-  if(i===0)return rows[0];
-  const a=rows[i-1],b=rows[i],t=(x-a[0])/(b[0]-a[0]);
-  return a.map((value,j)=>mix(value,b[j],t));
- };
- const point=(span,chord,skin=0)=>{
-  const [,offset,lead,trail,thickness]=sample(stations,span);
-  const normal=offset+skin*thickness*sample(profile,chord)[1]/2,z=mix(lead,trail,chord);
-  return axis===1?[side*span,normal,z]:[normal,span,z];
- };
- const strip=(lo,hi,front,back,style,capLo,capHi)=>{
-  const chords=[front,...profile.map(([x])=>x).filter(x=>x>front&&x<back),back];
-  const corners=skin=>chords.map(chord=>[point(lo,chord,skin),point(hi,chord,skin)]);
-  const top=corners(1),bottom=corners(-1),faces=[];
-  for(let i=1;i<chords.length;i++){
-   const [a,b]=top[i-1],[c,d]=top[i],[e,f]=bottom[i-1],[g,h]=bottom[i];
-   faces.push({v:[a,b,d,c],color:style[0]},{v:[e,g,h,f],color:style[1]});
-   if(capLo)faces.push({v:[a,c,g,e],color:style[2]});
-   if(capHi)faces.push({v:[b,f,h,d],color:style[2]});
-  }
-  for(const i of [0,chords.length-1])faces.push({v:[...top[i],...bottom[i].slice().reverse()],color:style[2]});
-  return faces;
- };
- const [fixedPaint,panelPaint]=colors;
- const span=[...new Set([...stations.map(([x])=>x),...panels.flatMap(({lo,hi})=>[lo,hi])])].sort((a,b)=>a-b);
- const fixed=[];
- for(let i=1;i<span.length;i++){
-  const lo=span[i-1],hi=span[i],panel=panels.find(p=>lo>=p.lo&&hi<=p.hi);
-  fixed.push(...strip(lo,hi,0,panel?.hinge??1,fixedPaint,i===1,i===span.length-1));
- }
- replaceVisualFaces(body,start,fixed.map(face=>({...face,...tag})));
- for(const {lo,hi,hinge,control,deflection,travel} of panels){
-  const origin=point(lo,hinge),end=point(hi,hinge);
-  const edges=[lo,...span.filter(x=>x>lo&&x<hi),hi],faces=[];
-  for(let i=1;i<edges.length;i++)faces.push(...strip(edges[i-1],edges[i],hinge+.003,1,panelPaint,i===1,i===edges.length-1));
-  surfaces.push({origin,axis:unit(add(end,mul(origin,-1))),deflection,travel,
-   faces:faces.map(face=>({...face,...tag,control}))});
- }
-}
-
 function movingControlFaces(surfaces){
  const command=p.deck||p.water?.seaplane?p.surfaceCommands:controls;
  const pitch=p.ap?clamp(p.pitchRate/4,-1,1):command?.pitch||0;
  const roll=p.ap?clamp(p.rollRate/10,-1,1):command?.roll||0;
  const yaw=command?.yaw||0,flap=p.flapVisual??p.flaps;
  return surfaces.flatMap(surface=>{
-  const {origin,axis,deflection,faces,travel}=surface;
+  const {origin,axis,deflection,faces}=surface;
+  if(surface.pose){
+   const transform=surface.pose({flap,roll});
+   return transform?faces.map(f=>({...f,v:f.v.map(transform)})):faces;
+  }
   const side=faces[0].wingSide??(origin[0]<0?-1:1),limit=deflection.limit??32;
   const bank=roll*(deflection.roll??0)*controlHealth('aileron',side);
   const angle=clamp(pitch*(deflection.pitch??0)*controlHealth('elevator')+bank+
    yaw*(deflection.rudder??0)*controlHealth('rudder')+flap*(deflection.flap??0),-limit,limit)*rad;
   const folding=deflection.fold&&p.wingsFolded;
-  const extension=travel?clamp(flap/30,0,1):0;
-  if(Math.abs(angle)<1e-5&&!folding&&extension===0)return faces;
+  if(Math.abs(angle)<1e-5&&!folding)return faces;
   const c=Math.cos(angle),s=Math.sin(angle),[ox,oy,oz]=origin,[hx,hy,hz]=axis;
   const transform=([vx,vy,vz])=>{
    const x=vx-ox,y=vy-oy,z=vz-oz,along=(hx*x+hy*y+hz*z)*(1-c);
    const rotated=[ox+x*c+(hy*z-hz*y)*s+hx*along,
     oy+y*c+(hz*x-hx*z)*s+hy*along,oz+z*c+(hx*y-hy*x)*s+hz*along];
-   if(extension){rotated[1]+=travel[0]*extension;rotated[2]+=travel[1]*extension;}
    return folding?foldHornetTip(rotated):rotated;
   };
   return faces.map(f=>({...f,v:f.v.map(transform)}));

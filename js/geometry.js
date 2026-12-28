@@ -149,10 +149,10 @@ function flushScene(){
  batch.sort((a,b)=>b.depth-a.depth);
  for(const f of batch)if(f.lamp)paintLight(f);else paintPolygon(f.view,!f.emissive&&(haze||dark||dusk)?mistColor(f.color,f.depth):f.color,f.skipTerrain);
 }
-function poly(v,color,view,skipTerrain=false){
+function poly(v,color,view,skipTerrain=false,depthBias=0){
  if(gpuCapture){gpuCapture.push({v,color});return}if(gpuFrame){gpuPoly(v,color);return}
  const a=view||v.map(trans);if(!visiblePolygon(a))return;
- if(sceneBatch){sceneBatch.push({color,view:a,skipTerrain,depth:a.reduce((s,q)=>s+q[2],0)/a.length});return}
+ if(sceneBatch){sceneBatch.push({color,view:a,skipTerrain,depth:a.reduce((s,q)=>s+q[2],0)/a.length+depthBias});return}
  paintPolygon(a,haze||dark||dusk?mistColor(color,a[0][2]):color,skipTerrain);
 }
 function paintPolygon(a,color,skipTerrain=false){

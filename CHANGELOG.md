@@ -1,3 +1,10 @@
+## 0.18.0 — Boeing 737-800W exterior
+
+- Rebuilt the fuselage, windshield, cabin doors, wings, tail and blended winglets around Boeing's published 737-800W three-view dimensions.
+- Added double-slotted flaps with track hardware, leading-edge slats and flaps, flight and ground spoilers, and visible stabilizer trim.
+- Rebuilt the CFM56-style nacelles with turning fans and sliding reverser sleeves. Attached the landing gear to the wing-body fairing and added wheel rotation, suspension, steering and folding gear with nose doors.
+- Updated the 737 contact geometry and replay interpolation to follow the new airframe and its moving parts.
+
 ## 0.17.7 — 737 control surface visuals
 
 - Reshaped the 737 wing and tail skins so the ailerons, elevators and rudder sit flush with narrow seams at neutral.
