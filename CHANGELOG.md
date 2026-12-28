@@ -1,3 +1,9 @@
+## 0.17.6 — Moving flight controls
+
+- Animated 737 flap detents, rudder, elevators and ailerons in external views.
+- Added moving rudders and aircraft-specific flaps, flaperons, stabilators and elevons across the fleet.
+- Kept control surface poses in replay and preserved motion and damage on folding or fractured wings.
+
 ## 0.17.5 — Corner HUD layout
 
 - Moved the throttle and engine spool readouts to a vertical gauge in the lower right.

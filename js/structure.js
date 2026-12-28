@@ -62,9 +62,10 @@ function updateStructuralStress(dt,load,overspeed){
   if(excess>.35)damageControl('aileron',wear*.6,side);
  }
 }
+function faceTailSection(face){return face.tailSection??tailSurface(face.v)}
 function breakSurface(section,contact){
  if(!section||p.lostTail?.[section])return;
- const faces=aircraftFaces({effects:false}).filter(f=>tailSurface(f.v)===section);
+ const faces=aircraftFaces({effects:false}).filter(f=>faceTailSection(f)===section);
  if(!faces.length)return;
  (p.lostTail??={})[section]=true;
  const side=section==='fin'?0:section==='left'?-1:1;
@@ -77,10 +78,10 @@ function breakSurface(section,contact){
  msg('Tail damage · reduced control authority');hitSound();
 }
 function bentAirframe(faces){
- if(p.lostTail)faces=faces.filter(f=>!p.lostTail[tailSurface(f.v)]);
+ if(p.lostTail)faces=faces.filter(f=>!p.lostTail[faceTailSection(f)]);
  const deform=p.wingDeformation;if(!p.dent&&!deform)return faces;
  return faces.map(f=>{
-  const wing=!f.station&&wingRegion(f.v),side=wing?Math.sign(f.v.reduce((s,v)=>s+v[0],0)):0,bend=deform?.[side]||0;
+  const side=faceWingSide(f),bend=deform?.[side]||0;
   if(!bend&&!p.dent?.point)return f;
   return {...f,v:f.v.map(([x,y,z])=>{
    if(p.dent){

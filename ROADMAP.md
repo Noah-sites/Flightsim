@@ -47,7 +47,7 @@ Not yet approved for implementation:
 
 ## Aircraft visual backlog
 
-- [ ] Add visible flap deployment and extend input-driven rudder, elevator and aileron motion across the fleet. The F-16 already has some animated surfaces.
+- [x] Visible flap deployment and input-driven control surfaces across the six aircraft. The delta-wing aircraft use elevons, and the Hornet's ailerons follow its folding wingtips. See [CONTROL_SURFACES.md](CONTROL_SURFACES.md).
 
 ## Development guardrails
 

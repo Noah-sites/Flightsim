@@ -9,7 +9,7 @@ function recordFrame(){
  const frame={recordedMinutes:clock.minutes,recordedWeather:{...weather}};
  for(const k of Object.keys(p))if(p[k]===null||typeof p[k]!=='object')frame[k]=p[k];
  for(const k of ['forward','right','up','velocity','travel','wind','wingLoss'])if(p[k])frame[k]=p[k].slice();
- for(const k of ['wingCuts','wingIntegrity','wingDeformation','controlHealth','lostTail','director','water','deck','initialGlide','bellySkid','log','dent'])if(p[k])frame[k]={...p[k]};
+ for(const k of ['wingCuts','wingIntegrity','wingDeformation','controlHealth','surfaceCommands','lostTail','director','water','deck','initialGlide','bellySkid','log','dent'])if(p[k])frame[k]={...p[k]};
  if(p.legs)frame.legs=p.legs.map(v=>({...v,tires:v.tires?.map(t=>({...t}))}));
  if(p.engines)frame.engines=p.engines.map(v=>({...v}));
  if(p.groundMarks)frame.groundMarks=p.groundMarks.slice();
@@ -25,6 +25,10 @@ function playbackPose(cursor){
  const i=Math.floor(cursor),a=tapeAt(i),b=tapeAt(Math.min(i+1,tape.count-1)),t=cursor-i;
  const state={...a.frame,ended:false,impactFX:a.fx,damageFX:a.damageFX||[]};
  for(const key of ['x','y','z','v','vy'])state[key]=mix(a.frame[key],b.frame[key],t);
+ state.flapVisual=mix(a.frame.flapVisual??a.frame.flaps,b.frame.flapVisual??b.frame.flaps,t);
+ state.noseSteer=mix(a.frame.noseSteer||0,b.frame.noseSteer||0,t);
+ if(a.frame.surfaceCommands&&b.frame.surfaceCommands)state.surfaceCommands=Object.fromEntries(
+  Object.keys(a.frame.surfaceCommands).map(key=>[key,mix(a.frame.surfaceCommands[key],b.frame.surfaceCommands[key],t)]));
  for(const key of ['forward','up','right'])state[key]=unit(a.frame[key].map((v,j)=>mix(v,b.frame[key][j],t)));
  state.debris=a.meshes.map((faces,j)=>{
   const values=Array.from(a.poses.subarray(j*6,j*6+6),(v,k)=>mix(v,b.poses[j*6+k]??v,t));
@@ -65,9 +69,10 @@ function drawReplay(dt){
   tape.cursor=clamp(tape.cursor+dt*15*Number($('playRate').value),0,tape.count-1);
   if(tape.cursor===0||tape.cursor===tape.count-1)tape.playing=false;
  }
- const sample=tapeAt(Math.floor(tape.cursor)),live={p,controls:{...controls},navalTime,waterClock,navTarget,paused};
+ const i=Math.floor(tape.cursor),sample=tapeAt(i),next=tapeAt(Math.min(i+1,tape.count-1)),live={p,controls:{...controls},navalTime,waterClock,navTarget,paused};
  try{
-  p=playbackPose(tape.cursor);attitude();Object.assign(controls,sample.controls);
+  p=playbackPose(tape.cursor);attitude();
+  for(const key of Object.keys(controls))controls[key]=mix(sample.controls[key],next.controls[key],tape.cursor-i);
   ({waterClock,navalTime,navTarget}=sample);paused=false;
   draw();$('timeline').value=tape.cursor;
   $('playTape').textContent=tape.playing?'Pause':'Play';

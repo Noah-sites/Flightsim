@@ -48,6 +48,7 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  msg(m==='takeoff'?'Advance takeoff power. When ROTATE appears, gently pull the nose up.':fighter()?(m==='landing'?'Maintain about 145–165 knots, lower the gear and flare gently.':'Arm afterburner with '+boundKey('afterburner')+', then advance throttle above 85%.'):(m==='landing'?'Maintain approach speed. Keep the runway centered and flare just before landing.':'Use '+boundKey('pitchUp')+' to pitch up, '+boundKey('pitchDown')+' to pitch down, and '+boundKey('rollLeft')+' / '+boundKey('rollRight')+' to roll.'));
  if(floatplane()){ $('flightmode').textContent=m==='water'?'BEAVER · LAKE TAKEOFF':m==='landing'?'BEAVER · LAKE APPROACH':'BEAVER · FREE FLIGHT';msg(m==='water'?'Advance throttle, accelerate, then gently pull back above 35 m/s (68 kt).':m==='landing'?'Approach the lake heading east, flare gently and touch down on the floats.':'Explore the waterways. Select Water takeoff to start at the lake.')}
  if(gateScenario){mode=gateScenario;initAirportOps(gateScenario);$('approach').classList.remove('active');$('departure').classList.remove('active')}
+ p.flapVisual=p.flaps;
  $('gateStart').classList.toggle('active',!!gateScenario);sync()}
 function msg(t){$('message').textContent=t}
 function sync(){
