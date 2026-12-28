@@ -1,3 +1,8 @@
+## 0.17.7 — 737 control surface visuals
+
+- Reshaped the 737 wing and tail skins so the ailerons, elevators and rudder sit flush with narrow seams at neutral.
+- Reworked the 737 landing flaps so they slide aft and lower, revealing the slots and underwing flap track fairings.
+
 ## 0.17.6 — Moving flight controls
 
 - Animated 737 flap detents, rudder, elevators and ailerons in external views.

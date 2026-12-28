@@ -22,7 +22,15 @@ selectCamera(1);
 check(p.flaps===10&&p.flapVisual===10,'JFK gate starts at its configured flap detent');
 key('KeyR');runSteps(70);
 check(p.flaps===0&&p.flapVisual===0,'keyboard retracts the flaps');
+const airlinerMesh=aircraftMeshRegistry['737'];
+for(const panel of airlinerMesh.surfaces){
+ const {v:[front],control,wingSide,tailSection}=panel.faces[0];
+ const fixedSkin=airlinerMesh.body.filter(f=>f.wingSide===wingSide&&f.tailSection===tailSection).flatMap(f=>f.v);
+ const gap=Math.min(...fixedSkin.map(v=>Math.hypot(...v.map((value,i)=>value-front[i]))));
+ check(gap>.001&&gap<.035,`${control} has a narrow seam where it meets the fixed skin`);
+}
 const flapNeutral=coordinate(visible(),'flap',1);
+const flapRetracted=coordinate(visible(),'flap',2);
 let last=flapNeutral;
 for(const detent of [10,20,30]){
  key('KeyF');runSteps(16);
@@ -32,6 +40,7 @@ for(const detent of [10,20,30]){
  check(p.flapVisual===detent&&lower<last-.08,'flap geometry follows detent '+detent);
  last=lower;
 }
+check(coordinate(visible(),'flap',2)<flapRetracted-.19,'extended flaps shift aft as well as down');
 const rudderNeutral=coordinate(visible(),'rudder',0);
 const beforeNose=JSON.stringify(gearMesh());
 key('KeyE');runSteps(120);
