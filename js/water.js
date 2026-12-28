@@ -164,6 +164,7 @@ function drawWaterRipples(){for(const r of p.waterRipples||[]){const h=waterAt(r
 
 function updateFloatplaneWater(dt,gp){
  const w=p.water;w.age+=dt;gp=gp||gamepad();
+ updateSurfaceCommands(dt,gp);
  const power=strongest(axis('throttleUp','throttleDown'),gp.throttle);
  if(power){p.th=clamp(p.th+power*dt*.3,0,1);$('throttle').value=p.th*100}
  const pitch=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch),yaw=strongest(axis('yawRight','yawLeft'),gp.yaw);

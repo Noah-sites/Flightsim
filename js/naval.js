@@ -24,7 +24,7 @@ function advanceNaval(dt){for(const s of ships)s.previous=shipPose(s);navalTime+
 function deckArea(x,z,margin=0){return Math.abs(x)<carrier.width/2-margin&&Math.abs(z)<carrier.half-margin}
 function navalReset(m){
  if(!fighter())return false;
- reset('free');const q=shipPose(carrier);m==='carrierLaunch'?spawnDeck(q):spawnCarrierApproach(q);p.navalMode=m;mode=m;startReport();syncNaval();return true;
+ reset('free');const q=shipPose(carrier);m==='carrierLaunch'?spawnDeck(q):spawnCarrierApproach(q);p.flapVisual=p.flaps;p.navalMode=m;mode=m;startReport();syncNaval();return true;
 }
 function spawnDeck(q){
  const v=shipWorld(q,[-8,carrier.deck,-112]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,0);p.v=0;p.vy=0;p.velocity=q.velocity.slice();p.travel=p.forward.slice();p.ground=true;p.gear=true;p.flaps=20;p.th=0;p.engine=0;p.deck={x:-8,z:-112,heading:0,speed:0,catapult:false,arrest:false,parked:true};p.hook=false;p.touch=false;$('throttle').value=0;msg('CARRIER DECK — advance throttle, then press CATAPULT.');$('flightmode').textContent='CV-01 · DECK';
@@ -49,6 +49,7 @@ function deckLift(q,d){
 }
 function updateCarrierDeck(dt,gp){
  const d=p.deck,q=shipPose(carrier);gp=gp||gamepad();
+ updateSurfaceCommands(dt,gp);
  const power=strongest(axis('throttleUp','throttleDown'),gp.throttle);if(power){p.th=clamp(p.th+power*dt*.28,0,1);$('throttle').value=p.th*100}
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));const brake=p.brake||keys.wheelBrake||gp.brake;
  const old=d.z;
