@@ -4,22 +4,12 @@ const gearSets=new Map();
 const wheelbases=new Map();
 function gearLayout(){
  if(!gearSets.has(aircraft)){
-  const parts=[-1,0,1].map(side=>({side,faces:[],tris:[],low:Infinity}));
-  for(const face of aircraftMeshRegistry[aircraft].gear){
-   const center=face.v.reduce((s,v)=>s+v[0],0)/face.v.length;
-   const leg=parts[Math.abs(center)<.55?1:center<0?0:2];
-   leg.faces.push(face);
-   for(const v of face.v)if(v[1]<leg.low){leg.low=v[1];leg.point=v}
-  }
-  for(const l of parts){
-   l.tris=trianglesFrom(l.faces,'gear');
-   // Use the bottom center of each wheel represented in the model.
-   const [,y,z]=l.point;
-   l.contacts=aircraft==='737'?boeing737.legs[l.side+1].contacts:blackbird()?[[l.side*4.1,y,l.side?-5:9]]:
-    concorde()&&l.side?[[l.side*4,y,-10],[l.side*4,y,-9]]:
-    hornet()&&!l.side?[[0,y,4.83],[0,y,5.17]]:
-    [[l.side?l.side*(hornet()?1.26:concorde()?4:.8):0,y,l.side?(hornet()?-1.9:-1.6):concorde()?22:4]];
-  }
+  const parts=aircraftMeshRegistry[aircraft].legs.map(({side,contacts,collision})=>{
+   const faces=collision;
+   const part={side,faces,contacts,tris:trianglesFrom(faces,'gear'),low:Infinity};
+   for(const {v} of faces)for(const point of v)if(point[1]<part.low){part.low=point[1];part.point=point}
+   return part;
+  });
   gearSets.set(aircraft,parts);
   const mains=parts[0].contacts.concat(parts[2].contacts);
   const mainY=mains.reduce((sum,point)=>sum+point[1],0)/mains.length;
@@ -55,23 +45,23 @@ function groundSurface(){
 }
 function groundLevel(){const a=airportAt(p.x,p.z,1);return a?a.elev:terrainHeight(p.x,p.z)}
 function gearMesh(contact=false){
- if(aircraft==='737'&&!contact)return boeingGearPose();
- if(!p.legs)return contact?wheelTriangles[aircraft]:aircraftMeshRegistry[aircraft].gear;
+ if(!contact)return aircraft==='737'?boeingGearPose():fleetGearPose(aircraftMeshRegistry[aircraft]);
+ if(!p.legs)return wheelTriangles[aircraft];
  const out=[];
  gearLayout().forEach((part,i)=>{
   const l=p.legs[i];if(l.lost)return;
-  const source=contact?part.tris:part.faces;
+  const source=part.tris;
   const flat=l.tires.some(t=>t.blown);
   const steer=i===1&&p.ground&&!p.deck?(p.noseSteer||0)*rad:0;
   const pivot=part.contacts[0][2],c=Math.cos(steer),s=Math.sin(steer);
   if(l.compression<.001&&!flat&&!steer){out.push(...source);return}
   for(const f of source){
    const vertices=f.v.map(([x,y,z])=>{
-    const index=part.contacts.length===1?0:aircraft==='737'?+(x>part.side*boeing737Dimensions.mainX):+(z>(i===1?5:-9.5));
+    const index=f.tireIndex??+(x>part.side*boeing737Dimensions.mainX);
     const offset=flat&&l.tires[index].blown?Math.max(0,part.low+.13-y):0;
     return [steer?x*c+(z-pivot)*s:x,y+offset+l.compression*clamp((part.low+1.2-y)/.85,0,1),steer?pivot+(z-pivot)*c-x*s:z];
    });
-   const result=contact?triangle(...vertices,'gear'):{...f,v:vertices};
+   const result=triangle(...vertices,'gear');
    if(result)out.push(result);
   }
  });
@@ -88,7 +78,7 @@ function wheelClearance(){
 function loseLeg(i,velocity){
  const leg=struts()[i];if(leg.lost)return;
  const part=gearLayout()[i],center=modelWorld(part.point);
- const detached=aircraft==='737'?boeingGearPose(i):part.faces;
+ const detached=aircraft==='737'?boeingGearPose(i):fleetGearPose(aircraftMeshRegistry[aircraft],i);
  leg.lost=true;leg.wear=1;p.ap=false;
  const faces=detached.map(f=>({color:f.color,v:f.v.map(v=>add(modelWorld(v),mul(center,-1)))}));
  (p.debris??=[]).push({faces,center,velocity:add(velocity,mul(p.right,part.side*2)),angle:0,angles:[0,0,0],spin:[2,part.side*4,3],radius:.65,fragment:true});

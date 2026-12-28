@@ -24,7 +24,7 @@ function advanceNaval(dt){for(const s of ships)s.previous=shipPose(s);navalTime+
 function deckArea(x,z,margin=0){return Math.abs(x)<carrier.width/2-margin&&Math.abs(z)<carrier.half-margin}
 function navalReset(m){
  if(!fighter())return false;
- reset('free');const q=shipPose(carrier);m==='carrierLaunch'?spawnDeck(q):spawnCarrierApproach(q);p.flapVisual=p.flaps;p.navalMode=m;mode=m;startReport();syncNaval();return true;
+ reset('free');const q=shipPose(carrier);m==='carrierLaunch'?spawnDeck(q):spawnCarrierApproach(q);p.flapVisual=p.flaps;p.navalMode=m;mode=m;initFleetVisuals();startReport();syncNaval();return true;
 }
 function spawnDeck(q){
  const v=shipWorld(q,[-8,carrier.deck,-112]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd,0);p.v=0;p.vy=0;p.velocity=q.velocity.slice();p.travel=p.forward.slice();p.ground=true;p.gear=true;p.flaps=20;p.th=0;p.engine=0;p.deck={x:-8,z:-112,heading:0,speed:0,catapult:false,arrest:false,parked:true};p.hook=false;p.touch=false;$('throttle').value=0;msg('CARRIER DECK — advance throttle, then press CATAPULT.');$('flightmode').textContent='CV-01 · DECK';
@@ -35,11 +35,11 @@ function spawnCarrierApproach(q){
 }
 function toggleHook(){if(!fighter())return;p.hook=!p.hook;syncNaval();msg(p.hook?'TAILHOOK DOWN':'TAILHOOK UP')}
 function launchCatapult(){
- if(!fighter()||!p.deck||p.wingsFolded||p.deck.catapult||p.deck.speed>2||Math.abs(p.deck.x+8)>3||p.deck.z>-95||p.engine<.65){msg('CATAPULT — stop on the launch track and spool engine above 65%.');return false}
+ if(!fighter()||!p.deck||(hornet()&&!hornetCanFly())||p.deck.catapult||p.deck.speed>2||Math.abs(p.deck.x+8)>3||p.deck.z>-95||p.engine<.65){msg('CATAPULT — stop on the launch track and spool engine above 65%.');return false}
  p.deck.catapult=true;p.deck.parked=false;p.hook=false;p.brake=false;p.deck.heading=0;msg('CATAPULT LAUNCH');syncNaval();return true;
 }
 function syncNaval(){
- $('wingFold').hidden=!hornet();if(hornet()){$('wingFold').textContent=p.wingsFolded?'WINGS FOLDED':'WINGS EXTENDED';$('wingFold').disabled=!p.ground||p.v>2||!!p.deck?.catapult}
+ $('wingFold').hidden=!hornet();if(hornet()){$('wingFold').textContent=p.wingsFolded?'WINGS FOLDED':hornetCanFly()?'WINGS EXTENDED':'EXTENDING WINGS';$('wingFold').disabled=!p.ground||p.v>2||!!p.deck?.catapult}
  for(const id of ['carrierLaunch','carrierApproach','hook','catapult'])$(id).hidden=!fighter();
  if(!fighter())return;
  $('hook').textContent='HOOK '+(p.hook?'DOWN':'UP');$('hook').classList.toggle('active',!!p.hook);$('catapult').disabled=!p.deck||!!p.deck.catapult;
@@ -57,12 +57,12 @@ function updateCarrierDeck(dt,gp){
  else if(d.parked)d.speed=0;
  else if(d.arrest)d.speed=Math.max(0,d.speed-24*dt);
  else{const yaw=strongest(axis('yawRight','yawLeft'),gp.yaw);d.heading+=yaw*dt*clamp(d.speed*.4,0,12);d.speed=Math.max(0,d.speed+(p.engine*(1-p.engineDamage)*7-.13-(brake?4:0))*dt)}
- if(p.wingsFolded)d.speed=Math.min(d.speed,12);
+ if(hornet()&&!hornetCanFly())d.speed=Math.min(d.speed,12);
  const a=d.heading*rad;d.x+=Math.sin(a)*d.speed*dt;d.z+=Math.cos(a)*d.speed*dt;
  if(!d.catapult&&!d.arrest&&p.hook&&d.speed>10&&Math.abs(d.x)<24&&[-88,-74,-60,-46].some(w=>old-7<=w&&d.z-7>=w)){d.arrest=true;p.th=0;p.engine=0;$('throttle').value=0;msg('WIRE CAUGHT — arresting aircraft.')}
  const v=shipWorld(q,[d.x,carrier.deck,d.z]);p.x=v[0];p.y=v[1];p.z=v[2];orient(q.hd+d.heading,0);p.v=d.speed;p.vy=0;p.velocity=add(mul(p.forward,d.speed),q.velocity);p.travel=p.forward.slice();
  if(d.catapult&&d.speed>=80){deckLift(q,d);return}
- const pitch=strongest(axis('pitchUp','pitchDown')+axis('up','down'),gp.pitch);if(!p.wingsFolded&&!d.arrest&&!d.catapult&&d.speed>=profile().rotation&&pitch>.4){deckLift(q,d);return}
+ const pitch=strongest(axis('pitchUp','pitchDown')+axis('up','down'),gp.pitch);if((!hornet()||hornetCanFly())&&!d.arrest&&!d.catapult&&d.speed>=profile().rotation&&pitch>.4){deckLift(q,d);return}
  if(!deckArea(d.x,d.z,3)){p.deck=null;p.ground=false;crash('carrier deck excursion');return}
  if(d.arrest&&d.speed<.5&&!d.stopped){d.stopped=true;d.speed=0;msg('SUCCESS — arrested landing. Aircraft stopped on carrier.');$('flightmode').textContent='CV-01 · RECOVERED'}
 }
@@ -129,16 +129,36 @@ function navalCollisionStep(previous,next,radius){
  }
  return false;
 }
+function canvasFlightDeck(part,faces){
+ if(part.canvasMesh)return part.canvasMesh;
+ // Tile the long deck surfaces so the Canvas depth sort remains local to the
+ // aircraft. A single 300-meter face can otherwise sort in front of a parked jet.
+ return part.canvasMesh=faces.flatMap(({v:[a,b,c,d],lit})=>{
+  const cols=Math.ceil(Math.hypot(...add(b,mul(a,-1)))/8);
+  const rows=Math.ceil(Math.hypot(...add(d,mul(a,-1)))/8);
+  const point=(u,v)=>a.map((x,i)=>mix(mix(x,b[i],u),mix(d[i],c[i],u),v));
+  const tiles=[];
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+   const l=i/cols,r=(i+1)/cols,t=j/rows,b=(j+1)/rows;
+   tiles.push({v:[point(l,t),point(r,t),point(r,b),point(l,b)],lit});
+  }
+  return tiles;
+ });
+}
 function drawNaval(){
  for(const s of ships){
   const q=shipPose(s);if(Math.hypot(q.x-cam.x,q.z-cam.z)>renderRange('landmark'))continue;
-  for(const part of s.parts)for(const f of (part.mesh??=gpuBoxFaces(part)))poly(f.v.map(v=>shipWorld(q,v)),f.lit);
+  for(const part of s.parts){
+   const faces=part.mesh??=gpuBoxFaces(part).filter((f,i)=>!(s.carrier&&part.base<17&&part.w>=30&&i===4));
+   const nearbyCanvas=!gpuFrame&&s.carrier&&part.w>=30&&Math.hypot(q.x-cam.x,q.z-cam.z)<450;
+   for(const f of nearbyCanvas?canvasFlightDeck(part,faces):faces)poly(f.v.map(v=>shipWorld(q,v)),f.lit);
+  }
   const patch=(x,z,w,d,y,color)=>poly([[x,y,z],[x+w,y,z],[x+w,y,z+d],[x,y,z+d]].map(v=>shipWorld(q,v)),color);
   if(s.carrier){
    for(let z=-140;z<143;z+=16)patch(-8.6,z,1.2,9,19.06,'#deddd1');
-   for(const x of [-27,11])patch(x,-145,.7,290,19.07,'#e1c268');
+   for(const x of [-27,11])for(let z=-145;z<145;z+=10)patch(x,z,.7,10,19.07,'#e1c268');
    for(const z of [-88,-74,-60,-46])patch(-28,z,45,.45,19.09,'#222c32');
-   patch(-9,-116,2,135,19.075,'#bdc2c5');
+   for(let z=-116;z<19;z+=9)patch(-9,z,2,9,19.075,'#bdc2c5');
    for(const x of [-27,11])for(let z=-145;z<145;z+=14)patch(x,z,1.3,1.3,19.10,'#d4efdd');
   }
   for(const side of [-1,1]){const v=[[side*s.width*.3,.34,-s.half],[side*s.width*.7,.34,-s.half-55],[side*s.width*.85,.34,-s.half-95],[side*s.width*.42,.34,-s.half-55]].map(v=>shipWorld(q,v));poly(v,'rgba(217,243,249,.28)')}

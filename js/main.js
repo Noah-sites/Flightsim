@@ -28,7 +28,7 @@ document.querySelectorAll('[data-hold]').forEach(b=>{
  b.addEventListener('blur',()=>{if(heldControls.get(b)?.key)releaseHeldControl(b)});
 });
 $('gear').onclick=()=>{if(!p.ground&&!floatplane()&&!p.gearLost&&!p.bellySkid)p.gear=!p.gear;sync()};
-$('flaps').onclick=()=>{if(blackbird())return;p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
+$('flaps').onclick=()=>{if(blackbird()||concorde())return;p.flaps=({0:10,10:20,20:30,30:0})[p.flaps];sync()};
 $('brake').onclick=()=>{p.brake=!p.brake;sync()};
 $('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
 $('reverse').onclick=()=>{if(fighter()||blackbird()||floatplane()||rocket())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};

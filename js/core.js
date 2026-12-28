@@ -100,7 +100,7 @@ function controlHeld(action){
 function axis(a,b){return Number(controlHeld(a))-Number(controlHeld(b))}
 function strongest(...v){return v.reduce((a,b)=>Math.abs(b)>Math.abs(a)?b:a,0)}
 function action(a){
- if(a==='flapsExtend'||a==='flapsRetract'){if(!rocket()&&!blackbird()){p.flaps=clamp(p.flaps+(a==='flapsExtend'?10:-10),0,30);sync()}return}
+ if(a==='flapsExtend'||a==='flapsRetract'){if(!rocket()&&!blackbird()&&!concorde()){p.flaps=clamp(p.flaps+(a==='flapsExtend'?10:-10),0,30);sync()}return}
  if(a==='recenter'){recenter();return}
  if(a==='mouse'||a==='rocketMouse'){toggleMouse();return}
  if(a==='cameraIn'||a==='cameraOut'){zoomCamera(a==='cameraIn'?1/1.2:1.2);return}

@@ -49,12 +49,12 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  if(floatplane()){ $('flightmode').textContent=m==='water'?'BEAVER · LAKE TAKEOFF':m==='landing'?'BEAVER · LAKE APPROACH':'BEAVER · FREE FLIGHT';msg(m==='water'?'Advance throttle, accelerate, then gently pull back above 35 m/s (68 kt).':m==='landing'?'Approach the lake heading east, flare gently and touch down on the floats.':'Explore the waterways. Select Water takeoff to start at the lake.')}
  if(gateScenario){mode=gateScenario;initAirportOps(gateScenario);$('approach').classList.remove('active');$('departure').classList.remove('active')}
  p.flapVisual=p.flaps;
- if(aircraft==='737')initBoeingVisuals();
+ if(aircraft==='737')initBoeingVisuals();else initFleetVisuals();
  $('gateStart').classList.toggle('active',!!gateScenario);sync()}
 function msg(t){$('message').textContent=t}
 function sync(){
  $('gateStart').hidden=rocket();$('brake').textContent='BRAKES';
- const cue=$('rotateCue'),showRotate=!rocket()&&!floatplane()&&p.ground&&p.gear&&!p.touch&&!p.deck&&!p.wingsFolded&&!p.brake&&!p.reverse&&!controlHeld('wheelBrake')&&!p.crashing&&!p.ended&&!tape.active&&p.th>.5&&takeoffAligned();
+ const cue=$('rotateCue'),showRotate=!rocket()&&!floatplane()&&p.ground&&p.gear&&!p.touch&&!p.deck&&(!hornet()||hornetCanFly())&&!p.brake&&!p.reverse&&!controlHeld('wheelBrake')&&!p.crashing&&!p.ended&&!tape.active&&p.th>.5&&takeoffAligned();
  cue.hidden=!showRotate;
  if(showRotate){
   const rotation=takeoffRotation();
@@ -65,6 +65,7 @@ function sync(){
 for(const id of ['gear','flaps','brake','autopilot','spoilers','reverse','stallread','trimread','approach','freeflight'])$(id).hidden=false;
  $('departure').textContent=floatplane()?'Water takeoff':'Takeoff';
  if(floatplane())for(const id of ['gear','spoilers','reverse'])$(id).hidden=true;
+ if(blackbird()||concorde())$('flaps').hidden=true;
  for(const id of ['stage','warp','autostage','yawControls','orbitread','mapToggle'])$(id).hidden=true;
  $('yawControls').hidden=false;
  $('launch').hidden=true;

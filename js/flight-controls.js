@@ -111,7 +111,8 @@ function syncFlightHud(){
  const guide=phase+':'+aircraft;
  if(renderedGuide===guide)return;
  renderedGuide=guide;
- hud.replaceChildren(...keyGuides[phase].map(([label,...actions])=>{
+ const entries=keyGuides[phase].filter(([label])=>label==='Flaps'?!(blackbird()||concorde()):label==='Gear'?!floatplane():true);
+ hud.replaceChildren(...entries.map(([label,...actions])=>{
   const keys=actions.map(boundKey);
   const item=document.createElement('li'),text=document.createElement('span'),key=document.createElement('kbd');
   text.textContent=label;key.textContent=keys.join(' / ');

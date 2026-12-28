@@ -158,11 +158,87 @@ for(const [plane,rollSurface] of Object.entries(systems)){
  check(visible().every(f=>f.v.every(v=>v.every(Number.isFinite))),'posed geometry stays finite');
 }
 
+// Manufacturer or museum dimensions, independent of the mesh constants.
+const references={
+ f16:[15.0622,9.9568,4.8768,[1,1,1]],hornet:[18.349,13.686,4.8768,[1,2,1]],
+ concorde:[62.10,25.56,11.30,[4,2,4]],sr71:[32.7406,16.9418,5.6388,[3,2,3]],
+ beaver:[9.9822,14.6304,3.175,null]
+};
+for(const [id,[length,span,height,wheels]] of Object.entries(references)){
+ aircraft=id;reset('free');
+ const points=visible().flatMap(f=>f.v);
+ check(Math.abs(extent(points,2)-length)<.023,'reference aircraft length');
+ check(Math.abs(extent(points,0)-span)<.02,'reference wingspan');
+ check(Math.abs(Math.max(...points.map(v=>v[1]))+profile().height-height)<.023,'reference aircraft height');
+ if(!wheels)continue;
+ check(gearLayout().every((leg,i)=>leg.contacts.length===wheels[i]),'reference wheel layout');
+ check(!gearMesh().some(f=>f.control==='tire'),'stowed wheels inside the bays');
+ $('gear').click();runSteps(100,false);
+ check(p.fleetGear>.16&&p.fleetGear<.40,'gear travels continuously');
+ const cursor=tape.count-1.5,begin=tapeAt(Math.floor(cursor)).frame.fleetGear,end=tapeAt(Math.ceil(cursor)).frame.fleetGear;
+ check(playbackPose(cursor).fleetGear>begin&&playbackPose(cursor).fleetGear<end,'gear animation interpolates in replay');
+ runSteps(365,false);
+ check(p.fleetGear===1&&gearMesh().some(f=>f.control==='tire'),'wheels are visible at full extension');
+ $('gear').click();runSteps(480,false);
+ check(p.fleetGear===0&&!gearMesh().some(f=>f.control==='tire'),'gear retracts into the bays');
+ for(const renderer of ['canvas','webgl']){
+  gpuMode=renderer;draw();check(gpuUsed===(renderer==='webgl'),'rendered by '+renderer);
+ }
+}
+
+aircraft='f16';reset('takeoff');p.flapVisual=0;
+const le=coordinate(visible(),'leadingFlap',1,1);
+p.flapVisual=30;
+check(coordinate(visible(),'leadingFlap',1,1)<le-.026,'leading-edge flap droops');
+const brakeLight=coordinate(visible(),'speedbrake',0,1);
+$('spoilers').click();runSteps(79);
+check(Math.abs(coordinate(visible(),'speedbrake',0,1)-brakeLight)>.025,'speed brakes open');
+check(p.fleetGear===1,'gear remains down on the runway');
+
 aircraft='hornet';reset('carrierLaunch');
-const unfolded=coordinate(visible(),'aileron',1,1);toggleWingFold();
+const unfolded=coordinate(visible(),'aileron',1,1);
+const collisionSpan=()=>Math.max(...currentAirframeTriangles().flatMap(f=>f.v.map(v=>v[0])));
+const fullSpan=collisionSpan();
+toggleWingFold();runSteps(100,false);
+check(p.fleetFold>.44&&p.fleetFold<.56&&p.deck,'wingtip folds progressively on the carrier');
+check(collisionSpan()<fullSpan-.4,'collision tip follows the animated hinge');
+runSteps(121,false);
 check(coordinate(visible(),'aileron',1,1)>unfolded+.7,'aileron follows the folding wingtip');
+toggleWingFold();runSteps(227,false);check(hornetCanFly(),'the tips unlock after extending');
+const hookUp=coordinate(visible(),'hook',1);
+toggleHook();runSteps(75,false);
+check(coordinate(visible(),'hook',1)<hookUp-.37,'the arresting hook rotates down');
 key('KeyE');runSteps(95,false);key('KeyE',false);
 check(p.deck&&p.surfaceCommands.yaw>.8,'rudder receives carrier-deck input');
-aircraft='beaver';reset('water');key('KeyQ');runSteps(95,false);key('KeyQ',false);
+for(const renderer of ['webgl','canvas']){
+ gpuMode=renderer;draw();check(gpuUsed===(renderer==='webgl'),'carrier renders with '+renderer);
+}
+
+aircraft='concorde';reset('takeoff');
+check(p.fleetDroop===5&&$('flaps').hidden,'taxi nose detent and correct flight controls');
+reset('landing');check(p.fleetDroop===12.5,'landing nose detent');
+const noseDown=coordinate(visible(),'droopNose',1);
+reset('free');
+check(p.fleetDroop===0&&coordinate(visible(),'droopNose',1)>noseDown+.45,'the visor and flight nose retract');
+check(aircraftMeshRegistry.concorde.surfaces.filter(s=>s.faces[0].control==='elevon').length===6,'six elevons');
+check(aircraftMeshRegistry.concorde.surfaces.filter(s=>s.faces[0].control==='rudder').length===2,'two rudder sections');
+const flap=p.flaps;action('flapsExtend');check(p.flaps===flap,'Concorde has no conventional flaps');
+reset('takeoff');$('reverse').click();runSteps(84,false);
+check(visible().some(f=>f.control==='reverser')&&p.fleetReverse>.9,'reverser buckets deploy on rollout');
+
+aircraft='sr71';reset('free');
+check(p.fleetSpike>.55,'high-Mach state retracts the inlet cones');
+const fastInlet=coordinate(visible(),'inletCone',2);
+p.v=150;p.velocity=mul(p.forward,p.v);runSteps(160,false);
+check(coordinate(visible(),'inletCone',2)>fastInlet+.26,'inlet cones extend at low speed');
+
+aircraft='beaver';reset('water');
+const rudder=JSON.stringify(visible().filter(f=>f.control==='waterRudder'));
+key('KeyQ');runSteps(95,false);key('KeyQ',false);
 check(p.water?.seaplane&&p.surfaceCommands.yaw<-.8,'rudder receives float-taxi input');
+check(JSON.stringify(visible().filter(f=>f.control==='waterRudder'))!==rudder,'float rudders visibly steer');
+p.engine=.7;const prop=p.fleetProp;stepFleetVisuals(.125);
+check(p.fleetProp>prop+500,'propeller turns under power');
+gpuMode='webgl';draw();check(gpuUsed,'floatplane on water renders in WebGL');
+gpuMode='canvas';draw();check(!gpuUsed,'floatplane on water renders in Canvas');
 return {airframes:Object.keys(systems).length,flaps:[0,10,20,30],renderers:['Canvas','WebGL'],replay:true};

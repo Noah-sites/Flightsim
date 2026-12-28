@@ -95,7 +95,9 @@ function drawLights(){
  const t=waterClock%1.2;
  for(const side of [-1,1]){
   if(p.wingCuts?.[side])continue;
-  const tip=modelWorld(aircraft==='737'?[side*17.12,.37,-6.54]:[side*(p.wingsFolded?span*.71:span),floatplane()?.82:.12,floatplane()?0:-len*.26]);
+  let local=aircraft==='737'?[side*17.12,.37,-6.54]:aircraftMeshRegistry[aircraft].lights[side<0?1:0];
+  if(hornet()&&p.fleetFold)local=hornetWingTransform(side,p.fleetFold)(local);
+  const tip=modelWorld(local);
   lightPoint(tip,t<.075?'#ffffff':side<0?'#ff3938':'#3bff97',t<.075?2.6:1.8,true);
   if(p.gear&&dark>.1)lightPoint(modelWorld([side*span*.21,-.65,len*.1]),'#fff9dc',2);
  }

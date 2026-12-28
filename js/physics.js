@@ -160,7 +160,7 @@ function update(dt,framePad){
  const brake=p.brake||controlHeld('wheelBrake')||gp.brake;
  const wheels=p.ground?groundSurface():null;
  const previousHeading=p.hd,previousPitch=p.pitch,previousSpeed=groundRollSpeed();
- const departureRoll=p.ground&&p.gear&&!p.touch&&!p.wingsFolded&&!brake&&!p.reverse&&previousSpeed>=0&&takeoffAligned();
+ const departureRoll=p.ground&&p.gear&&!p.touch&&(!hornet()||hornetCanFly())&&!brake&&!p.reverse&&previousSpeed>=0&&takeoffAligned();
  let groundTurn=0,rotating=false;
  if(!p.ground){p.reverse=false;p.backupSpeed=0}
  p.engine=mix(p.engine,p.th,1-Math.exp(-dt/1.3));
@@ -290,7 +290,7 @@ function update(dt,framePad){
  if(blackbird()&&p.ground)acc=(effectivePower*5.5+(p.ab?clamp((p.engine-.85)/.15,0,1)*4*engineFactor:0))-.00004*ias*ias-rolling;
  if(concorde()&&p.ground)acc=effectivePower*5.8-.000035*ias*ias-rolling;
  if(p.ground){
-  updateTaxiRoll(dt,wheels,brake,acc,p.wingsFolded?12:air.maxTAS);
+  updateTaxiRoll(dt,wheels,brake,acc,hornet()&&!hornetCanFly()?12:air.maxTAS);
   p.velocity=groundArcVelocity(dt,previousHeading,previousPitch,groundTurn,(previousSpeed+groundRollSpeed())/2);
  }
  else{

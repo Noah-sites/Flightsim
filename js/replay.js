@@ -27,6 +27,7 @@ function playbackPose(cursor){
  for(const key of ['x','y','z','v','vy'])state[key]=mix(a.frame[key],b.frame[key],t);
  state.flapVisual=mix(a.frame.flapVisual??a.frame.flaps,b.frame.flapVisual??b.frame.flaps,t);
  state.noseSteer=mix(a.frame.noseSteer||0,b.frame.noseSteer||0,t);
+ if(a.frame.fleetGear!=null)for(const key of fleetAnimationKeys)state[key]=mix(a.frame[key],b.frame[key],t);
  if(a.frame.boeingGear!=null){
   for(const key of ['boeingGear','boeingSpoiler','boeingReverse','boeingWheelTravel','trim'])state[key]=mix(a.frame[key],b.frame[key],t);
   state.engines=a.frame.engines.map((engine,i)=>({...engine,fanPhase:mix(engine.fanPhase||0,b.frame.engines[i].fanPhase||0,t)}));

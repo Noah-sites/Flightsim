@@ -41,7 +41,7 @@ function waterContactPoints(){
  });
 }
 function waterProbes(){
- if(floatplane())return [-1,1].flatMap(s=>[{v:[s*1.45,-1.8,1.4],kind:'float'},{v:[s*1.45,-1.73,-2.1],kind:'float'},{v:[s*7.3,.72,0],kind:s<0?'left':'right'}]);
+ if(floatplane())return [-1,1].flatMap(s=>[{v:[s*fleetDimensions.beaver.floatX,-1.8,1.4],kind:'float'},{v:[s*fleetDimensions.beaver.floatX,-1.64,-2.1],kind:'float'},{v:[s*fleetDimensions.beaver.span/2,.936,.35],kind:s<0?'left':'right'}]);
  const l=concorde()?30:fighter()?7:18,w=concorde()?12:fighter()?4.9:17,b=concorde()?1.5:fighter()?.85:1.9;
  return [{v:[0,-b,l*.7],kind:'nose'},{v:[0,-b,0],kind:'hull'},{v:[0,-b,-l*.7],kind:'tail'},{v:[-w,.05,-l*.16],kind:'left'},{v:[w,.05,-l*.16],kind:'right'},...(p.gear?[{v:[0,-profile().height,l*.56],kind:'gear'},{v:[0,-profile().height,-l*.25],kind:'gear'}]:[])];
 }
@@ -178,7 +178,7 @@ function updateFloatplaneWater(dt,gp){
  if(level===null){p.water=null;p.x=x;p.z=z;p.y=Math.max(0,p.y);crash('floatplane hit shoreline');return}
  p.x=x;p.z=z;p.y=mix(p.y,level+.06*Math.sin(waterClock*2.7),1-Math.exp(-dt*4));p.vy=0;p.g=1;p.stallLevel=0;p.departure=0;
  w.level=level;w.wakeClock=(w.wakeClock||0)+dt;
- if(p.v>2&&w.wakeClock>.12){w.wakeClock=0;addWaterWake(x,z,level,p.v,p.hd);if(p.v>10)for(const s of [-1,1])splashWater([x+s*p.right[0]*1.45,level+.12,z+s*p.right[2]*1.45],p.velocity,.23)}
+ if(p.v>2&&w.wakeClock>.12){w.wakeClock=0;addWaterWake(x,z,level,p.v,p.hd);if(p.v>10)for(const s of [-1,1])splashWater([x+s*p.right[0]*fleetDimensions.beaver.floatX,level+.12,z+s*p.right[2]*fleetDimensions.beaver.floatX],p.velocity,.23)}
  if(p.v>=profile().rotation&&pitch>.3&&p.pitch>6&&p.engine*(1-p.engineDamage)>.65&&!brake){
   p.water=null;p.y=level+.45;p.velocity[1]=2.4;p.vy=2.4;p.travel=unit(p.velocity);p.v=Math.hypot(...p.velocity);p.pitchRate=p.rollRate=p.yawRate=0;msg('WATER TAKEOFF — positive climb.');$('flightmode').textContent='BEAVER · AIRBORNE';
  }

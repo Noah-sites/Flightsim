@@ -1,3 +1,10 @@
+## 0.19.0 — Fleet exterior rebuild
+
+- Rebuilt the F-16C Block 50, F/A-18E, production Concorde, SR-71A and DHC-2 Beaver Mk I to published dimensions, with variant-specific fuselages, wings, intakes, canopies and exterior details.
+- Added animated landing gear and wheel motion for the jets, a hinged Super Hornet wing fold and tailhook, Concorde's articulated nose and visor, Blackbird inlet cones and the Beaver's working water rudders and propeller.
+- Updated contact geometry and replay to follow the new aircraft. Fixed carrier deck sorting and inset Concorde's cabin windows for the Canvas renderer.
+- Checked fleet dimensions, individual airframe animation and damaged parts, runway operations, carrier views and the Beaver afloat.
+
 ## 0.18.0 — Boeing 737-800W exterior
 
 - Rebuilt the fuselage, windshield, cabin doors, wings, tail and blended winglets around Boeing's published 737-800W three-view dimensions.
