@@ -53,6 +53,54 @@ function buildRunwayEntry(airport){
  return {airport,runway,holding,hold,taxiways:[],
   line:makeAirportOpsRoute(roundedTaxiPath(lineup),'RWY '+name+' centerline')};
 }
+function buildTaxiArrival(airport,runway=airportRunways(airport)[0],reversed=false){
+ if(airport.style==='jfk'&&runway.index===0&&!reversed)return jfkOperations??=buildJfkOperations();
+ const direction=reversed?reverseRunway(runway):runway;
+ const {side,parallel,offset,station}=airportArrivalStand(airport,runway);
+ const world=(u,v)=>{const [x,,z]=airportWorld(runway,u,v);return [x,z]};
+ const runwayStation=v=>world(0,reversed?runway.length-v:v);
+ const gatePoint=world(offset,station),gate={id:'P'+((runway.index??0)+1)};
+ const goal='Stand '+gate.id;
+ const tracks=airportTaxiRoutes(airport).filter(t=>t.hold?.[0]===runway);
+ const connectors=tracks.length?tracks.map(t=>({
+  points:t.points.map(([x,z])=>[airport.x+x,airport.z+z]),station:t.hold[2],name:t.name
+ })):Array.from({length:Math.ceil((runway.length-150)/Math.max(400,runway.length/6))},(_,i)=>{
+  const station=112+i*Math.max(400,runway.length/6);
+  return {station,name:'A',points:[world(0,station),world(parallel,station)]};
+ });
+ const exits=connectors.map(({points,station:exitStation,name},i)=>{
+  const [,end]=airportLocal(runway,...points.at(-1));
+  const heading=end<station?runway.hd:(runway.hd+180)%360;
+  const sign=end<station?1:-1;
+  const path=[...points,world(parallel,station-sign*27),world(offset,station-sign*13),gatePoint];
+  const along=reversed?runway.length-exitStation:exitStation;
+  return {station:along,threshold:points[0],side:reversed?-side:side,label:name+(i+1),
+   heading,taxi:makeAirportOpsRoute(roundedTaxiPath(path),goal)};
+ }).sort((a,b)=>a.station-b.station);
+ return {airport,runway:direction,gate,gatePoint,exits,runwayStation,taxiways:[],stand:true,
+  beyondRunway:runwayStation(runway.length-25)};
+}
+
+function routeArrivalToStand(o,route){
+ const {map}=o;
+ const other=airportRunways(map.airport).filter(r=>r.index!==map.runway.index);
+ const length=route.lengthAt.at(-1);
+ for(let d=35;d<length;d+=4){
+  const at=airportOpsRoutePoint(route,d),runway=other.find(r=>{
+   const [u,v]=airportLocal(r,...at);
+   return Math.abs(u)<r.width/2+4&&v>=0&&v<=r.length;
+  });
+  if(!runway||o.clearedCrossings?.includes(runway))continue;
+  const stop=d-32,point=airportOpsRoutePoint(route,stop);
+  const approach=route.points.filter((_,i)=>route.lengthAt[i]<stop).concat([point]);
+  o.crossing={runway,point,route:makeAirportOpsRoute([point,...route.points.filter((_,i)=>route.lengthAt[i]>stop)],route.goal)};
+  airportOpsSet('crossing',makeAirportOpsRoute(approach,'Hold short · '+runwayName(runway)));
+  return;
+ }
+ o.crossing=null;
+ airportOpsSet('parking',route);
+}
+
 function supportsRunwayEntry(){return !rocket()&&!floatplane()}
 function supportsJfkGate(){return aircraft==='737'||hornet()}
 function makeAirportOpsRoute(points,goal){
@@ -86,12 +134,12 @@ function airportOpsProjection(route,x,z,heading){
 function beginAirportOps(kind){
  if(tape.active)return;
  unlockAudio();
- if(kind==='runwayEntry'&&!supportsRunwayEntry()){msg('Choose a wheeled aircraft for runway entry.');return}
- if(kind!=='runwayEntry'&&!supportsJfkGate()){
+ if(kind!=='gate'&&!supportsRunwayEntry()){msg('Choose a wheeled aircraft for runway entry.');return}
+ if(kind==='gate'&&!supportsJfkGate()){
   $('aircraftSelect').value='737';
   $('aircraftSelect').onchange({target:$('aircraftSelect')});
  }
- if(kind!=='runwayEntry'){selectedAirport='jfk';$('airportSelect').value='jfk'}
+ if(kind==='gate'){selectedAirport='jfk';$('airportSelect').value='jfk'}
  gateStartCold=$('gatePower').value==='cold';
  $('consoleDeck').hidden=true;
  navTarget=null;navFollow=false;navScale=1;$('navFollow').classList.remove('active');
@@ -99,7 +147,7 @@ function beginAirportOps(kind){
  reset(kind);
 }
 function initAirportOps(kind){
- const map=kind==='runwayEntry'?buildRunwayEntry(activeAirport()):(jfkOperations??=buildJfkOperations());
+ const map=kind==='runwayEntry'?buildRunwayEntry(activeAirport()):kind==='taxiArrival'?buildTaxiArrival(activeAirport()):(jfkOperations??=buildJfkOperations());
  if(kind==='runwayEntry'){
   [p.x,p.z]=map.hold;p.y=map.airport.elev;p.groundAirport=map.airport.id;p.brake=true;
   orient((map.runway.hd-map.holding.side*90+360)%360,0);p.travel=p.forward.slice();p.velocity=[0,0,0];
@@ -113,9 +161,9 @@ function initAirportOps(kind){
   [p.x,p.z]=map.gatePoint;p.y=map.airport.elev;p.groundAirport=map.airport.id;p.brake=true;p.flaps=10;
   orient(map.gateHeading,0);p.travel=p.forward.slice();p.velocity=[0,0,0];
  }
- $('flightmode').textContent=kind==='gate'?'JFK · GATE '+map.gate.id:'JFK · FINAL 04L';
+ $('flightmode').textContent=kind==='gate'?'JFK · GATE '+map.gate.id:map.airport.code+' · FINAL '+runwayName(map.runway);
  msg(kind==='gate'?'Use the gate controls to push back. Taxi with light power, steer with '+boundKey('yawLeft')+' / '+boundKey('yawRight')+', and brake for the turns.':
-  'Land on JFK Runway 04L, then follow the taxi route to Gate '+map.gate.id+'.');
+  'Land on runway '+runwayName(map.runway)+', then follow the taxi route to '+map.gate.id+'.');
  navLast=miniLast=-Infinity;
 }
 function airportOpsSet(stage,route=null){
@@ -187,6 +235,14 @@ function airportOpsAction(){
   const route=projection.distance>14?makeAirportOpsRoute([[p.x,p.z],...map.line.points],map.line.goal):map.line;
   o.notice='';airportOpsSet('lineup',route);
   msg('Cleared for takeoff, runway '+runwayName(map.runway)+'. Line up on heading '+String(map.runway.hd||360).padStart(3,'0')+'° and advance takeoff power.');
+ }else if(o.stage==='crossing'&&o.crossing){
+  const {runway,point,route}=o.crossing;
+  const name=runwayName(runway);
+  if(!airportOpsStopped()||!airportOpsAt(point,12)||airportOpsOnRunway(runway,12)){
+   o.notice='Stop at the marked hold before crossing '+name+'.';o.noticeUntil=p.log.time+5;syncAirportOps();return;
+  }
+  (o.clearedCrossings??=[]).push(runway);
+  o.notice='';routeArrivalToStand(o,route);msg('Cleared to cross runway '+name+'.');
  }else if(o.stage==='crossing'){
   const [,v]=airportLocal(map.runway,p.x,p.z);
   if(!airportOpsStopped()||v<2112||!airportOpsAt(map.crossHold,22)){
@@ -210,13 +266,13 @@ function pickAirportOpsExit(o,along){
 }
 function updateAirportOps(dt){
  const o=p.airportOps;if(!o||p.crashing||p.ended)return;
- const {map}=o;
+ let {map}=o;
  if(o.stage==='starting'){
   o.timer-=dt;
   if(o.timer<=0){airportOpsSet('atGate');msg('Engines ready. Begin pushback when clear.')}
  }
- if(o.stage==='crossing'&&airportOpsOnRunway(airportRunways(map.airport)[2])){
-  o.notice='13L crossing requires clearance. Return to the hold line.';o.noticeUntil=p.log.time+5;
+ if(o.stage==='crossing'&&airportOpsOnRunway(o.crossing?.runway??airportRunways(map.airport)[2])){
+  o.notice='Runway crossing requires clearance. Return to the hold line.';o.noticeUntil=p.log.time+5;
  }
  if(o.stage==='lineup'){
   if(p.ground&&airportOpsOnRunway(map.runway)&&Math.abs(headingError(map.runway.hd,p.hd))<12)o.runwaySeen=true;
@@ -226,25 +282,30 @@ function updateAirportOps(dt){
   }
  }
  if((o.stage==='flight'||o.stage==='approach')&&p.ground&&p.touch){
-  if(p.landedRunway!=='04L'){
-   airportOpsSet('otherRunway');msg('This gate flight uses Runway 04L. Restart to practice the assigned arrival.');return;
+  if(o.stage==='approach'&&p.landedRunway!==runwayName(map.runway)){
+   const runway=airportRunways(map.airport).find(r=>[runwayName(r),runwayName(reverseRunway(r))].includes(p.landedRunway));
+   if(runway&&p.groundAirport===map.airport.id)o.map=map=buildTaxiArrival(map.airport,runway,p.landedRunway!==runwayName(runway));
+  }
+  if(p.landedRunway!==runwayName(map.runway)||p.groundAirport!==map.airport.id){
+   airportOpsSet('otherRunway');msg('Runway '+runwayName(map.runway)+' was assigned for this arrival.');return;
   }
   airportOpsSet('rollout');
-  $('flightmode').textContent='JFK · TAXI TO GATE '+map.gate.id;
+  $('flightmode').textContent=map.airport.code+' · TAXI TO '+map.gate.id;
  }
- if(o.stage==='parking'&&airportOpsStopped()&&p.brake&&airportOpsAt(map.gatePoint,9)&&Math.abs(headingError(map.gateHeading,p.hd))<14){
-  airportOpsSet('complete');finish('SUCCESS — parked at JFK Gate '+map.gate.id+'.');return;
+ if(o.stage==='parking'&&airportOpsStopped()&&p.brake&&airportOpsAt(map.gatePoint,9)&&Math.abs(headingError(o.exit?.heading??map.gateHeading,p.hd))<14){
+  airportOpsSet('complete');finish('SUCCESS — parked at '+map.airport.code+' '+map.gate.id+'.');return;
  }
 
  o.refresh-=dt;if(o.refresh>0)return;
  o.refresh=.12;
  if(o.stage==='rollout'){
   const [u,along]=airportLocal(map.runway,p.x,p.z);
-  if(!o.exit||Math.abs(u)<22&&along>o.exit.station+24&&(!o.backtrack||along<o.exit.station+70))pickAirportOpsExit(o,along);
-  const exit=map.exits.find(e=>Math.abs(along-e.station)<110);
-  if(u>28&&exit){
+  if(!o.exit||Math.abs(u)<22&&along>o.exit.station+24&&(!o.backtrack||!map.stand&&along<o.exit.station+70))pickAirportOpsExit(o,along);
+  const exit=map.exits.find(e=>Math.abs(along-e.station)<(map.stand?37:110)&&(e.side??1)*u>(map.stand?map.runway.width/2+5:28));
+  if(exit){
    o.exit=exit;
-   airportOpsSet(exit.late?'crossing':'parking',exit.taxi);
+   if(map.stand)routeArrivalToStand(o,exit.taxi);
+   else airportOpsSet(exit.late?'crossing':'parking',exit.taxi);
    o.notice='';
   }
  }
@@ -264,14 +325,15 @@ function syncAirportOps(){
  const panel=$('gateFlightControls'),o=p.airportOps;
  panel.hidden=!o||!p.ground||tape.active;
  if(panel.hidden)return;
- const {stage,map,guide}=o,action=$('gateAction'),titles={
+ const {stage,map,guide}=o,crossingName=o.crossing?runwayName(o.crossing.runway):'13L';
+ const action=$('gateAction'),titles={
   cold:'COLD AT GATE '+map.gate?.id,starting:'ENGINE START',atGate:'GATE '+map.gate?.id,pushback:'PUSHBACK',
   departure:'TAXI TO '+runwayName(map.runway),lineup:'CLEARED FOR '+runwayName(map.runway),
-  rollout:'RUNWAY ROLLOUT',crossing:'TAXI TO 13L HOLD',parking:'TAXI TO GATE '+map.gate?.id,
-  otherRunway:'ARRIVAL RUNWAY CHANGED',complete:'PARKED · GATE '+map.gate?.id
+  rollout:'RUNWAY ROLLOUT',crossing:'TAXI TO '+crossingName+' HOLD',parking:'TAXI TO '+(map.stand?'STAND ':'GATE ')+map.gate?.id,
+  otherRunway:'ARRIVAL RUNWAY CHANGED',complete:'PARKED · '+map.gate?.id
  };
  $('gateTask').textContent=titles[stage];
- const buttons={cold:'Start engines',atGate:'Push back',departure:'Request takeoff clearance',crossing:'Request 13L crossing'};
+ const buttons={cold:'Start engines',atGate:'Push back',departure:'Request takeoff clearance',crossing:'Request '+crossingName+' crossing'};
  action.hidden=!buttons[stage];action.disabled=paused||p.crashing||p.ended;
  if(buttons[stage])action.textContent=buttons[stage];
  $('brake').textContent='PARKING BRAKE';
@@ -285,6 +347,7 @@ function syncAirportOps(){
   hint=o.backtrack?'Slow down and turn back at the runway end for exit '+o.exit?.label:
    o.exit?'Slow to 12 kt or below for exit '+o.exit.label:'Brake for the next reachable exit';
  }
+ if(!hint&&stage==='crossing'&&o.crossing&&airportOpsAt(o.crossing.point,18))hint='Stop at the yellow line and request crossing clearance';
  if(!hint&&stage==='lineup'&&takeoffAligned())hint='Runway '+runwayName(map.runway)+' · advance takeoff power';
  if(!hint&&guide){
   if(guide.distance>24)hint='Off route · rejoin the marked taxiway ahead or turn back safely';
@@ -325,6 +388,12 @@ function drawAirportOpsChart(g,{point}){
 function drawAirportOpsLead(){
  const o=p.airportOps;
  if(!o?.guide||!o.route||!p.ground||tape.active||o.guide.distance>27)return;
+ if(o.crossing){
+  const {point}=o.crossing,before=airportOpsRoutePoint(o.route,o.route.lengthAt.at(-1)-8);
+  const dx=point[0]-before[0],dz=point[1]-before[1],len=Math.max(1,Math.hypot(dx,dz));
+  const marking=[-1,1].map(side=>[point[0]+side*dz*9/len,point[1]-side*dx*9/len]);
+  airportRibbon(marking,.8,v=>poly(v.map(([x,z])=>[x,terrainHeight(x,z)+.39,z]),'#ffd58b'));
+ }
  const start=o.guide.along+8,end=Math.min(start+150,o.route.lengthAt.at(-1));
  for(let d=start;d+5<end;d+=13){
   const points=[airportOpsRoutePoint(o.route,d),airportOpsRoutePoint(o.route,d+5)];
@@ -334,7 +403,7 @@ function drawAirportOpsLead(){
 
 deskPage('gate','Gate ops',`
 <label>JFK gate start<select id="gatePower"><option value="ready">Ready at G12</option><option value="cold">Cold at G12</option></select></label>
-<div class="deskRow"><button id="gateDeparture" class="primary">Start at Gate G12</button><button id="gateArrival">Practice landing and taxi-in</button></div>
+<div class="deskRow"><button id="gateDeparture" class="primary">Start at Gate G12</button><button id="gateArrival">Practice taxi-in at selected airport</button></div>
 <div class="deskRow"><button id="runwayEntry">Practice runway entry at selected airport</button></div>
 <p>Use light power and rudder for taxi turns. Follow the ground route on the navigation chart or minimap.</p>`);
 $('gateStart').onclick=()=>showPage('gate');

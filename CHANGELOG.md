@@ -1,3 +1,8 @@
+## 0.19.8 — Guided arrivals
+
+- Added guided rollout, exit reassignment and taxi-in practice at all seven airports.
+- Added paved arrival stands and runway crossing clearance along guided taxi routes.
+
 ## 0.19.7 — Taxi and runway entry
 
 - Added runway-entry practice at the selected airport, with marked holding areas, runway-specific clearance guidance and a lineup route.

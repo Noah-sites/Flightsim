@@ -83,6 +83,11 @@ function airportDepartureHold(airport){
  if(side<0)outline.reverse();
  return {line,outline,side,station,spawn:[side*(line+34),station]};
 }
+function airportArrivalStand(airport,runway){
+ const side=airport.style?airportAirside[airport.style].sides[runway.index]:1;
+ const parallel=side*(runway.width/2+(airport.style?104:55));
+ return {side,parallel,offset:parallel+side*35,station:runway.length*.62};
+}
 function jfk04LExit(r,station){
  const direction=station===r.length*.25?1:-1;
  return [[0,station-47],[0,station-31],[21,station-5],[48,station],[89,station],
@@ -209,6 +214,13 @@ function airfieldPavement(a){
     rect(r,s*side-.55,30,1.1,L-60,.19,'#e9bd55');
     for(let z=100;z<L-50;z+=Math.max(400,L/6))rect(r,s<0?-side:w,z,side-w,24,.12,'#727a7e',true);
    }
+  }
+  {
+   const {parallel,offset,station}=airportArrivalStand(a,r);
+   const left=Math.min(parallel,offset)-14;
+   rect(r,left,station-42,Math.abs(offset-parallel)+28,84,.12,'#737c80',true);
+   rect(r,offset-11,station-22,22,.55,.20,'#e9bd55');
+   rect(r,offset-.35,station-22,.7,44,.20,'#e9bd55');
   }
   rect(r,-w-10,-60,r.width+20,L+120,.13,'#737872',true);
   rect(r,-w-2,0,r.width+4,L,.24,'#394047',true);
