@@ -393,7 +393,10 @@ function boeingGearPose(legOnly=null){
    const low=-boeing737Dimensions.centerHeight;
    const tireRise=flat?Math.max(0,low+.13-y):0;
    const spring=compression*clamp((low+1.2-y)/.85,0,1);
-   return foldLeg(steerWheel([x,y+spring+tireRise,z]));
+   const [u,v,w]=foldLeg(steerWheel([x,y+spring+tireRise,z]));
+   // Lift the main bogie into its recess after it has swung inboard.
+   const seat=side?smooth(clamp((fold-.64)/.36,0,1)):0;
+   return [u,v+.24*seat,w];
   };
   modelPushMoved(out,strut,v=>place(v));
   wheels.forEach(({center,tire,hub},j)=>{

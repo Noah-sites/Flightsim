@@ -151,6 +151,13 @@ function buildFalcon(){
  ];
  modelShell(body,fuselage,(y,z)=>z>4.11?'#77828b':y<-.22?'#a3b0bb':'#667780',28,.91);
  modelShell(collision,fuselage.filter((_,i)=>i%2===0||i===fuselage.length-1),fleetGray,8,.91);
+ for(const side of [-1,1]){
+  const x=side*.91;
+  tube(body,[[x*.84,-.42,-2.53,.12,.13],[x*.94,-.47,-1.95,.27,.29],
+   [x*.94,-.44,-1.25,.27,.28],[x*.78,-.33,-.77,.077,.12]],14,'#a3b0bb');
+ }
+ tube(body,[[0,-.45,3.26,.19,.12],[0,-.45,3.76,.25,.23],
+  [0,-.44,4.27,.22,.22],[0,-.33,4.73,.093,.11]],14,'#99a8b1');
  const intake=(y,z,w,h)=>modelOval(0,y,z,w,h,20,.72);
  modelDuct(body,[intake(-.56,-2.03,.59,.35),intake(-.58,.62,.69,.47),intake(-.68,2.48,.698,.367)],
   [intake(-.673,2.47,.608,.298),intake(-.61,1.42,.60,.30),intake(-.50,.64,.56,.28)],
@@ -237,8 +244,14 @@ function buildSuperHornet(){
   const finPoint=fleetFin(body,surfaces,fin,[{lo:.64,hi:top-.13,hinge:.692,control:'rudder',
    deflection:{rudder:-29,split:-side*22}}],fleetGray,fleetGrayPanel);
   collision.push(section(finPoint,.43,top,{tailSection:'fin'}));
-  for(const f of modelNozzleRing(side*.89,-.16,tail+.89,tail+.40,.60,.57))body.push(f);
+  const nozzleX=side*.76;
+  tube(body,[[nozzleX,-.16,tail+.43,.55,.55],[nozzleX,-.13,tail+1.18,.64,.63],
+   [nozzleX,-.10,tail+2.30,.73,.68]],24,'#8496a2');
+  body.push(...modelNozzleRing(nozzleX,-.16,tail+.43,tail+.38,.55,.49));
+
  }
+ // Close the center spine behind the nozzles without covering either exhaust.
+ disc(body,0,-.10,tail+.44,.33,.42,'#687e8a',24);
  const hook=[];
  modelRod(hook,[0,-.71,-6.56],[0,-.92,-8.96],.070,.058,'#a4b4bf',8);
  for(let i=0;i<5;i++){
@@ -248,7 +261,7 @@ function buildSuperHornet(){
  slab(hook,[[-.077,-.91,-8.88],[.077,-.91,-8.88],[.11,-.95,-9.10],[-.11,-.95,-9.10]],.09,
   '#586d79','#53616a','#344c5b');
  return {body,surfaces,collision,dimensions:d,lights:[[tip,.024,-2.73],[-tip,.024,-2.73]],dynamic(effects){
-  return fleetExhaust(effects,-.89,-.16,tail,.57,0).concat(fleetExhaust(effects,.89,-.16,tail,.57,1),
+  return fleetExhaust(effects,-.76,-.16,tail,.49,0).concat(fleetExhaust(effects,.76,-.16,tail,.49,1),
    modelTag(hook,{control:'hook'}).map(f=>({...f,v:f.v.map(modelRotation([0,-.71,-6.56],[1,0,0],-35*(p.fleetHook||0)))})));
  }};
 }
@@ -302,21 +315,21 @@ function buildConcorde(){
   [d.span/2,.002,-16.92,-17.46,.081]
  ];
  for(const side of [-1,1]){
-  const panels=[[1.57,5.19,.821,24,13],[5.25,8.63,.795,23,20],[8.69,12.26,.741,21,22]].map(([lo,hi,hinge,pitch,roll])=>
-   ({lo,hi,hinge,control:'elevon',deflection:{pitch:side*pitch,roll}}));
+  const panels=[[1.57,5.19,.940,21,0],[5.25,8.63,.925,19,15],[8.69,12.26,.755,18,20]].map(([lo,hi,hinge,pitch,roll])=>
+   ({lo,hi,hinge,control:'elevon',deflection:{pitch:side*pitch,roll,limit:29}}));
   const pt=fleetPanel(body,surfaces,wing,panels,fleetWhite,fleetWhitePanel,{wingSide:side},side);
   for(const [lo,hi] of [[.70,2.62],[2.62,6.04],[6.04,10.61],[10.61,d.span/2]])
    collision.push({v:[pt(lo,0),pt(hi,0),pt(hi,1),pt(lo,1)],wingSide:side});
   for(const offset of [4.1,6.1]){
    const x=side*offset,start=body.length,duct=(y,z,w,h)=>modelOctagon(x,y,z,w,h,side*.02);
-   modelDuct(body,[duct(-.94,-18.66,.86,.63),duct(-1.04,-14.10,.99,.77),duct(-1.05,-6.9,.99,.72),duct(-.98,-5.08,.91,.63)],
+   modelDuct(body,[duct(-.94,-17.16,.86,.63),duct(-1.04,-14.10,.99,.77),duct(-1.05,-6.9,.99,.72),duct(-.98,-5.08,.91,.63)],
     [duct(-.993,-5.09,.794,.499),duct(-1.10,-6.20,.75,.48),duct(-1.12,-8.23,.712,.443)],
     ['#c0ccd5','#a6b8c4','#536875']);
    for(const f of body.slice(start))f.station=x;
    const tubeFaces=[];
-   tube(tubeFaces,[[x,-1.01,-21.22,.64,.58],[x,-1.02,-18.8,.83,.68],[x,-1.03,-8.2,.85,.68]],8,'#b2c0c9');
+   tube(tubeFaces,[[x,-1.01,-18.11,.64,.58],[x,-1.02,-17.5,.83,.68],[x,-1.03,-8.2,.85,.68]],8,'#b2c0c9');
    collision.push(...modelTag(tubeFaces,{station:x}));
-   disc(body,x,-.99,-19.03,.54,.50,'#495d69',16);
+   disc(body,x,-.99,-17.62,.54,.50,'#495d69',16);
   }
  }
  const fin=[[.89,0,-13.51,-30.26,.54],[2.37,0,-17.98,-29.74,.45],[4.25,0,-21.17,-29.01,.38],
@@ -346,7 +359,7 @@ function buildConcorde(){
    modelRotation([0,-.46,-27.30],[1,0,0],(1-p.fleetGear)*64));
   for(let i=0;i<4;i++){
    const x=p.engines?.[i]?.x??[-6.1,-4.1,4.1,6.1][i];
-   const reverse=p.fleetReverse||0,z=-20.18;
+   const reverse=p.fleetReverse||0,z=-18.10;
    const nacelle=fleetExhaust(false,x,-1.0,z,.69,i);
    out.push(...modelTag(nacelle,{station:x}));
    if(reverse>.01){
@@ -392,9 +405,13 @@ function buildBlackbird(){
    const a=points(chine[j-1]),b=points(chine[j]);
    face(body,[a[0],a[1],b[1],b[0]],'#3b454f');face(body,[a[1],a[2],b[2],b[1]],'#242f38');
   }
+  const startSurface=surfaces.length;
   const pt=fleetPanel(body,surfaces,wing,[[1.64,3.97,.812],[6.45,8.32,.654]].map(([lo,hi,hinge])=>
    ({lo,hi,hinge,control:'elevon',deflection:{pitch:side*23,roll:20}})),
    blackbirdPaint,blackbirdPanel,{wingSide:side},side);
+  const outer=surfaces[startSurface+1];
+  const rig=modelRotation(outer.origin,outer.axis,side*3);
+  outer.faces=outer.faces.map(f=>({...f,v:f.v.map(rig)}));
   for(const [a,b] of [[1.18,4.27],[4.27,6.41],[6.41,d.span/2]])
    collision.push({v:[pt(a,0),pt(b,0),pt(b,1),pt(a,1)],wingSide:side});
   const x=side*5.25,start=body.length;
@@ -416,7 +433,7 @@ function buildBlackbird(){
   const fin=[[.72,x,-6.73,-13.00,.25],[1.36,x-side*.29,-7.97,-12.96,.22],
    [2.29,x-side*.595,-9.28,-12.46,.16],[top,x-side*.87,-10.55,-12.34,.09]];
   const point=modelFoil(fin,1,true),span=fin.map(([y])=>y);
-  surfaces.push({...modelHinge(point,span[0],top,.49),deflection:{rudder:-27},
+  surfaces.push({...modelHinge(point,span[0],top,.32),deflection:{rudder:-22},
    faces:modelPanel(point,span,span[0],top,0,1,blackbirdPanel,{tailSection:'fin',control:'rudder'})});
   collision.push({v:[point(.72,0),point(top,0),point(top,1),point(.72,1)],tailSection:'fin'});
  }

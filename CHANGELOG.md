@@ -1,3 +1,7 @@
+## 0.19.1 — Aircraft fit and articulation
+
+- Refined F-16 gear mounts, Super Hornet exhaust surrounds, 737 main gear stowage, SR-71 elevon incidence and Concorde elevon articulation.
+
 ## 0.19.0 — Fleet exterior rebuild
 
 - Rebuilt the F-16C Block 50, F/A-18E, production Concorde, SR-71A and DHC-2 Beaver Mk I to published dimensions, with variant-specific fuselages, wings, intakes, canopies and exterior details.
