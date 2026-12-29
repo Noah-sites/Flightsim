@@ -1,3 +1,8 @@
+## 0.19.6 — Blackbird cruise guidance
+
+- Start the SR-71 in trimmed level flight inside its indicated-speed and Mach limits.
+- Refine altitude capture, approach trim compensation and transonic speed hold, including throttle saturation recovery.
+
 ## 0.19.5 — Super Hornet landing configuration
 
 - Shaped the twin nacelles and recessed center belly. Added inset main gear bays with contoured doors and forward-retracting main wheels.

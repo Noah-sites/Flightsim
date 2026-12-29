@@ -37,7 +37,14 @@ resetOrbitMap();recenter();mode=m;paused=false;neutral();controls.pitch=controls
  controlHealth:{aileronLeft:1,aileronRight:1,elevator:1,rudder:1}};
  if(floatplane()){
  p.gear=false;p.x=m==='landing'?3500:m==='water'?4400:4000;p.z=-4400;p.y=m==='landing'?85:m==='water'?.29:550;p.hd=90;p.pitch=m==='landing'?-2:0;p.v=m==='water'?0:m==='landing'?30:43;p.th=m==='water'?0:m==='landing'?.4:.7;p.engine=p.th;p.ground=false;p.flaps=m==='landing'?20:0;if(m==='water')p.water={level:.29,age:0,flood:0,severity:0,hard:false,side:0,seaplane:true};}
- spawnAirport(m);if(blackbird()&&m==='free'){p.y=24500;p.v=850;p.th=p.engine=.85;p.ab=true;p.pitch=2.5}if(blackbird())p.flaps=0;orient(p.hd,p.pitch);p.travel=p.forward.slice();p.velocity=mul(p.travel,p.v);
+ spawnAirport(m);
+ if(blackbird())p.flaps=0;
+ orient(p.hd,p.pitch);p.travel=p.forward.slice();p.velocity=mul(p.travel,p.v);
+ if(blackbird()&&m==='free'){
+  p.y=24500;
+  p.v=airData(p.y,0).maxTAS*.98;
+  trimSteadyFlight(0);
+ }
  if(m==='landing'){p.v=blackbird()?96:floatplane()?32:concorde()?90:hornet()?76:fighter()?82:74;startLandingGlide()}
  $('throttle').value=p.th*100;
  $('approach').classList.toggle('active',m==='landing');

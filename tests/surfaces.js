@@ -252,6 +252,21 @@ reset('free');
 check(p.fleetDroop===0&&coordinate(visible(),'droopNose',1)>noseDown+.45,'the visor and flight nose retract');
 check(aircraftMeshRegistry.concorde.surfaces.filter(s=>s.faces[0].control==='elevon').length===6,'six elevons');
 check(aircraftMeshRegistry.concorde.surfaces.filter(s=>s.faces[0].control==='rudder').length===2,'two rudder sections');
+// Compare the swept elevon bounds with the visible engine housings and outlets.
+const bounds=faces=>[0,1,2].map(axis=>{
+ const values=faces.flatMap(f=>f.v.map(v=>v[axis]));
+ return [Math.min(...values),Math.max(...values)];
+});
+const nacelleBounds=[-6.1,-4.1,4.1,6.1].map(x=>bounds(visible().filter(f=>f.station===x)));
+for(const pitch of [-1,-.5,0,.5,1])for(const roll of [-1,-.5,0,.5,1]){
+ Object.assign(controls,{pitch,roll});
+ for(const surface of aircraftMeshRegistry.concorde.surfaces.filter(s=>s.faces[0].control==='elevon')){
+  const swept=bounds(movingControlFaces([surface]));
+  check(nacelleBounds.every(engine=>engine.some(([min,max],axis)=>swept[axis][0]>max+.05||
+   swept[axis][1]<min-.05)),'Concorde elevons clear the nacelles through combined pitch and roll');
+ }
+}
+Object.assign(controls,{pitch:0,roll:0});
 const flap=p.flaps;action('flapsExtend');check(p.flaps===flap,'Concorde has no conventional flaps');
 reset('takeoff');$('reverse').click();runSteps(84,false);
 check(visible().some(f=>f.control==='reverser')&&p.fleetReverse>.9,'reverser buckets deploy on rollout');

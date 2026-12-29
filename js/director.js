@@ -63,7 +63,7 @@ function directorLabel(){
 }
 function guideFlight(dt){
  if(!directorReady()){p.ap=false;return false}
- const d=p.director,air=airData(p.y,p.v),polar=aeroPolar(),speed=Math.max(12,p.v);
+ const d=p.director,air=airData(p.y,p.v),polar=aeroPolar(),speed=Math.max(12,p.v),sr71=blackbird();
  let descent=0;
  if(d.course==='route'){
   const n=navigationInfo();
@@ -78,30 +78,40 @@ function guideFlight(dt){
   if(p.y-a.elev<12||z>250){p.ap=false;msg('AP released — fly the flare or go around.');return false}
  }
  const bank=clamp(headingError(d.hd+(d.course==='hold'?0:windCorrection(d.hd)),p.hd)*1.6,-25,25);
- const climb=clamp((d.alt-p.y)*.16+descent,-speed*.11,speed*.07);
+ const climb=clamp((d.alt-p.y)*.16+descent,sr71?Math.max(-25,-speed*.11):-speed*.11,
+  sr71?Math.min(22,speed*.07):speed*.07);
  const q=.6125*air.density*speed*speed*polar.area/polar.mass;
  const zero=polar.cl0+p.flaps*(floatplane()?.015:hornet()?.012:fighter()||concorde()?0:.018);
- const targetCL=9.81/Math.max(.5,q*Math.cos(p.roll*rad));
- const alpha=clamp((targetCL-zero)/polar.slope/rad,-4,concorde()||fighter()?22:14);
- const pitch=alpha+climb/speed/rad+clamp((climb-p.vy)*.35,-4,4);
+ const bankLift=Math.max(.5,q*Math.cos(p.roll*rad));
+ const cl=9.81/bankLift;
+ // Jet thrust is pitched above the flight path at approach speed and offsets some lift.
+ const thrustLift=sr71?p.engine*5.5*air.density**.32*Math.sin(p.aoa*rad):0;
+ const alpha=clamp(((9.81-thrustLift)/bankLift-zero)/polar.slope/rad,-4,sr71?18:concorde()||fighter()?22:14);
+ const verticalGain=sr71?clamp(32/speed,.055,.34):.35;
+ const pitch=alpha+climb/speed/rad+clamp((climb-p.vy)*verticalGain,-4,4);
  const authority=clamp(air.ias/profile().rotation,.25,1.25);
  const turn=9.81*Math.tan(p.roll*rad)/speed/rad;
  p.pitchRate=angularStep(p.pitchRate,clamp((pitch-p.pitch)*1.15+turn*Math.sin(p.roll*rad)-p.pitchRate*.55,-6,6),dt,'pitch',authority);
  p.rollRate=angularStep(p.rollRate,clamp((bank-p.roll)*1.1-p.rollRate*.5,-15,15),dt,'roll',authority);
  p.yawRate=angularStep(p.yawRate,clamp(turn*Math.cos(p.roll*rad)+p.slip*.42,-6,6),dt,'yaw',authority);
  const err=Math.min(d.speed,airData(p.y,air.maxTAS).ias)-air.ias;
- d.integral=clamp(d.integral+err*dt*.012,-.4,.5);
- const drag=q*(polar.cd0+polar.k*targetCL**2+.0012*p.flaps+(p.gear?.025:0));
+ const drag=q*(polar.cd0+polar.k*cl**2+.0012*p.flaps+(p.gear?.025:0)+(sr71?waveDrag(air.mach):0));
  // Blackbird speed hold must include the available afterburner thrust.
- const power=blackbird()?5.5:floatplane()?3.6:concorde()?5.8:hornet()?6.5:fighter()?7.2:3.8;
+ const power=sr71?5.5:floatplane()?3.6:concorde()?5.8:hornet()?6.5:fighter()?7.2:3.8;
  let throttle;
- if(blackbird()){
+ if(sr71){
   const required=Math.max(0,(drag+9.81*climb/speed)/Math.pow(air.density,.32));
   const dry=required/power;
   if(dry>.85||err>2)p.ab=true;else if(dry<.70&&err<0)p.ab=false;
   const feed=p.ab&&dry>.85?(required+4*.85/.15)/(power+4/.15):dry;
-  throttle=feed+err*.055+d.integral;
- }else throttle=(drag+9.81*climb/speed)/(power*air.density**.35)+err*.11+d.integral;
+  const correction=feed+err*.055;
+  const command=correction+d.integral;
+  if((err>0&&command<1)||(err<0&&command>0))d.integral=clamp(d.integral+err*dt*.012,-.4,.5);
+  throttle=correction+d.integral;
+ }else{
+  d.integral=clamp(d.integral+err*dt*.012,-.4,.5);
+  throttle=(drag+9.81*climb/speed)/(power*air.density**.35)+err*.11+d.integral;
+ }
  p.th+=clamp(clamp(throttle,0,1)-p.th,-dt*.45,dt*.45);
  return true;
 }

@@ -6,6 +6,21 @@ for(aircraft of planes){
  check(p.ap&&Math.abs(p.y-y)<24&&Math.abs(airData(p.y,p.v).ias-ias)<6,'hold '+[p.ap,p.y-y,p.v,ias,p.pitch,p.roll]);
  keys.pitchUp=true;runSteps(1);check(!p.ap,'override');
 }
+aircraft='sr71';
+for(const [scenario,delta] of [['free',260],['landing',25]]){
+ reset(scenario);
+ const initial=airData(p.y,p.v);
+ check(p.v<initial.maxTAS,'Blackbird spawns within its speed envelope');
+ captureFlight();
+ $('setAlt').value=Math.round((p.y+delta)*3.28084);
+ toggleDirector(true);
+ runSteps(4800);
+ for(let i=0;i<4;i++){
+  check(p.ap&&Math.abs(p.y-p.director.alt)<4&&Math.abs(p.vy)<.6,'Blackbird captures and holds altitude in '+scenario);
+  check(Math.abs(airData(p.y,p.v).ias-p.director.speed)<2&&p.engineDamage===0,'Blackbird holds speed without overspeed damage');
+  runSteps(600);
+ }
+}
 aircraft='737';reset('free');setNavigationTarget({name:'Test',x:2000,z:5000});
 $('course').value='route';toggleDirector(true);runSteps(2400);check(p.hd>10&&p.hd<50,'turn '+p.hd);
 setNavigationTarget(null);reset('landing');$('course').value='final';toggleDirector(true);runSteps(3600);
@@ -62,9 +77,11 @@ check(playbackPose(tape.cursor).debris.length===p.debris.length,'recorded debris
 drawReplay(0);leaveReplay();check(wreck===JSON.stringify(p),'wreck restored');
 reset('free');toggleDirector();runSteps(7520);
 check(tape.count===901&&tapeAt(900).frame.log.time-tapeAt(0).frame.log.time>59.99,'60s buffer');
-const original=JSON.stringify(p);enterReplay();
+const airportBeforeReplay=p.director.airport;
+const flightState=()=>JSON.stringify(p,(key,value)=>key==='airport'&&value===airportBeforeReplay?value.code:value);
+const original=flightState();enterReplay();
 for(let i=0;i<4;i++){selectCamera(i);chooseFrame(120.5+i);drawReplay(0)}
-leaveReplay();check(original===JSON.stringify(p),'flight intact');
+leaveReplay();check(p.director.airport===airportBeforeReplay&&original===flightState(),'flight intact');
 enterReplay();drawReplay(0);
 
 leaveReplay();reset('free');$('conditions').value='Custom';$('wx0').value=270;$('wx1').value=20;setClimate();

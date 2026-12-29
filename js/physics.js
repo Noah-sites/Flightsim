@@ -13,6 +13,9 @@ function airData(h,v){
  const maxMachCAS=Math.sqrt(5*(Math.pow(1+limitQC/pressure,2/7)-1));
  return {ias,mach,density:pressure*288.15/T,maxTAS:sound*Math.min(MMO,maxMachCAS)};
 }
+function waveDrag(mach){
+ return fighter()||concorde()||blackbird()?.035*Math.exp(-Math.pow((mach-1.05)/.24,2)):0;
+}
 // Calibrated clean drag polar: peak L/D approximately 17 (737), 9 (F-16).
 function aeroPolar(){return blackbird()?{cd0:.012,k:.16,cl0:.12,slope:3.4,area:167,mass:55000,span:16.9}:hornet()?{cd0:.032,k:.105,cl0:.18,slope:4.5,area:46.5,mass:18500,span:13.6}:floatplane()?{cd0:.043,k:.065,cl0:.30,slope:4.8,area:23.2,mass:2000,span:14.6}:concorde()?{cd0:.014,k:.13,cl0:.12,slope:3.1,area:358.25,mass:135000,span:25.6}:fighter()?{cd0:.028,k:.11,cl0:.10,slope:4.1,area:27.87,mass:12000,span:9.96}:{cd0:.019,k:.0455,cl0:.24,slope:5.2,area:124.6,mass:65000,span:35.8}}
 function liftCoefficient(alpha,polar,stall=0){
@@ -63,15 +66,15 @@ const tuningByType={
 };
 function flightTuning(){return tuningByType[aircraft]}
 // Angular acceleration with aircraft-specific response and aerodynamic damping.
-// Solve steady descending flight in the same force model used by update().
-function trimLandingApproach(pathAngle=3){
+// Solve steady flight along the given descent angle using the flight force model.
+function trimSteadyFlight(pathAngle=3){
  const polar=aeroPolar(),gamma=-pathAngle*rad,air=airData(p.y,p.v),q=.5*1.225*air.density*p.v*p.v*polar.area/polar.mass;
  const cl0=blackbird()?.12:floatplane()?.30+p.flaps*.015:concorde()?.12:hornet()?.18+p.flaps*.012:fighter()?.10:.24+p.flaps*.018;
  const ge=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
- const dragFor=cl=>q*(polar.cd0+polar.k*cl*cl*ge+.012*p.flaps/10+(p.gear?.025:0)+((fighter()||concorde()||blackbird())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0));
+ const dragFor=cl=>q*(polar.cd0+polar.k*cl*cl*ge+.012*p.flaps/10+(p.gear?.025:0)+waveDrag(air.mach));
  const clFor=a=>clamp(cl0+polar.slope*a,-1.1,fighter()?1.65:1.65+p.flaps*.025);
  const thrustFor=a=>(dragFor(clFor(a))+9.81*Math.sin(gamma))/Math.cos(a);
- let lo=0,hi=18*rad;
+ let lo=blackbird()?-4*rad:0,hi=18*rad;
  for(let i=0;i<36;i++){const a=(lo+hi)/2;if(q*clFor(a)+thrustFor(a)*Math.sin(a)<9.81*Math.cos(gamma))lo=a;else hi=a}
  const alpha=(lo+hi)/2,thrustMax=blackbird()?5.5*Math.pow(air.density,.32):floatplane()?3.6*Math.pow(air.density,.55):concorde()?5.8*Math.pow(air.density,.32):fighter()?(hornet()?6.5:7.2)*Math.pow(air.density,.32):3.8*Math.pow(air.density,.35);
  const hd=p.hd*rad;
@@ -84,10 +87,10 @@ function startLandingGlide(){
  // Compensate for the shallower first few seconds so the approach still
  // intersects approximately the same touchdown area.
  p.y-=speed*duration*(Math.sin(3*rad)-Math.sin(initialAngle*rad))*.5;
- trimLandingApproach(initialAngle);
+ trimSteadyFlight(initialAngle);
  const pitch0=p.pitch,throttle0=p.th;
  const saved={velocity:p.velocity.slice(),travel:p.travel.slice(),vy:p.vy,aoa:p.aoa,g:p.g};
- trimLandingApproach(3);
+ trimSteadyFlight(3);
  const pitch3=p.pitch,throttle3=p.th;
  orient(p.hd,pitch0);Object.assign(p,saved);p.th=p.engine=throttle0;
  p.approachPitch=pitch3;
@@ -307,7 +310,7 @@ function update(dt,framePad){
   const thrustAcc=blackbird()?(effectivePower*5.5+(p.ab?clamp((p.engine-.85)/.15,0,1)*4*engineFactor:0))*Math.pow(air.density,.32):floatplane()?effectivePower*3.6*Math.pow(air.density,.55):concorde()?effectivePower*5.8*Math.pow(air.density,.32):fighter()?(effectivePower*(hornet()?6.5:7.2)+(p.ab?clamp((p.engine-.85)/.15,0,1)*(hornet()?4.6:5.8)*engineFactor:0))*Math.pow(air.density,.32):effectivePower*AIRLINER_TAKEOFF_THRUST*Math.pow(air.density,.35);
   const groundEffect=1-.55/(1+Math.pow(16*Math.max(0,p.y)/polar.span,2));
   const damageDrag=(1-wingHealth)*.12+Math.abs(wingEfficiency(-1)-wingEfficiency(1))*.025;
-  const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+damageDrag+((fighter()||concorde()||blackbird())?.035*Math.exp(-Math.pow((air.mach-1.05)/.24,2)):0);
+  const cd=polar.cd0+polar.k*cl*cl*groundEffect+.012*p.flaps/10+(p.gear?.025:0)+(p.spoilers?.07:0)+p.stallLevel*.16+damageDrag+waveDrag(air.mach);
   const overspeed=Math.max(0,p.v/air.maxTAS-1);
   const drag=q*wingArea/mass*(cd+Math.min(1,overspeed*overspeed*4));
   const lateralSpeed=dot(p.travel,p.right)*p.v;
