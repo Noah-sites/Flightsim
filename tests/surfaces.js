@@ -198,6 +198,34 @@ check(p.fleetGear===1,'gear remains down on the runway');
 aircraft='hornet';reset('carrierLaunch');
 const outerAileronHeight=()=>Math.max(...visible()
  .filter(f=>f.control==='aileron'&&f.wingSide===1).flatMap(f=>f.v.map(v=>v[1])));
+// The outer-hinged main doors must clear the tires whenever they are moving.
+for(let i=0;i<=100;i++){
+ p.fleetGear=i/100;
+ const mesh=gearMesh();
+ for(const leg of [0,2]){
+  const points=control=>mesh.filter(f=>f.control===control&&f.leg===leg).flatMap(f=>f.v);
+  const tires=points('tire'),door=points('gearDoor');
+  const nearestDoor=Math.min(...door.map(v=>Math.abs(v[0])));
+  check(door.length&&tires.every(v=>Math.abs(v[0])<nearestDoor-.02),'main door clears the tire throughout retraction');
+  if(i===19)check(tires.length&&tires.every(([x,y,z])=>Math.abs(x)>hornetMainBay.inner&&
+   Math.abs(x)<hornetMainBay.outer&&y>hornetMainBay.bottom&&y<-.20&&
+   z>hornetMainBay.rear&&z<hornetMainBay.front-.045),
+   'main tire parks inside the bay');
+ }
+}
+p.fleetGear=1;
+const hornetFlaps=aircraftMeshRegistry.hornet.surfaces.filter(s=>s.faces[0].control==='flap');
+const flapHinges=hornetFlaps.map(s=>s.faces.filter(f=>f.hingeCuff));
+for(const angle of [0,5,10,15,20,25,30]){
+ p.flapVisual=angle;
+ for(const [i,s] of hornetFlaps.entries()){
+  const live=movingControlFaces([s]).filter(f=>f.hingeCuff);
+  const distance=([x,y,z])=>Math.hypot(...cross([x-s.origin[0],y-s.origin[1],z-s.origin[2]],s.axis));
+  check(live.length&&live.every((face,j)=>face.v.every((v,k)=>Math.abs(distance(v)-distance(flapHinges[i][j].v[k]))<.001)),
+   'flap cuff stays centered on its hinge through deployment');
+ }
+}
+p.flapVisual=p.flaps;
 const unfolded=outerAileronHeight();
 const collisionSpan=()=>Math.max(...currentAirframeTriangles().flatMap(f=>f.v.map(v=>v[0])));
 const fullSpan=collisionSpan();

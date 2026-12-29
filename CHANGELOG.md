@@ -1,3 +1,8 @@
+## 0.19.5 — Super Hornet landing configuration
+
+- Shaped the twin nacelles and recessed center belly. Added inset main gear bays with contoured doors and forward-retracting main wheels.
+- Added hinge cuffs to the inboard trailing-edge flaps to cover the seam throughout extension.
+
 ## 0.19.4 — Super Hornet front profile
 
 - Rebuilt the F/A-18E intake lips and duct openings, blended the wing-root extensions into the inlet shoulders, and refined the radome and canopy transition.

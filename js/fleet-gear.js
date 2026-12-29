@@ -8,8 +8,8 @@ const fleetGearSpecs={
   nose:[0,4.00,-.56,.231,.089,[[0,0]]],mainFold:78,noseFold:93,seconds:2.6
  },
  hornet:{
-  main:[1.40,hornetSideZ(571),-.68,.362,.127,[[0,0]]],
-  nose:[0,hornetSideZ(397),-.47,.248,.079,[[-.112,0],[.112,0]]],mainFold:86,noseFold:87,seconds:3.1
+  main:[1.40,hornetSideZ(571),-.57,.362,.127,[[0,0]]],
+  nose:[0,hornetSideZ(397),-.47,.248,.079,[[-.112,0],[.112,0]]],mainFold:89,noseFold:87,seconds:3.1
  },
  concorde:{
   main:[3.86,-9.65,-.43,.559,.168,[[-.208,-.51],[.208,-.51],[-.208,.51],[.208,.51]]],
@@ -55,7 +55,15 @@ function buildFleetGear(id){
    }
   }
   const front=z+(id==='concorde'?1.22:.64),back=z-(side?.94:1.02);
-  const panels=side?[side]:[-1,1];
+  if(id==='hornet'&&side){
+   const {outer,inner,bottom,rear,front}=hornetMainBay,lip=.012,y=bottom+.002;
+   const f=[];
+   slab(f,[[side*(outer-lip),y,rear-.045+lip],[side*(inner+lip),y,rear-.045+lip],
+    [side*(inner+lip),y,front-.045-lip],[side*(outer-lip),y,front-.045-lip]],.020,
+    '#a4b6c1','#889ba9','#657784');
+   doors.push({leg:side+1,hinge:[side*(outer-lip),y,z],side,faces:modelTag(f,{control:'gearDoor',leg:side+1}),mainBay:true});
+  }
+  const panels=id==='hornet'&&side?[]:side?[side]:[-1,1];
   for(const h of panels){
    const hornetNose=id==='hornet'&&!side;
    const offset=side?.28:hornetNose?.24:.37,panelX=x+h*offset;
@@ -78,7 +86,7 @@ function fleetGearPose(model,only=null){
  const smooth=a=>a*a*(3-2*a);
  const doorTravel=clamp(Math.min(gear/.17,1-(gear-.81)/.31),0,1);
  if(only===null)for(const door of model.doors){
-  const angle=door.side*75*smooth(doorTravel);
+  const angle=door.side*(door.mainBay?102*smooth(clamp((gear-.025)/.15,0,1)):75*smooth(doorTravel));
   modelPushMoved(out,door.faces,modelRotation(door.hinge,[0,0,1],angle));
  }
  const extension=smooth(clamp((gear-.12)/.82,0,1));
@@ -87,7 +95,11 @@ function fleetGearPose(model,only=null){
   const leg=p.legs?.[i];
   if(only!==null&&only!==i||leg?.lost)return;
   const steer=!side&&p.ground?(p.deck?27*(p.surfaceCommands?.yaw||0):(p.noseSteer||0)):0;
-  const fold=side?(aircraft==='f16'?modelRotation(anchor,[1,0,0],(1-extension)*model.config.mainFold):
+  const hornetMain=hornet()&&side;
+  const mainTravel=smooth(clamp((gear-.19)/.69,0,1));
+  if(hornetMain&&gear<.19)return;
+  const fold=hornetMain?modelRotation(anchor,[1,0,0],-(1-mainTravel)*model.config.mainFold):
+   side?(aircraft==='f16'?modelRotation(anchor,[1,0,0],(1-extension)*model.config.mainFold):
    modelRotation(anchor,[0,0,1],-side*(1-extension)*model.config.mainFold)):
    modelRotation(anchor,[1,0,0],-(1-extension)*model.config.noseFold);
   const steerLeg=modelRotation(anchor,[0,1,0],steer);

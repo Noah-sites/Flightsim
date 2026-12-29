@@ -24,12 +24,12 @@ function modelSkinPoint(stations,z,azimuth,offset=0,power=1){
  const s=shape(Math.sin(azimuth)),c=shape(Math.cos(azimuth));
  return [(rx+offset)*c,y+((s>=0?upper:lower)+offset)*s,z];
 }
-function modelShell(dst,stations,paint,segments=24,power=1){
+function modelShell(dst,stations,paint,segments=24,power=1,shape=v=>v){
  for(let j=1;j<stations.length;j++)for(let i=0;i<segments;i++){
   const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments,z0=stations[j-1][0],z1=stations[j][0];
   const middle=Math.sin((a+b)/2);
   const color=typeof paint==='function'?paint(middle,(z0+z1)/2):paint[middle<-.25?1:0];
-  const point=(z,t)=>modelSkinPoint(stations,z,t,0,power);
+  const point=(z,t)=>shape(modelSkinPoint(stations,z,t,0,power));
   dst.push({v:[point(z0,a),point(z0,b),point(z1,b),point(z1,a)],color,winding:1});
  }
 }
@@ -49,14 +49,15 @@ function modelCanopy(dst,stations,paint=['#496977','#304956','#243944']){
    Math.abs(a[0]-b[0])<.045?'#56646b':paint[tone]);
  }
 }
-function modelDuct(dst,outer,inner,paint){
+function modelDuct(dst,outer,inner,paint,cutout=null,outerPaint=null){
  // Closed ring around a recessed intake. Every cross-section has matching order.
  const loft=sections=>{
   for(let j=1;j<sections.length;j++){
    const a=sections[j-1],b=sections[j];
    for(let i=0;i<a.length;i++){
     const k=(i+1)%a.length;
-    face(dst,[a[i],a[k],b[k],b[i]],sections===outer?paint[0]:j===1?paint[1]:paint[2]);
+    if(sections===outer&&cutout?.(j,i))continue;
+    face(dst,[a[i],a[k],b[k],b[i]],sections===outer?(outerPaint?.(j,i)??paint[0]):j===1?paint[1]:paint[2]);
    }
   }
  };
@@ -110,10 +111,15 @@ function fleetPanel(body,surfaces,stations,panels,paint,panelPaint,tag,side,vert
   const front=active.find(p=>p.leading)?.hinge??0,aft=active.find(p=>!p.leading)?.hinge??1;
   body.push(...modelTag(modelStrip(point,lo,hi,front,aft,paint,i===1||i===span.length-1),tag));
  }
- for(const {lo,hi,hinge,control,deflection,leading,pose} of panels){
+ for(const {lo,hi,hinge,control,deflection,leading,pose,seal} of panels){
   const axis=modelHinge(point,lo,hi,hinge);
   const front=leading?0:hinge+.002,end=leading?hinge-.002:1;
   const faces=modelPanel(point,span,lo,hi,front,end,panelPaint,{...tag,control});
+  if(seal){
+   const cuff=[];
+   modelRod(cuff,axis.origin,point(hi,hinge),seal[0],seal[1],panelPaint[2],10);
+   faces.push(...modelTag(cuff,{...tag,control,hingeCuff:true}));
+  }
   surfaces.push({...axis,deflection,faces,pose:pose?command=>pose(axis,command):undefined});
  }
  return point;
@@ -207,6 +213,13 @@ const hornetPlanZ=x=>fleetDimensions.hornet.nose-(530-x)/530*fleetDimensions.hor
 const hornetPlanX=y=>(223-y)/184*fleetDimensions.hornet.span/2;
 const hornetSideZ=x=>fleetDimensions.hornet.nose-(x-240)/522*fleetDimensions.hornet.length;
 const hornetFoldHinge=[hornetPlanX(93),.08,hornetPlanZ(229)];
+// This flat portion of the nacelle ring is shared by the bay opening and its door.
+const hornetMainBay={
+ rear:-3.49,front:-.63,center:1.18,width:.62,level:-.43,depth:.55,
+ get bottom(){return this.level-this.depth},
+ get outer(){return this.center+this.width*.85-.075},
+ get inner(){return this.center-this.width*.85-.075}
+};
 
 function buildSuperHornet(){
  const body=[],surfaces=[],collision=[],d=fleetDimensions.hornet;
@@ -221,7 +234,12 @@ function buildSuperHornet(){
  ].map(([x,edge,y,upper,lower])=>[hornetPlanZ(x),y,hornetPlanX(edge),upper,lower]);
  fuselage[0][0]=exhaustZ+.40;
  fuselage.at(-1)[2]=.006;
- modelShell(body,fuselage,(y,z)=>z>6.03?'#9baab6':y<-.3?'#99acb6':'#aebbc6',32,.77);
+ // Relieve the common lower shell between the two engine nacelles.
+ const belly=([x,y,z])=>{
+  const blend=clamp((1.07-z)/2.3,0,1)*clamp((-y-.10)/.5,0,1);
+  return [x,mix(y,-.30,blend),z];
+ };
+ modelShell(body,fuselage,(y,z)=>z>6.03?'#9baab6':y<-.3?'#99acb6':'#aebbc6',32,.77,belly);
  modelShell(collision,fuselage.filter((_,i)=>i%2===0||i===fuselage.length-1),fleetGray,10,.77);
  modelCanopy(body,[
   [330,.84,.08,.018],[347,.79,.39,.31],[369,.76,.46,.64],[390,.75,.44,.71],
@@ -248,7 +266,9 @@ function buildSuperHornet(){
   };
   const ductStations=[
    [exhaustX,exhaustZ+.53,exhaustY,.40,.40],
-   [1.00,-5.38,-.27,.51,.43],[1.16,-2.78,-.34,.63,.49],
+   [.94,-6.15,-.24,.53,.50],
+   [hornetMainBay.center,hornetMainBay.rear,hornetMainBay.level,hornetMainBay.width,hornetMainBay.depth],
+   [hornetMainBay.center,hornetMainBay.front,hornetMainBay.level,hornetMainBay.width,hornetMainBay.depth],
    [1.18,-.08,-.36,.62,.55],[1.17,1.37,-.34,.59,.57,.26]
   ];
   const outer=ductStations.map(intake);
@@ -256,7 +276,18 @@ function buildSuperHornet(){
    [1.17,1.38,-.34,.534,.511,.26],[1.17,.77,-.36,.527,.499,.16],
    [1.16,-.06,-.39,.51,.476],[1.16,-1.32,-.40,.47,.44]
   ].map(intake);
-  modelDuct(body,outer,inner,['#97aab7','#a9bac5','#344956']);
+  const {rear,front,inner:innerEdge,outer:outerEdge,bottom}=hornetMainBay;
+  modelDuct(body,outer,inner,['#97aab7','#a9bac5','#344956'],
+   (section,edge)=>section===3&&edge===(side>0?1:5),
+   (_section,edge)=>edge===(side>0?1:5)?'#889ba9':'#97aab7');
+  const bayCorners=[[side*innerEdge,bottom,rear-.045],[side*outerEdge,bottom,rear-.045],
+   [side*outerEdge,bottom,front-.045],[side*innerEdge,bottom,front-.045]];
+  const bayRoof=bayCorners.map(([x,,z])=>[x,-.20,z]);
+  for(let k=0;k<4;k++){
+   const next=(k+1)%4;
+   face(body,[bayCorners[k],bayCorners[next],bayRoof[next],bayRoof[k]],'#657784');
+  }
+  face(body,bayRoof,'#536674');
 
   const roots=[[230,157,.14],[267,167,.175],[293,168,.22],[321,174,.265],
    [349,184,.34],[373,194,.40],[400,206,.47],[423,211,.50]]
@@ -284,7 +315,7 @@ function buildSuperHornet(){
   }
   const wingTag={wingSide:side};
   const inPoint=fleetPanel(body,surfaces,innerWing,[fleetLeadingEdge(side,2.10,hinge-.04,.19,.60),
-   {lo:1.99,hi:hinge-.04,hinge:.63,control:'flap',deflection:{flap:-side*1.10,limit:37}}],
+   {lo:1.99,hi:hinge-.04,hinge:.63,control:'flap',seal:[.092,.061],deflection:{flap:-side*1.10,limit:37}}],
    fleetGray,fleetGrayPanel,wingTag,side);
   const tipTag={wingSide:side,foldTip:true};
   const rail=[];
@@ -316,8 +347,8 @@ function buildSuperHornet(){
    return [mouth+side*radius*Math.cos(a),exhaustY+radius*Math.sin(a),station];
   };
   const surround=k=>{
-   if(k<=14)return modelSkinPoint(fuselage,station,side>0?Math.PI/2-k*Math.PI/14:Math.PI/2+k*Math.PI/14,0,.77);
-   return [0,mix(-.72,.47,(k-14)/14),station];
+   if(k<=14)return belly(modelSkinPoint(fuselage,station,side>0?Math.PI/2-k*Math.PI/14:Math.PI/2+k*Math.PI/14,0,.77));
+   return [0,mix(-.30,.47,(k-14)/14),station];
   };
   for(let k=0;k<28;k++)face(body,[surround(k),surround(k+1),rim(k+1),rim(k)],k<14?'#92a4b1':'#738994');
  }
