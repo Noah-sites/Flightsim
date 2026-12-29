@@ -69,7 +69,7 @@ check(offRoute&&ops.guide?.distance<8,'Detect a missed turn and recapture the ce
 
 const departureError=taxi(map.departure);
 check(departureError<8&&!p.runwayExcursion,'Taxi to hold line without leaving pavement');
-check(jfkTakeoffClearance(map.runway).ready,'The guided hold still accepts a stopped aircraft');
+check(takeoffClearance(map.runway,map.holding).ready,'The guided hold still accepts a stopped aircraft');
 function placeAtHold(u,v,speed){
  const [x,,z]=airportWorld(map.runway,u,v);
  p.x=x;p.z=z;p.v=speed;
@@ -83,7 +83,7 @@ $('brake').click();keys.taxiBackup=true;
 step(1470);$('gateAction').click();
 check(ops.stage==='departure'&&$('gateHint').textContent.includes('Stop completely'),'Require a stop after backing behind the line');
 delete keys.taxiBackup;step(55);$('brake').click();
-check(jfkTakeoffClearance(map.runway).ready,'Backing up corrects a missed hold-short stop');
+check(takeoffClearance(map.runway,map.holding).ready,'Backing up corrects a missed hold-short stop');
 placeAtHold(123,112,3);
 $('gateAction').click();
 check(ops.stage==='departure'&&$('gateHint').textContent.includes('Stop completely'),'Moving aircraft gets a stop instruction');
@@ -159,4 +159,43 @@ for(const renderer of ['canvas','webgl']){
 }
 $('freeflight').click();
 check(!p.airportOps&&$('gateFlightControls').hidden,'Free flight clears gate workflows');
-return {gate:map.gate.id,runway:runwayName(map.runway),initialExit:first,reassignedExit:late,parked:true};
+const entries=[];
+for(const airport of airports){
+ selectedAirport=airport.id;
+ $('runwayEntry').click();
+ const {map:entry}=p.airportOps;
+ const name=runwayName(entry.runway);
+ check(entry.airport===airport&&airportPaved(p.x,p.z),'Runway-entry spawn is on pavement at '+airport.code);
+ check($('gateHint').textContent.includes('ready to request'),'Stop accepted at '+airport.code);
+ p.v=2;$('gateAction').click();
+ check(p.airportOps.stage==='departure'&&$('gateHint').textContent.includes('Stop completely'),'Stop required at '+airport.code);
+ p.v=0;
+ const [x,,z]=airportWorld(entry.runway,entry.holding.side*(entry.holding.line+2),entry.holding.station);
+ const saved=[p.x,p.z];p.x=x;p.z=z;$('gateAction').click();
+ check(p.airportOps.stage==='departure'&&$('gateHint').textContent.includes('Return behind'),'Nose crossing rejected at '+airport.code);
+ [p.x,p.z]=saved;$('gateAction').click();
+ check(p.airportOps.stage==='lineup'&&$('gateTask').textContent.includes(name),'Cleared on assigned runway at '+airport.code);
+ check(sampleGroundPath(entry.line.points,2).every(([x,z])=>airportPaved(x,z)||airportAt(x,z)),'Lineup path paved at '+airport.code);
+ entries.push(airport.code);
+}
+
+$('aircraftSelect').value='hornet';
+$('aircraftSelect').dispatchEvent(new Event('change'));
+$('gatePower').value='ready';
+ops=startGate('gateDeparture');
+check(aircraft==='hornet'&&ops.stage==='atGate','Hornet gate start retains selected aircraft');
+$('gateAction').click();step(4000);sync();
+check(ops.stage==='departure'&&p.ground,'Hornet completes pushback');
+check(taxi(ops.map.departure)<8&&!p.runwayExcursion,'Hornet taxis from gate to the hold line');
+$('gateAction').click();
+check(ops.stage==='lineup','Hornet requests clearance from the hold line');
+taxi(ops.route);
+check(takeoffAligned()&&!p.runwayExcursion,'Hornet lines up');
+$('brake').click();throttle(1);
+for(let i=0;i<12000&&p.y<55;i++){
+ input.pitch=p.ground?.85:clamp((12-p.pitch)*.16-p.pitchRate*.08,-.3,.45);
+ step();
+}
+sync();
+check(ops.stage==='flight'&&p.y>=55&&$('gateFlightControls').hidden,'Hornet takes off and clears taxi HUD');
+return {gate:map.gate.id,runway:runwayName(map.runway),initialExit:first,reassignedExit:late,parked:true,entries,hornetDeparture:true};

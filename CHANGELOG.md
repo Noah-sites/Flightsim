@@ -1,3 +1,8 @@
+## 0.19.7 — Taxi and runway entry
+
+- Added runway-entry practice at the selected airport, with marked holding areas, runway-specific clearance guidance and a lineup route.
+- Enabled the F/A-18E in JFK gate operations and adjusted low-speed steering for short-wheelbase aircraft, including while backing up.
+
 ## 0.19.6 — Blackbird cruise guidance
 
 - Start the SR-71 in trimmed level flight inside its indicated-speed and Mach limits.

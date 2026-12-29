@@ -22,7 +22,8 @@ function rotateLocal(pitch,roll,yaw){
  p.forward=unit(f);p.right=unit(cross(u,p.forward));p.up=cross(p.forward,p.right);attitude();
 }
 function reset(m=mode){
- const gateScenario=airportOpsModes[m]&&aircraft==='737'&&selectedAirport==='jfk'?m:null;
+ const gateScenario=(m==='runwayEntry'&&supportsRunwayEntry()||
+  (m==='gate'||m==='taxiArrival')&&supportsJfkGate()&&selectedAirport==='jfk')?m:null;
  if(airportOpsModes[m])m=gateScenario?airportOpsModes[m]:'free';
  if(p?.log)saveReport();
  bellySupportFlight=null;bellySupportVertices=[];

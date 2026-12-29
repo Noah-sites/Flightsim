@@ -154,7 +154,9 @@ function nosewheelSteering(dt,command,surface){
  const tiller=1-terrainSmooth((v-8)/17);
  const contact=legs[1].lost?0:1-terrainSmooth((p.pitch-1.5)/5);
  const grip=(surface.type==='asphalt'?1:surface.type==='grass'?.60:.51)*(surface.wet?.72:1);
- const target=clamp(command*settings.yaw,-1,1)*mix(9,44,tiller)*contact;
+ // Shorter wheelbases need less steering deflection for a usable taxi radius.
+ const taxiAngle=Math.min(44,Math.atan(wheelbase/(speed<0?8:9))*180/Math.PI);
+ const target=clamp(command*settings.yaw,-1,1)*mix(9,taxiAngle,tiller)*contact;
  const current=p.noseSteer||0;
  p.noseSteer=current+clamp(target-current,-dt*100,dt*100);
  const yaw=speed*Math.tan(p.noseSteer*rad)/wheelbase/rad;
