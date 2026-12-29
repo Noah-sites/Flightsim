@@ -8,8 +8,8 @@ const fleetGearSpecs={
   nose:[0,4.00,-.56,.231,.089,[[0,0]]],mainFold:78,noseFold:93,seconds:2.6
  },
  hornet:{
-  main:[1.45,-1.90,-.68,.362,.127,[[0,0]]],
-  nose:[0,5.00,-.52,.248,.079,[[-.112,0],[.112,0]]],mainFold:86,noseFold:87,seconds:3.1
+  main:[1.40,hornetSideZ(571),-.68,.362,.127,[[0,0]]],
+  nose:[0,hornetSideZ(397),-.47,.248,.079,[[-.112,0],[.112,0]]],mainFold:86,noseFold:87,seconds:3.1
  },
  concorde:{
   main:[3.86,-9.65,-.43,.559,.168,[[-.208,-.51],[.208,-.51],[-.208,.51],[.208,.51]]],
@@ -57,8 +57,10 @@ function buildFleetGear(id){
   const front=z+(id==='concorde'?1.22:.64),back=z-(side?.94:1.02);
   const panels=side?[side]:[-1,1];
   for(const h of panels){
-   const offset=side?.28:.37,panelX=x+h*offset,y=pivotY-(side?.015:.09);
-   const width=side?offset*2:.347;
+   const hornetNose=id==='hornet'&&!side;
+   const offset=side?.28:hornetNose?.24:.37,panelX=x+h*offset;
+   const y=hornetNose?-.31:pivotY-(side?.015:.09);
+   const width=side?offset*2:offset-.023;
    const f=[];
    slab(f,[[panelX,y,back-.03],[panelX-h*width,y-.09,back+.09],
     [panelX-h*width,y-.08,front],[panelX,y,front+.03]],.041,
@@ -106,13 +108,15 @@ function fleetGearPose(model,only=null){
  if(hornet()&&only===null&&p.deck&&extension>.98){
   const link=[];
   const angle=clamp(p.deck.catapult?1:.24,0,1);
-  modelRod(link,[0,-1.63,5.01],[0,-1.63-.54*angle,5.70],.045,.053,'#728691',8);
+  const z=model.config.nose[1];
+  modelRod(link,[0,-1.63,z],[0,-1.63-.54*angle,z+.69],.045,.053,'#728691',8);
   out.push(...modelTag(link,{control:'launchBar'}));
  }
  return out;
 }
 function hornetWingTransform(side,fraction){
- return modelRotation([side*fleetDimensions.hornet.foldX,.10,-1.21],[0,0,1],side*83*fraction);
+ const [x,y,z]=hornetFoldHinge;
+ return modelRotation([side*x,y,z],[0,0,1],side*83*fraction);
 }
 function hornetCanFly(){return !p.wingsFolded&&(p.fleetFold||0)<.03}
 function posedFleetFaces(faces){

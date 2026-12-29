@@ -1,3 +1,8 @@
+## 0.19.3 — Super Hornet reference rebuild
+
+- Rebuilt the F/A-18E outline from aligned top and side drawings at published dimensions. Used an underside photo to shape the intake lips, belly and twin exhaust surrounds.
+- Repositioned the wing fold, control surfaces and landing gear to match the new exterior geometry.
+
 ## 0.19.2 — Super Hornet exterior
 
 - Reshaped the intakes and wing roots, aft fuselage, flight surfaces, canopy, and landing gear details.

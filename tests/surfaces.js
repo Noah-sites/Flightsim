@@ -196,14 +196,16 @@ check(Math.abs(coordinate(visible(),'speedbrake',0,1)-brakeLight)>.025,'speed br
 check(p.fleetGear===1,'gear remains down on the runway');
 
 aircraft='hornet';reset('carrierLaunch');
-const unfolded=coordinate(visible(),'aileron',1,1);
+const outerAileronHeight=()=>Math.max(...visible()
+ .filter(f=>f.control==='aileron'&&f.wingSide===1).flatMap(f=>f.v.map(v=>v[1])));
+const unfolded=outerAileronHeight();
 const collisionSpan=()=>Math.max(...currentAirframeTriangles().flatMap(f=>f.v.map(v=>v[0])));
 const fullSpan=collisionSpan();
 toggleWingFold();runSteps(100,false);
 check(p.fleetFold>.44&&p.fleetFold<.56&&p.deck,'wingtip folds progressively on the carrier');
 check(collisionSpan()<fullSpan-.4,'collision tip follows the animated hinge');
 runSteps(121,false);
-check(coordinate(visible(),'aileron',1,1)>unfolded+.7,'aileron follows the folding wingtip');
+check(outerAileronHeight()>unfolded+1.6,'aileron follows the folding wingtip');
 toggleWingFold();runSteps(227,false);check(hornetCanFly(),'the tips unlock after extending');
 const hookUp=coordinate(visible(),'hook',1);
 toggleHook();runSteps(75,false);
