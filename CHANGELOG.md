@@ -1,3 +1,7 @@
+## 0.19.4 — Super Hornet front profile
+
+- Rebuilt the F/A-18E intake lips and duct openings, blended the wing-root extensions into the inlet shoulders, and refined the radome and canopy transition.
+
 ## 0.19.3 — Super Hornet reference rebuild
 
 - Rebuilt the F/A-18E outline from aligned top and side drawings at published dimensions. Used an underside photo to shape the intake lips, belly and twin exhaust surrounds.
