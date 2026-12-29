@@ -203,27 +203,36 @@ function buildFalcon(){
 
 function buildSuperHornet(){
  const body=[],surfaces=[],collision=[],d=fleetDimensions.hornet,tail=d.nose-d.length;
- const fuselage=[[tail,-.10,.80,.59,.62],[-8.05,-.06,1.43,.68,.72],[-6.26,-.03,1.73,.82,.92],
+ const fuselage=[[tail+.41,-.10,1.37,.57,.62],[-8.05,-.06,1.52,.68,.72],[-6.26,-.03,1.73,.82,.92],
   [-3.90,-.025,1.88,.87,.99],[-1.14,-.018,1.75,.94,.95],[1.22,.025,1.17,.97,.72],
-  [2.93,.09,.85,.84,.67],[4.62,.17,.724,.66,.57],[6.03,.19,.57,.48,.46],
+  [2.93,.09,.89,.78,.72],[4.62,.17,.724,.66,.57],[6.03,.19,.61,.50,.49],
   [7.43,.20,.374,.32,.31],[8.58,.21,.14,.12,.13],[d.nose,.20,.008,.009,.009]];
  modelShell(body,fuselage,(y,z)=>z>6.03?'#9baab6':y<-.3?'#99acb6':'#aebbc6',28,.77);
  modelShell(collision,fuselage.filter((_,i)=>i%2===0||i===fuselage.length-1),fleetGray,8,.77);
- modelCanopy(body,[[.51,.84,.25,.04],[1.04,.90,.46,.245],[2.12,.865,.62,.46],[3.25,.84,.618,.43],
-  [3.95,.797,.526,.32],[3.98,.792,.516,.314],[4.47,.757,.441,.21],[5.01,.702,.31,.105],[5.49,.644,.105,.02]]);
+ modelCanopy(body,[[.51,.84,.25,.04],[1.04,.90,.46,.245],[2.12,.865,.60,.61],[3.25,.84,.57,.55],
+  [3.95,.797,.50,.39],[3.98,.792,.495,.38],[4.47,.757,.441,.21],[5.01,.702,.31,.105],[5.49,.644,.105,.02]]);
  const hinge=d.foldX,tip=d.span/2;
- const innerWing=[[1.18,.18,2.34,-5.02,.30],[2.39,.15,.98,-4.62,.34],
-  [3.30,.13,-.05,-4.40,.29],[hinge,.10,-1.21,-4.02,.215]];
- const outerWing=[[hinge,.10,-1.21,-4.02,.215],[5.3,.07,-1.63,-3.90,.169],[tip,.002,-2.67,-3.54,.087]];
+ const innerWing=[[1.18,.18,2.34,-5.02,.30],[2.39,.15,1.31,-4.90,.34],
+  [3.30,.13,.10,-4.58,.29],[hinge,.10,-1.21,-4.02,.215]];
+ const outerWing=[[hinge,.10,-1.21,-4.02,.215],[5.3,.07,-1.62,-4.00,.169],[tip,.002,-2.67,-3.54,.087]];
  for(const side of [-1,1]){
-  const x=side*1.32;
-  const intake=(station,y,w,h)=>modelOctagon(x,y,station,w,h,side*.145);
-  modelDuct(body,[intake(-3.19,-.53,.63,.47),intake(-.95,-.52,.76,.55),intake(1.48,-.42,.71,.56),
-   intake(2.55,-.40,.62,.523)],
-   [intake(2.52,-.401,.527,.423),intake(1.37,-.48,.55,.44),intake(.22,-.53,.55,.40)],
-   ['#92a5b2','#acbec9','#435965']);
-  const lex=[[side*.70,.23,4.64],[side*1.26,.29,2.31],[side*2.68,.23,.69],[side*2.29,.13,-1.14],[side*.66,.18,-.55]];
-  slab(body,lex,.15,'#9eafbc','#859ca9','#8fa5b3');
+  const intake=(x,z,y,w,h)=>modelOctagon(side*x,y,z,w,h,side*.16);
+  modelDuct(body,[intake(1.23,-4.08,-.43,.66,.51),intake(1.33,-1.02,-.44,.82,.61),
+   intake(1.37,1.36,-.40,.79,.64),intake(1.39,2.55,-.43,.73,.58)],
+   [intake(1.39,2.53,-.43,.644,.49),intake(1.37,1.49,-.49,.64,.47),intake(1.31,.23,-.54,.60,.41)],
+   ['#97aab7','#b1c1cc','#3c505c']);
+  const roots=[[-2.30,2.45,.13],[-.32,2.70,.19],[1.12,2.33,.20],[2.55,1.96,.16],
+   [3.37,1.35,.15],[4.53,.71,.23]];
+  const crown=([z,x,y])=>{
+   const pt=modelSkinPoint(fuselage,z,side>0?.38:Math.PI-.38,0,.77);
+   return [pt,[side*mix(Math.abs(pt[0]),x,.53),mix(pt[1],y,.5)+.065,z],[side*x,y,z]];
+  };
+  for(let i=1;i<roots.length;i++){
+   const a=crown(roots[i-1]),b=crown(roots[i]);
+   for(let k=0;k<2;k++)face(body,[a[k],a[k+1],b[k+1],b[k]],fleetGray[0]);
+   const lower=(v,z)=>[side*Math.min(Math.abs(v[0]),1.80),v[1]-.22,z];
+   face(body,[a[2],lower(a[2],a[2][2]),lower(b[2],b[2][2]),b[2]],'#8399a8');
+  }
   const wingTag={wingSide:side};
   const inPoint=fleetPanel(body,surfaces,innerWing,[fleetLeadingEdge(side,1.69,4.695,.19,.60),
    {lo:1.81,hi:4.662,hinge:.632,control:'flap',deflection:{flap:-side*1.10,limit:37}}],
@@ -234,24 +243,28 @@ function buildSuperHornet(){
    fleetGray,fleetGrayPanel,tipTag,side);
   const section=(point,a,b,tag)=>({v:[point(a,0),point(b,0),point(b,1),point(a,1)],...tag});
   collision.push(section(inPoint,1.18,hinge,wingTag),section(outPoint,hinge,tip,tipTag));
-  const stab=[[.90,.18,-5.12,-8.80,.20],[2.19,.14,-5.91,-8.75,.176],[3.44,.05,-6.94,-8.43,.092]];
+  const stab=[[.90,.18,-5.12,-8.80,.20],[2.19,.14,-5.85,-8.84,.176],[3.44,.05,-6.77,-8.48,.092]];
   fleetStabilator(surfaces,side,stab,26,9);
   const st=modelFoil(stab,side);
   collision.push(section(st,.9,3.44,{tailSection:side<0?'left':'right'}));
   const top=d.height-profiles.hornet.height;
   const fin=[[.43,side*1.37,-4.78,-8.67,.275],[.78,side*1.48,-5.26,-8.68,.25],
-   [1.60,side*1.88,-6.04,-8.60,.20],[top,side*2.31,-7.02,-8.47,.12]];
+   [1.60,side*1.88,-6.00,-8.57,.20],[top,side*2.31,-7.02,-8.47,.12]];
   const finPoint=fleetFin(body,surfaces,fin,[{lo:.64,hi:top-.13,hinge:.692,control:'rudder',
    deflection:{rudder:-29,split:-side*22}}],fleetGray,fleetGrayPanel);
   collision.push(section(finPoint,.43,top,{tailSection:'fin'}));
-  const nozzleX=side*.76;
-  tube(body,[[nozzleX,-.16,tail+.43,.55,.55],[nozzleX,-.13,tail+1.18,.64,.63],
-   [nozzleX,-.10,tail+2.30,.73,.68]],24,'#8496a2');
-  body.push(...modelNozzleRing(nozzleX,-.16,tail+.43,tail+.38,.55,.49));
-
+  // Each half of the aft bulkhead joins the common skin to its own nozzle lip.
+  const mouth=side*.76,station=tail+.41;
+  const rim=k=>{
+   const a=Math.PI/2-2*Math.PI*k/28;
+   return [mouth+side*.49*Math.cos(a),-.16+.49*Math.sin(a),tail+.40];
+  };
+  const surround=k=>{
+   if(k<=14)return modelSkinPoint(fuselage,station,side>0?Math.PI/2-k*Math.PI/14:Math.PI/2+k*Math.PI/14,0,.77);
+   return [0,mix(-.72,.47,(k-14)/14),station];
+  };
+  for(let k=0;k<28;k++)face(body,[surround(k),surround(k+1),rim(k+1),rim(k)],k<14?'#92a4b1':'#738994');
  }
- // Close the center spine behind the nozzles without covering either exhaust.
- disc(body,0,-.10,tail+.44,.33,.42,'#687e8a',24);
  const hook=[];
  modelRod(hook,[0,-.71,-6.56],[0,-.92,-8.96],.070,.058,'#a4b4bf',8);
  for(let i=0;i<5;i++){

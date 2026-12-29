@@ -1,3 +1,7 @@
+## 0.19.2 — Super Hornet exterior
+
+- Reshaped the intakes and wing roots, aft fuselage, flight surfaces, canopy, and landing gear details.
+
 ## 0.19.1 — Aircraft fit and articulation
 
 - Refined F-16 gear mounts, Super Hornet exhaust surrounds, 737 main gear stowage, SR-71 elevon incidence and Concorde elevon articulation.

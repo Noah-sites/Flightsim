@@ -30,6 +30,15 @@ function buildFleetGear(id){
   modelRod(strut,ankle,[x,axle,z],.066*size,.062*size,'#d0dbe0',10);
   modelRod(strut,[x+(side||1)*.23*size,pivotY+.03,z+.53*size],[x,axle+.32*size,z],.046*size,.063*size,steel,8);
   modelRod(strut,[x,axle+.56*size,z-.17*size],[x,axle+.26*size,z+.065*size],.053*size,.038*size,'#91a7b4',8);
+  if(id==='hornet'){
+   modelRod(strut,[x,pivotY+.14,z-.34*size],[x+side*.19,axle+.45,z+.12],.058,.077,steel,8);
+   modelRod(strut,[x+side*.24,pivotY+.08,z+.49],[x,axle+.23,z+.06],.045,.058,'#c2d2da',8);
+   const y=pivotY-.07;
+   const lip=[];
+   slab(lip,[[x-.22,y,z-.39],[x+.22,y,z-.39],[x+.26,y,z+.46],[x-.26,y,z+.46]],
+    .045,'#859ba9','#58707f','#9aaebb');
+   strut.push(...lip);
+  }
   const maxX=Math.max(...pattern.map(([dx])=>Math.abs(dx)))+width*.6;
   const maxZ=Math.max(...pattern.map(([,dz])=>Math.abs(dz)));
   for(const dz of new Set(pattern.map(([,v])=>v))){
