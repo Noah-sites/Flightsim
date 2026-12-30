@@ -32,23 +32,58 @@ function jfkTaxiClear(airport,x,z){
 }
 
 function jfkTaxiRoute(airport,start,end,runway,goal){
- const step=16,key=(x,z)=>x+','+z;
+ const step=runway.index===3?8:16,key=(x,z)=>x+','+z;
+ const marks=airportTaxiRoutes(airport).filter(route=>!route.name.startsWith('Gate '))
+  .flatMap(route=>sampleGroundPath(roundedTaxiPath(route.points),6))
+  .map(([x,z])=>[x+airport.x,z+airport.z]);
+ const grid=new Map(),cell=32;
+ for(const point of marks){
+  const id=key(Math.floor(point[0]/cell),Math.floor(point[1]/cell));
+  if(!grid.has(id))grid.set(id,[]);
+  grid.get(id).push(point);
+ }
+ const paintDistance=new Map();
+ const distanceToPaint=(x,z)=>{
+  const id=key(x,z);
+  if(paintDistance.has(id))return paintDistance.get(id);
+  const cx=Math.floor(x/cell),cz=Math.floor(z/cell);
+  let best=35;
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [u,v] of grid.get(key(cx+i,cz+j))??[]){
+   best=Math.min(best,Math.hypot(u-x,v-z));
+  }
+  paintDistance.set(id,best);return best;
+ };
+ const crossings=airportRunways(airport).filter(r=>r.index!==runway.index);
  const pavement=new Map();
  const clear=([x,z])=>{
   const id=key(x,z);
   if(!pavement.has(id)){
    const [u,v]=airportLocal(runway,x,z);
-   pavement.set(id,!(Math.abs(u)<runway.width/2+3&&v>0&&v<runway.length)&&jfkTaxiClear(airport,x,z));
+   const onAssigned=Math.abs(u)<runway.width/2+3&&v>0&&v<runway.length;
+   const onOther=crossings.some(r=>{
+    const [side,along]=airportLocal(r,x,z);
+    return Math.abs(side)<r.width/2&&along>0&&along<r.length;
+   });
+   pavement.set(id,!onAssigned&&jfkTaxiClear(airport,x,z)&&(!onOther||distanceToPaint(x,z)<=11));
   }
   return pavement.get(id);
  };
- const edgeClear=(a,b)=>[.25,.5,.75,1].every(t=>clear([mix(a[0],b[0],t),mix(a[1],b[1],t)]));
+ const edgeClear=(a,b)=>[1,.5,.25,.75].every(t=>clear([mix(a[0],b[0],t),mix(a[1],b[1],t)]));
  const open=[],seen=new Map();
  const estimate=point=>Math.hypot(point[0]-end[0],point[1]-end[1]);
  const add=(point,cost,parent)=>{
   const id=key(...point);
   if(seen.has(id)&&seen.get(id)<=cost)return;
-  seen.set(id,cost);open.push({point,cost,parent,score:cost+estimate(point)});
+  seen.set(id,cost);
+  const node={point,cost,parent,score:cost+estimate(point)*1.45};
+  let index=open.length;
+  open.push(node);
+  while(index>0){
+   const parent=(index-1)>>1;
+   if(open[parent].score<=node.score)break;
+   open[index]=open[parent];index=parent;
+  }
+  open[index]=node;
  };
  const gx=Math.round(start[0]/step)*step,gz=Math.round(start[1]/step)*step;
  for(const dx of [-step,0,step])for(const dz of [-step,0,step]){
@@ -56,8 +91,17 @@ function jfkTaxiRoute(airport,start,end,runway,goal){
   if(edgeClear(start,point))add(point,Math.hypot(point[0]-start[0],point[1]-start[1]),null);
  }
  while(open.length){
-  open.sort((a,b)=>b.score-a.score);
-  const node=open.pop();
+  const node=open[0],last=open.pop();
+  if(open.length){
+   let index=0;
+   while(index*2+1<open.length){
+    let child=index*2+1;
+    if(child+1<open.length&&open[child+1].score<open[child].score)child++;
+    if(open[child].score>=last.score)break;
+    open[index]=open[child];index=child;
+   }
+   open[index]=last;
+  }
   if(node.cost!==seen.get(key(...node.point)))continue;
   if(estimate(node.point)<step*1.6&&edgeClear(node.point,end)){
    const points=[end];
@@ -66,7 +110,8 @@ function jfkTaxiRoute(airport,start,end,runway,goal){
   }
   for(const dx of [-step,0,step])for(const dz of [-step,0,step]){
    if(!dx&&!dz)continue;
-   const point=[node.point[0]+dx,node.point[1]+dz],cost=node.cost+Math.hypot(dx,dz);
+   const point=[node.point[0]+dx,node.point[1]+dz];
+   const cost=node.cost+Math.hypot(dx,dz)*(1+.022*distanceToPaint(...point));
    if(cost<(seen.get(key(...point))??Infinity)&&edgeClear(node.point,point))add(point,cost,node);
   }
  }
@@ -113,7 +158,7 @@ function buildJfkDeparture(gate,runway,plane=aircraft){
  const side=airportAirside.jfk.sides[original.index]*(original.hd===runway.hd?1:-1);
  const station=75;
  const point=(u,v)=>{const [x,,z]=airportWorld(runway,u,v);return [x,z]};
- const line=runway.width/2+34;
+ const line=airportHoldOffset(runway);
  const bounds=[[line,station-19],[line+65,station-19],[line+65,station+19],[line,station+19]]
   .map(([u,v])=>[u*side,v]);
  if(side<0)bounds.reverse();
@@ -215,7 +260,15 @@ function routeArrivalToStand(o,route){
    return Math.abs(u)<r.width/2+4&&v>=0&&v<=r.length;
   });
   if(!runway||o.clearedCrossings?.includes(runway))continue;
-  const stop=d-32,point=airportOpsRoutePoint(route,stop);
+  let stop=d-32;
+  if(o.departing&&map.airport.style==='jfk'){
+   // Walk back to the painted clearance boundary, measured across the runway.
+   for(stop=d;stop>0;stop=Math.max(0,stop-2)){
+    const [u]=airportLocal(runway,...airportOpsRoutePoint(route,stop));
+    if(Math.abs(u)>=airportHoldOffset(runway))break;
+   }
+  }
+  const point=airportOpsRoutePoint(route,stop);
   const approach=route.points.filter((_,i)=>route.lengthAt[i]<stop).concat([point]);
   o.crossing={runway,point,route:makeAirportOpsRoute([point,...route.points.filter((_,i)=>route.lengthAt[i]>stop)],route.goal)};
   airportOpsSet('crossing',makeAirportOpsRoute(approach,'Hold short · '+runwayName(runway)));

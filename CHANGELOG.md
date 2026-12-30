@@ -1,3 +1,8 @@
+## 0.19.20 — JFK taxiway repairs
+
+- Rerouted B, C, and D clear of terminal footprints and added gate lead-in connections.
+- Aligned the clearance boundary with the painted hold line and made gate routes favor marked pavement and crossings.
+
 ## 0.19.19 — Curved pushback guides
 
 - Added gate-specific pushback turns and a final nose-heading marker. Stands without a clear turn keep a straight guide.

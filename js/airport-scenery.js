@@ -30,7 +30,7 @@ function airportCampus(a){
 // Airside routes and their width are shared by the paint, chart and surface queries.
 const airportAirside={
  jfk:{sides:[1,-1,1,1],aprons:[[1840,850,660,500],[1980,1370,820,495],[2080,1870,795,620]],
-  routes:[[[1940,920],[2050,745],[2360,745],[2520,755]],[[1900,1280],[2040,1335],[2450,1335],[2740,1420],[2770,1830],[2730,2250],[2580,2470],[2260,2470]],[[2070,1280],[2150,1490],[2110,1800],[2200,1940],[2590,1930],[2770,1810]],[[2520,755],[2650,1060],[2740,1420]],[[2380,746.25],[2394,798],[2400,873],[2400,1420]]],
+  routes:[[[1940,920],[2050,745],[2360,745],[2520,755]],[[1900,1280],[2040,1335],[2450,1335],[2545,1310],[2550,1480],[2800,1500],[2800,1810],[2730,2220],[2525,2260],[2525,2470],[2260,2470]],[[2070,1280],[2055,1530],[2055,1720],[2110,1800],[2200,1940],[2590,1930],[2800,1810]],[[2520,755],[2650,1060],[2545,1310]],[[2380,746.25],[2394,798],[2400,873],[2400,1420]]],
   links:[[0,1740,0,0],[1,1540,0,-1],[2,2210,0,0],[3,2320,0,0]]},
  lhr:{sides:[1,-1],aprons:[[485,-1140,1030,660],[1700,-1090,1070,652],[2700,-1242,460,430]],
   routes:[[[530,-1165],[640,-1050],[900,-977],[1460,-975],[1675,-940],[1810,-945],[2500,-936],[2770,-974],[3060,-1070]],[[530,-1165],[470,-845],[500,-625],[690,-545],[1540,-535],[1860,-545],[2650,-555],[2970,-660],[3060,-1070]],[[1640,-940],[1630,-680],[1540,-535]],[[2450,-940],[2690,-1140],[3010,-1180]]],
@@ -72,6 +72,7 @@ const jfkDepartureHold={
  line:68,
  outline:[[68,58],[101,58],[146,100],[146,122],[128,137],[68,98]]
 };
+const airportHoldOffset=runway=>runway.width/2+45;
 function airportDepartureHold(airport){
  if(airport.style==='jfk')return {...jfkDepartureHold,side:1,station:75,spawn:[96,85]};
  const runway=airportRunways(airport)[0],half=runway.width/2;
@@ -98,6 +99,23 @@ function airportTaxiRoutes(a){
  if(a.taxiRoutes)return a.taxiRoutes;
  const plan=airportAirside[a.style],runways=airportRunways(a);
  const routes=plan.routes.map((points,i)=>({points,width:27,name:String.fromCharCode(65+i)}));
+ if(a.style==='jfk'){
+  // Tie gate lead-in paint into the revised apron centerlines.
+  const leads={
+   G11:[[2242,1513],[2195,1485],[2059,1460]],
+   G12:[[2304,1513],[2345,1450],[2400,1420]],
+   G13:[[2366,1513],[2400,1420]],
+   G14:[[2600,1660],[2725,1695],[2800,1730]],
+   B22:[[2150,1247],[2070,1280]],
+   B23:[[2222,1247],[2222,1335]],
+   B24:[[2294,1247],[2294,1335]],
+   T41:[[2470,1893],[2470,1933]],
+   T42:[[2534,1893],[2534,1931]],
+   T43:[[2598,1893],[2605,1921]],
+   T48:[[2490,2206],[2525,2240],[2525,2260]]
+  };
+  for(const [gate,points] of Object.entries(leads))routes.push({points,width:12,name:'Gate '+gate});
+ }
  for(const [i,r] of runways.entries()){
   const side=plan.sides[i],offset=side*(r.width/2+104);
   const points=[relativeAirfieldPoint(a,r,offset,35),relativeAirfieldPoint(a,r,offset,r.length-35)];
@@ -176,7 +194,7 @@ function airfieldPavement(a){
   ribbon(path,route.width,.11,'#626a6b',true);
   ribbon(path,.62,.19,'#f5c651');
   if(!route.hold)continue;
-  const [r,side,z]=route.hold,u=side*(r.width/2+45);
+  const [r,side,z]=route.hold,u=side*airportHoldOffset(r);
   if(a.style==='jfk'&&r===airportRunways(a)[0]&&z===75)continue;
   for(const k of [-1.7,-.6])rect(r,u+side*k,z-11,.34,22,.215,'#f2c553');
   for(const k of [.6,1.7])for(let j=-10;j<11;j+=3)rect(r,u+side*k,z+j,.34,1.8,.215,'#f2c553');
