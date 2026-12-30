@@ -1,3 +1,7 @@
+## 0.19.19 — Curved pushback guides
+
+- Added gate-specific pushback turns and a final nose-heading marker. Stands without a clear turn keep a straight guide.
+
 ## 0.19.18 — Pushback guidance
 
 - Added a cyan pushback lane, direction arrows, a gold stop marker, and distance feedback.

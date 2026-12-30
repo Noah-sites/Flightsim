@@ -73,7 +73,41 @@ function jfkTaxiRoute(airport,start,end,runway,goal){
  return null;
 }
 
-function buildJfkDeparture(gate,runway){
+function buildPushbackGuide(airport,gate,start,hold,plane){
+ const [nose,main]=tugGearStations(plane);
+ const large=plane==='737';
+ const span=large?boeing737Dimensions.span:fleetDimensions[plane].span;
+ const tail=large?boeing737Dimensions.tail:-fleetDimensions[plane].length*.5;
+ const poseClear=({point,heading})=>{
+  const wheel=(side,ahead)=>tugPoint(...point,heading,side,ahead);
+  return [wheel(0,nose),wheel(2,main),wheel(-2,main)].every(([x,z])=>airportPaved(x,z))&&
+   [wheel(0,nose+2),wheel(0,tail),wheel(span/2,main),wheel(-span/2,main)]
+    .every(([x,z])=>tugGroundClear(airport,x,z,true));
+ };
+ const gateHeading=(gate.hd+180)%360;
+ let best=null;
+ for(const straight of [36,44,52]){
+  const turnStart=tugPoint(...start,gate.hd,0,straight);
+  for(const side of [-1,1])for(const radius of [24,32]){
+   const poses=Array.from({length:19},(_,i)=>{
+    const angle=i*5;
+    return {point:tugPoint(...turnStart,gate.hd,side*radius*(1-Math.cos(angle*rad)),radius*Math.sin(angle*rad)),
+     heading:(gateHeading+side*angle+360)%360};
+   });
+   const lead=sampleGroundPath([start,turnStart],3).map(point=>({point,heading:gateHeading}));
+   if(!lead.every(poseClear)||!poses.every(poseClear))continue;
+   const {point:end,heading}=poses.at(-1);
+   const toward=airportOpsHeading(hold[0]-end[0],hold[1]-end[1]);
+   const score=Math.abs(headingError(toward,heading))+straight*.4+radius*.3;
+   if(!best||score<best.score)best={score,heading,points:[start,...poses.map(pose=>pose.point)]};
+  }
+ }
+ const route=makeAirportOpsRoute(best?.points??[start,tugPoint(...start,gate.hd,0,42)],'Pushback stop');
+ route.stopHeading=best?.heading;
+ return route;
+}
+
+function buildJfkDeparture(gate,runway,plane=aircraft){
  const airport=jfkAirport(),base=buildRunwayEntry(airport),name=runwayName(runway);
  const original=airportRunways(airport)[runway.index];
  const side=airportAirside.jfk.sides[original.index]*(original.hd===runway.hd?1:-1);
@@ -86,9 +120,9 @@ function buildJfkDeparture(gate,runway){
  const standard=name===runwayName(base.runway);
  const hold=standard?base.hold:point(side*(line+25),station);
  const start=[airport.x+gate.px,airport.z+gate.pz];
- const guide=[start,[start[0]+gate.dx*42,start[1]+gate.dz*42]];
+ const pushGuide=buildPushbackGuide(airport,gate,start,hold,plane);
  return {airport,runway,gate,gatePoint:start,gateHeading:(gate.hd+180)%360,hold,
-  pushGuide:makeAirportOpsRoute(guide,'Pushback stop'),taxiways:base.taxiways,
+  pushGuide,taxiways:base.taxiways,
   holding:standard?base.holding:{side,station,line,outline:bounds},
   line:standard?base.line:makeAirportOpsRoute(roundedTaxiPath([hold,point(side*24,station),point(0,station+25),point(0,station+120)]),'RWY '+name+' centerline')};
 }
@@ -278,9 +312,9 @@ function tugPoint(x,z,heading,side,ahead){
  const h=heading*rad;
  return [x+Math.cos(h)*side+Math.sin(h)*ahead,z-Math.sin(h)*side+Math.cos(h)*ahead];
 }
-function tugGearStations(){
- return aircraft==='737'?[boeing737Dimensions.noseZ,boeing737Dimensions.mainZ]:
-  [fleetGearSpecs[aircraft].nose[1],fleetGearSpecs[aircraft].main[1]];
+function tugGearStations(plane=aircraft){
+ return plane==='737'?[boeing737Dimensions.noseZ,boeing737Dimensions.mainZ]:
+  [fleetGearSpecs[plane].nose[1],fleetGearSpecs[plane].main[1]];
 }
 function tugServicePath(map){
  const [nose]=tugGearStations(),[x,z]=map.gatePoint,h=map.gateHeading;
@@ -294,8 +328,8 @@ function tugServicePath(map){
  }
  return null;
 }
-function tugGroundClear(airport,x,z){
- if(!airportPaved(x,z))return false;
+function tugGroundClear(airport,x,z,allowOverhang=false){
+ if(!allowOverhang&&!airportPaved(x,z))return false;
  return !airport.structures?.some(part=>{
   if(part.base>2||Math.hypot(x-part.x,z-part.z)>part.radius+2)return false;
   const local=[x-airport.x,z-airport.z];
@@ -599,7 +633,7 @@ function drawAirportOpsChart(g,{point}){
  g.strokeStyle='#17343d';g.lineWidth=5;g.stroke();g.strokeStyle=pushback?'#83eaff':'#6ff1d3';g.lineWidth=2.5;g.stroke();
  const [x,z]=point(...points.at(-1));
  g.fillStyle=pushback||o.stage==='departure'||o.stage==='crossing'?'#ffd58b':'#6ff1d3';
- g.fillRect(x-3,z-3,6,6);g.fillText(o.route.goal,x+8,z+13);
+ g.fillRect(x-3,z-3,6,6);g.fillText(pushback&&o.route.stopHeading!=null?o.route.goal+' · nose '+String(Math.round(o.route.stopHeading)||360).padStart(3,'0')+'°':o.route.goal,x+8,z+13);
  g.lineCap='butt';g.lineJoin='miter';
 }
 function drawPushbackGuide(route){
@@ -626,6 +660,11 @@ function drawPushbackGuide(route){
   line([mark(d,-2,-1.8),mark(d,0,1),mark(d,2,-1.8)],.62,'#e1faff');
  }
  line([mark(length,-4,-3),mark(length,-4),mark(length,4),mark(length,4,-3)],1.15,'#ffd58b');
+ if(route.stopHeading!=null){
+  // The gold arrow points along the aircraft nose, opposite the backing path.
+  line([mark(length,0,4),mark(length,0,-4)],.72,'#ffd58b');
+  line([mark(length,-1.7,-2),mark(length,0,-4),mark(length,1.7,-2)],.72,'#ffd58b');
+ }
 }
 function drawAirportOpsLead(){
  const o=p.airportOps;
