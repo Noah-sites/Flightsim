@@ -1,3 +1,7 @@
+## 0.19.16 — Wider tug camera
+
+- Raised and offset the pushback camera to frame the entire rig and the apron behind it.
+
 ## 0.19.15 — Disconnect tug anytime
 
 - Disconnect immediately during pushback and continue to the departure phase even when a taxi route is unavailable.

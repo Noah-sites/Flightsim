@@ -5,9 +5,13 @@ function cameraFocalLength(fov=cameraFov){return W/(2*Math.tan(clamp(fov,45,90)*
 function camera(){
  if(rocket()){rocketCamera();return}
  if(p.tug?.controlled&&!tape.active){
-  const t=p.tug,h=t.hd*rad,ground=terrainHeight(t.x,t.z);
-  const target=[t.x,ground+1.2,t.z];
-  const pos=[t.x+Math.sin(h)*9,ground+5.5,t.z+Math.cos(h)*9];
+  // Frame the whole rig and leave room behind the tail for reversing.
+  const t=p.tug,h=p.hd*rad,large=aircraft==='737';
+  const [x,z]=tugPoint(p.x,p.z,p.hd,0,large?-6:-3);
+  const target=[x,p.y+1.5,z];
+  const offset=large?43:25;
+  const pos=[x+Math.cos(h)*offset,p.y+(large?37:24),z-Math.sin(h)*offset];
+  pos[1]=Math.max(pos[1],airportCameraHeight(pos[0],pos[1],pos[2]));
   const forward=unit(add(target,mul(pos,-1))),right=unit(cross([0,1,0],forward));
   F=cameraFocalLength();cam={x:pos[0],y:pos[1],z:pos[2],forward,right,up:cross(forward,right)};return;
  }
