@@ -354,11 +354,12 @@ function updateAirportPushback(dt,gp){
   ...[-1,1].map(side=>tugPoint(px,pz,aircraftHeading,side*span/2,main))];
  if(Math.abs(headingError(heading,aircraftHeading))>58||
     !airportPaved(px,pz)||!footprints.every(([x,z])=>tugGroundClear(o.map.airport,x,z))){
-  tug.speed=p.backupSpeed=p.v=0;p.velocity=[0,0,0];p.brake=true;return true;
+  tug.speed=p.backupSpeed=p.v=0;p.velocity=[0,0,0];tug.blocked=true;return true;
  }
+ tug.blocked=false;
  p.velocity=[(px-p.x)/dt,0,(pz-p.z)/dt];
  p.x=px;p.z=pz;p.v=Math.max(0,tug.speed);p.backupSpeed=Math.max(0,-tug.speed);
- p.vy=0;p.y=groundLevel();orient(aircraftHeading,0);p.travel=p.forward.slice();
+ p.vy=0;p.y=groundLevel()-(p.gearCompression||0);orient(aircraftHeading,0);p.travel=p.forward.slice();
  Object.assign(tug,{x,z,hd:heading});
  return true;
 }
@@ -551,7 +552,9 @@ function syncAirportOps(){
  let hint=o.noticeUntil>p.log.time?o.notice:'';
  if(clearance&&(clearance.ready||o.clearanceUntil>p.log.time||!guide||guide.remaining<90||airportOpsOnRunway(map.runway,1)))hint=clearance.hint;
  if(!hint&&stage==='starting')hint='Starting engines… '+Math.ceil(o.timer)+' s';
- if(!hint&&stage==='pushback')hint='Tug controls · '+boundKey('throttleUp')+' forward · '+boundKey('taxiBackup')+' reverse · rudder steers';
+ if(!hint&&stage==='pushback')hint=p.brake?'Parking brake set · press '+boundKey('brake')+' to release':
+  p.tug?.blocked?'Tug stopped at a clearance limit · try the other direction or disconnect':
+  'Parking brake released · '+boundKey('throttleUp')+' forward · '+boundKey('taxiBackup')+' reverse · rudder steers';
  if(!hint&&stage==='tugApproach')hint='Waiting for automatic nose-gear hookup';
  if(!hint&&stage==='atGate')hint='Parking brake set · idle throttle for pushback';
  if(!hint&&stage==='rollout'){

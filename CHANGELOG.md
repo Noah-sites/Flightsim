@@ -1,3 +1,8 @@
+## 0.19.17 — Tug brake feedback
+
+- Tug clearance stops no longer silently reapply the parking brake. Show brake and clearance state during pushback.
+- Preserve aircraft suspension height while the tug moves.
+
 ## 0.19.16 — Wider tug camera
 
 - Raised and offset the pushback camera to frame the entire rig and the apron behind it.
