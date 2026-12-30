@@ -1,3 +1,16 @@
+## 0.19.11 — Version history and startup
+
+- Added a version history panel to the main menu.
+- Show the main menu on first paint and reveal the simulator when you start a flight.
+
+## 0.19.10 — Visual aircraft picker
+
+- Added a dedicated selection screen with square SVG previews for all seven aircraft.
+
+## 0.19.9 — Free Flight menu
+
+- Added the main menu with aircraft, airport and starting position selection.
+
 ## 0.19.8 — Guided arrivals
 
 - Added guided rollout, exit reassignment and taxi-in practice at all seven airports.
