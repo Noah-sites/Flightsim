@@ -6,7 +6,20 @@
 <title>FlightSim | Aircraft & Spaceflight</title>
 <link rel="stylesheet" href="styles.css?v=0.19.8">
 <style>
-#launchMenu[hidden], #fsim[hidden] { display: none !important; }
+#launchMenu[hidden] { display: none !important; }
+#fsim[inert] { visibility: hidden; }
+#fsim[inert] #settings[open] { visibility: visible; }
+#versionHistory { box-sizing: border-box; width: min(640px,calc(100% - 24px));
+  max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+  padding: 20px; background: #181e25; color: #f1f1ec; border: 1px solid #42505a; border-radius: 6px; }
+#versionHistory::backdrop { background: #080c12b8; }
+#versionHistory .history-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#versionHistory h2 { margin: 0; font-size: 23px; }
+#versionHistory h3 { margin: 0; font-size: 16px; }
+#versionHistory article { padding: 14px 0; border-bottom: 1px solid #333e48; }
+#versionHistory ul { margin: 6px 0 0; padding-left: 19px; color: #c2cdd6; }
+#versionHistory a { display: inline-block; margin-top: 14px; color: #a4edf9; }
+#launchMenu #openVersionHistory { margin-left: auto; padding: 5px 0; color: #d6dee4; background: none; border: 0; }
 #launchMenu { position: fixed; inset: 0; overflow: auto; z-index: 10; display: grid;
   grid-template: auto 1fr auto / minmax(320px,31%) 1fr; min-height: 0;
   color: #f1f1ec; background: #181e25; font: 16px system-ui,sans-serif; }
@@ -64,7 +77,7 @@
 </style>
 </head>
 <body>
-<section id="launchMenu" aria-labelledby="launchTitle" hidden>
+<section id="launchMenu" aria-labelledby="launchTitle">
 <header>
   <strong>FlightSim</strong>
   <span class="launch-current">Free Flight</span>
@@ -84,7 +97,7 @@
     <option value="freeflight">In the air</option>
     <option value="approach">Final approach</option>
   </select></label>
-  <button type="submit">Start flight <span aria-hidden="true">→</span></button>
+  <button type="submit" id="launchSubmit" disabled>Start flight <span aria-hidden="true">→</span></button>
 </form>
 <div class="launch-scene">
   <svg viewBox="444 76 996 662" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
@@ -133,12 +146,27 @@
   <h1 id="aircraftTitle">Choose aircraft</h1>
   <div id="aircraftGrid"></div>
 </section>
-<footer><button type="button" data-launch-controls>Keyboard controls</button></footer>
+<footer>
+  <button type="button" data-launch-controls>Keyboard controls</button>
+  <button type="button" id="openVersionHistory" aria-haspopup="dialog">Version history</button>
+</footer>
+<dialog id="versionHistory" aria-labelledby="historyTitle">
+  <div class="history-heading"><h2 id="historyTitle">Version history</h2>
+    <button type="button" id="closeVersionHistory">Close</button>
+  </div>
+    <article><h3>0.19.11 — Version history and startup</h3><ul><li>Added a version history panel to the main menu.</li><li>Show the main menu on first paint and reveal the simulator when you start a flight.</li></ul></article>
+    <article><h3>0.19.10 — Visual aircraft picker</h3><ul><li>Added a dedicated selection screen with square SVG previews for all seven aircraft.</li></ul></article>
+    <article><h3>0.19.9 — Free Flight menu</h3><ul><li>Added the main menu with aircraft, airport and starting position selection.</li></ul></article>
+    <article><h3>0.19.8 — Guided arrivals</h3><ul><li>Added guided rollout, exit reassignment and taxi-in practice at all seven airports.</li><li>Added paved arrival stands and runway crossing clearance along guided taxi routes.</li></ul></article>
+    <article><h3>0.19.7 — Taxi and runway entry</h3><ul><li>Added runway-entry practice at the selected airport, with marked holding areas, runway-specific clearance guidance and a lineup route.</li><li>Enabled the F/A-18E in JFK gate operations and adjusted low-speed steering for short-wheelbase aircraft, including while backing up.</li></ul></article>
+    <article><h3>0.19.6 — Blackbird cruise guidance</h3><ul><li>Start the SR-71 in trimmed level flight inside its indicated-speed and Mach limits.</li><li>Refine altitude capture, approach trim compensation and transonic speed hold, including throttle saturation recovery.</li></ul></article>
+  <a href="https://github.com/Noah-sites/Flightsim/blob/main/CHANGELOG.md">Full changelog</a>
+</dialog>
 </section>
 
-<main id="fsim">
+<main id="fsim" inert>
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.19.10</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.19.11</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div><div style="color:#a9c5d9"><a href="https://noah-sites.github.io/Home/" style="display:inline-block;color:inherit;font:600 12px/24px system-ui;letter-spacing:normal;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">← Project Hub</a></div>
@@ -376,6 +404,7 @@
 (() => {
   const menu = $('launchMenu');
   const simulator = $('fsim');
+  const versionHistory = $('versionHistory');
   const aircraftPicker = $('launchAircraft');
   const aircraftScreen = $('aircraftScreen');
   const form = $('launchForm');
@@ -463,6 +492,8 @@
   }
 
   aircraftPicker.addEventListener('click', () => showAircraftScreen(true));
+  $('openVersionHistory').addEventListener('click', () => versionHistory.showModal());
+  $('closeVersionHistory').addEventListener('click', () => versionHistory.close());
   $('aircraftBack').addEventListener('click', () => showAircraftScreen(false));
   airportPicker.addEventListener('change', syncPositions);
   menu.querySelectorAll('[data-launch-controls]').forEach(button => {
@@ -476,7 +507,7 @@
   });
   document.addEventListener('keydown', event => {
     if (menu.hidden || controlsDialog.open) return;
-    if (event.key === 'Escape' && !aircraftScreen.hidden) {
+    if (event.key === 'Escape' && !versionHistory.open && !aircraftScreen.hidden) {
       event.preventDefault();
       showAircraftScreen(false);
     }
@@ -501,6 +532,7 @@
 
   syncPositions();
   openMenu();
+  $('launchSubmit').disabled = false;
 })();
 </script>
 </body>
