@@ -92,8 +92,8 @@
   </button>
   <label>Airport <select id="launchAirport"></select></label>
   <label>Start at <select id="launchPosition">
-    <option value="departure">Runway</option>
-    <option value="gateDeparture">Gate</option>
+    <option value="gateDeparture" selected>Gate</option>
+    <option value="departure">Takeoff</option>
     <option value="freeflight">In the air</option>
     <option value="approach">Final approach</option>
   </select></label>
@@ -466,7 +466,7 @@
     }
   }
   airportPicker.replaceChildren(...Array.from(airportControl.options, option => option.cloneNode(true)));
-  airportPicker.value = 'dfw';
+  airportPicker.value = 'jfk';
 
   let assignedRunway;
   function syncGateDeparture() {
