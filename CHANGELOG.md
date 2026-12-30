@@ -1,3 +1,8 @@
+## 0.19.12 — JFK gate departures
+
+- Added selectable JFK gates and player-controlled tug pushback.
+- Added optional random JFK departure runways and linked taxi and clearance guidance.
+
 ## 0.19.11 — Version history and startup
 
 - Added a version history panel to the main menu.

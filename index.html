@@ -97,6 +97,11 @@
     <option value="freeflight">In the air</option>
     <option value="approach">Final approach</option>
   </select></label>
+  <div id="launchGateFields" hidden>
+    <label>JFK gate <select id="launchGate"></select></label>
+    <label>Departure runway <select id="launchRunwayMode"><option value="auto">Auto</option><option value="random">Random</option></select></label>
+    <p id="launchRunwayAssignment" aria-live="polite"></p>
+  </div>
   <button type="submit" id="launchSubmit" disabled>Start flight <span aria-hidden="true">→</span></button>
 </form>
 <div class="launch-scene">
@@ -148,13 +153,14 @@
 </section>
 <footer>
   <button type="button" data-launch-controls>Keyboard controls</button>
-  <button type="button" id="openVersionHistory" aria-haspopup="dialog">v0.19.11 · Version history</button>
+  <button type="button" id="openVersionHistory" aria-haspopup="dialog">v0.19.12 · Version history</button>
 </footer>
 <dialog id="versionHistory" aria-labelledby="historyTitle">
   <div class="history-heading"><h2 id="historyTitle">Version history</h2>
     <button type="button" id="closeVersionHistory">Close</button>
   </div>
-    <article><h3>0.19.11 — Version history and startup</h3><ul><li>Added a version history panel to the main menu.</li><li>Show the main menu on first paint and reveal the simulator when you start a flight.</li></ul></article>
+    <article><h3>0.19.12 — JFK gate departures</h3><ul><li>Added selectable JFK gates, manual tug pushback, and optional random departure runways.</li></ul></article>
+  <article><h3>0.19.11 — Version history and startup</h3><ul><li>Added a version history panel to the main menu.</li><li>Show the main menu on first paint and reveal the simulator when you start a flight.</li></ul></article>
     <article><h3>0.19.10 — Visual aircraft picker</h3><ul><li>Added a dedicated selection screen with square SVG previews for all seven aircraft.</li></ul></article>
     <article><h3>0.19.9 — Free Flight menu</h3><ul><li>Added the main menu with aircraft, airport and starting position selection.</li></ul></article>
     <article><h3>0.19.8 — Guided arrivals</h3><ul><li>Added guided rollout, exit reassignment and taxi-in practice at all seven airports.</li><li>Added paved arrival stands and runway crossing clearance along guided taxi routes.</li></ul></article>
@@ -166,7 +172,7 @@
 
 <main id="fsim" inert>
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.19.11</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.19.12</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div><div style="color:#a9c5d9"><a href="https://noah-sites.github.io/Home/" style="display:inline-block;color:inherit;font:600 12px/24px system-ui;letter-spacing:normal;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">← Project Hub</a></div>
@@ -344,7 +350,7 @@
 </script>
 <script src="js/flight-state.js?v=0.19.8">
 </script>
-<script src="js/physics.js?v=0.19.8">
+<script src="js/physics.js?v=0.19.12">
 </script>
 <script src="js/airports.js?v=0.19.8"></script>
 <script src="js/terrain.js?v=0.19.8">
@@ -367,7 +373,7 @@
 </script>
 <script src="js/airport-scenery.js?v=0.19.8"></script>
 <script src="js/airport-architecture.js?v=0.19.8"></script>
-<script src="js/airport-ramp.js?v=0.19.8"></script>
+<script src="js/airport-ramp.js?v=0.19.12"></script>
 <script src="js/airport-lights.js?v=0.19.8"></script>
 <script src="js/airport-surroundings.js?v=0.19.8"></script>
 <script src="js/scenery.js?v=0.19.8">
@@ -396,7 +402,7 @@
 <script src="js/weather.js?v=0.19.8"></script>
 <script src="js/light.js?v=0.19.8"></script>
 <script src="js/challenges.js?v=0.19.8"></script>
-<script src="js/gate-operations.js?v=0.19.8"></script>
+<script src="js/gate-operations.js?v=0.19.12"></script>
 <script src="js/flight-controls.js?v=0.19.8"></script>
 <script src="js/main.js?v=0.19.8">
 </script>
@@ -461,6 +467,44 @@
   airportPicker.replaceChildren(...Array.from(airportControl.options, option => option.cloneNode(true)));
   airportPicker.value = 'dfw';
 
+  let assignedRunway;
+  function syncGateDeparture() {
+    const fields = $('launchGateFields');
+    fields.hidden = positionPicker.value !== 'gateDeparture';
+    if (fields.hidden) return;
+    const picker = $('launchGate'), previous = picker.value;
+    picker.replaceChildren(...airportGates(jfkAirport()).map(gate => {
+      const fits = gateFits(gate, aircraftValue);
+      const option = new Option(gate.id + (fits ? '' : ' · aircraft clearance'), gate.id);
+      option.disabled = !fits;
+      return option;
+    }));
+    const available = Array.from(picker.options).filter(option => !option.disabled);
+    picker.value = available.find(option => option.value === previous)?.value ??
+      available.find(option => option.value === 'G12')?.value ?? available[0]?.value ?? '';
+    const gate = airportGates(jfkAirport()).find(gate => gate.id === picker.value);
+    const runways = jfkDepartureEnds();
+    if (!gate) {
+      assignedRunway = null;
+    } else if ($('launchRunwayMode').value === 'random') {
+      const candidates = runways.slice();
+      assignedRunway = null;
+      while (candidates.length && !assignedRunway) {
+        const [runway] = candidates.splice(Math.floor(Math.random() * candidates.length), 1);
+        const map = buildJfkDeparture(gate, runway);
+        if (jfkTaxiRoute(map.airport, map.pushGuide.points.at(-1), map.hold, runway, '')) {
+          assignedRunway = runway;
+        }
+      }
+    } else {
+      assignedRunway = runways[0];
+    }
+    $('launchSubmit').disabled = !assignedRunway;
+    $('launchRunwayAssignment').textContent = assignedRunway
+      ? 'Runway ' + runwayName(assignedRunway) + ' · ' + String(assignedRunway.hd || 360).padStart(3, '0') + '°'
+      : 'No reachable runway for this gate.';
+  }
+
   function syncPositions() {
     $('launchAircraftName').textContent = Array.from(aircraftControl.options)
       .find(option => option.value === aircraftValue)?.textContent ?? '';
@@ -479,6 +523,8 @@
     if (positionPicker.selectedOptions[0]?.disabled) {
       positionPicker.value = special ? 'freeflight' : 'departure';
     }
+    $('launchSubmit').disabled = false;
+    syncGateDeparture();
   }
 
   function openMenu() {
@@ -496,6 +542,9 @@
   $('closeVersionHistory').addEventListener('click', () => versionHistory.close());
   $('aircraftBack').addEventListener('click', () => showAircraftScreen(false));
   airportPicker.addEventListener('change', syncPositions);
+  positionPicker.addEventListener('change', syncPositions);
+  $('launchGate').addEventListener('change', syncGateDeparture);
+  $('launchRunwayMode').addEventListener('change', syncGateDeparture);
   menu.querySelectorAll('[data-launch-controls]').forEach(button => {
     button.addEventListener('click', () => $('expandControls').click());
   });
@@ -522,6 +571,10 @@
       airportControl.value = airportPicker.value;
       airportControl.dispatchEvent(new Event('change'));
     }
+    if (positionPicker.value === 'gateDeparture') {
+      $('jfkGate').value = $('launchGate').value;
+      $('jfkRunway').value = runwayName(assignedRunway);
+    }
     if (!airportPicker.disabled) $(positionPicker.value).click();
     paused = false;
     $('pause').textContent = 'Ⅱ';
@@ -532,7 +585,6 @@
 
   syncPositions();
   openMenu();
-  $('launchSubmit').disabled = false;
 })();
 </script>
 </body>

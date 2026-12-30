@@ -145,7 +145,7 @@ function update(dt,framePad){
  updateWeather(dt);suspensionStep(dt);updateDebris(dt);updateWaterFX(dt);updateDamageEffects(dt);if(p.bellySkid){if(!paused&&!p.ended)updateBellySlide(dt,framePad);return}if(p.water){updateWaterMotion(dt,framePad);return}if(p.crashing){updateWreck(dt);return}if(p.deck){updateCarrierDeck(dt,framePad);return}
  const gp=framePad||gamepad();
  if(paused||p.ended)return;
- if(updateAirportPushback(dt))return;
+ if(updateAirportPushback(dt,gp))return;
  if(!p.ground)relativeFlow();
  const pc=strongest(axis('pitchUp','pitchDown')+axis('up','down'),mouseMode?mouseY:0,gp.pitch);
  const rc=strongest(axis('rollRight','rollLeft')+axis('right','left'),mouseMode?mouseX:0,gp.roll);
