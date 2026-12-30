@@ -406,7 +406,7 @@ function takeoffClearance(runway,holding){
  return {ready:true,hint:'Holding short of '+name+' · ready to request clearance'};
 }
 function airportOpsAction(){
- const o=p.airportOps;if(!o||paused||tape.active||p.crashing||p.ended)return;
+ const o=p.airportOps;if(!o||paused&&o.stage!=='pushback'||tape.active||p.crashing||p.ended)return;
  const {map}=o;
  if((o.stage==='atGate'||o.stage==='cold')&&airportOpsStopped()&&p.brake&&p.th<.02){
   const path=tugServicePath(map);
@@ -419,20 +419,21 @@ function airportOpsAction(){
  }else if(o.stage==='tugApproach'){
   p.tug=null;airportOpsSet(o.coldTug?'cold':'atGate');
  }else if(o.stage==='pushback'){
-  if(!p.brake||!airportOpsStopped()||Math.abs(p.tug.speed)>.01||airportOpsAt(map.gatePoint,30)){
-   msg('Back clear of the stand, stop and set the parking brake.');return;
-  }
-  const route=jfkTaxiRoute(map.airport,[p.x,p.z],map.hold,map.runway,'Hold short · '+runwayName(map.runway));
-  if(!route){msg('No taxi route from here. Reposition the tug on the apron.');return}
   const tug=p.tug;
+  tug.controlled=false;tug.speed=0;tug.distance=0;
+  p.v=p.vy=p.backupSpeed=0;p.velocity=[0,0,0];p.brake=true;
+  chase=null;neutral();
   const exit=[tug.x,tug.z],past=tugPoint(...exit,tug.hd,0,5);
   const options=[1,-1].map(side=>[exit,past,tugPoint(...past,tug.hd,side*12,5)]);
   const clear=options.find(points=>sampleGroundPath(points,1).every(point=>tugGroundClear(map.airport,...point)));
-  if(!clear){msg('Reposition the aircraft so the tug has room to drive clear.');return}
-  tug.controlled=false;tug.distance=0;tug.route=makeAirportOpsRoute(clear,'Service stand');chase=null;neutral();
+  tug.route=clear?makeAirportOpsRoute(clear,'Service stand'):null;
+  if(!clear)p.tug=null;
+  const route=jfkTaxiRoute(map.airport,[p.x,p.z],map.hold,map.runway,'Hold short · '+runwayName(map.runway));
   if(o.coldTug){o.taxiAfterStart=route;o.timer=3.2;airportOpsSet('starting')}
-  else routeArrivalToStand(o,route);
-  msg('Tug disconnected. Follow the taxi route to '+runwayName(map.runway)+'.');
+  else if(route)routeArrivalToStand(o,route);
+  else airportOpsSet('departure');
+  msg(route?'Tug disconnected. Follow the taxi route to '+runwayName(map.runway)+'.':
+   'Tug disconnected. Taxi to the hold-short line for '+runwayName(map.runway)+'.');
  }else if(o.stage==='departure'){
   const clearance=takeoffClearance(map.runway,map.holding);
   if(!clearance.ready){o.clearanceUntil=p.log.time+5;syncAirportOps();return}
@@ -476,6 +477,7 @@ function updateAirportOps(dt){
   o.timer-=dt;
   if(o.timer<=0){
    if(o.taxiAfterStart){routeArrivalToStand(o,o.taxiAfterStart);o.taxiAfterStart=null;msg('Engines ready. Follow the taxi guide.')}
+   else if(o.coldTug){airportOpsSet('departure');msg('Engines ready. Taxi to the hold-short line.')}
    else {airportOpsSet('atGate');msg('Engines ready. Begin pushback when clear.')}
   }
  }
@@ -542,7 +544,7 @@ function syncAirportOps(){
  };
  $('gateTask').textContent=titles[stage];
  const buttons={cold:'Request tug',atGate:'Request tug',tugApproach:'Cancel tug',pushback:'Disconnect tug',departure:'Request takeoff clearance',crossing:'Request '+crossingName+' crossing'};
- action.hidden=!buttons[stage];action.disabled=paused||p.crashing||p.ended;
+ action.hidden=!buttons[stage];action.disabled=paused&&stage!=='pushback'||p.crashing||p.ended;
  if(buttons[stage])action.textContent=buttons[stage];
  $('brake').textContent='PARKING BRAKE';
  const clearance=stage==='departure'?takeoffClearance(map.runway,map.holding):null;

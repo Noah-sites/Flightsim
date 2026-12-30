@@ -1,3 +1,7 @@
+## 0.19.15 — Disconnect tug anytime
+
+- Disconnect immediately during pushback and continue to the departure phase even when a taxi route is unavailable.
+
 ## 0.19.14 — Drivable pushback tug
 
 - Added automatic tug dispatch and hookup, a tug driving camera, and manual coupled pushback.
