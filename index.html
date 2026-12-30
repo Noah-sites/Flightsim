@@ -37,6 +37,30 @@
   #launchMenu .launch-scene { min-height: 210px; }
   #launchMenu .launch-current { display: none; }
 }
+#launchMenu [hidden] { display: none !important; }
+#launchMenu #launchAircraft {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 7px 0; background: none; border: 0; color: #f1f1ec;
+  text-align: left; font-size: 17px; font-weight: 500;
+}
+#launchMenu #aircraftScreen {
+  grid-column: 1/-1; width: 100%; max-width: 1200px; box-sizing: border-box;
+  justify-self: center; padding: 28px clamp(20px,4vw,56px) 36px;
+}
+#aircraftBack { margin: 0 0 16px; padding: 7px 0; background: none; border: 0; color: #adb8c2; }
+#aircraftGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); gap: 16px; }
+#aircraftGrid button {
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden; padding: 0;
+  text-align: left; background: #212a32; color: #f1f1ec; border: 1px solid #42505a; border-radius: 5px;
+}
+#aircraftGrid button:hover { border-color: #a4edf9; }
+#aircraftGrid button[aria-pressed="true"] { border-color: #e4bc73; }
+#aircraftGrid svg { display: block; width: 100%; aspect-ratio: 1; }
+#aircraftGrid .aircraft-name { padding: 12px; font-weight: 600; }
+@media (max-width: 700px) {
+  #launchMenu:has(#aircraftScreen:not([hidden])) { grid-template-rows: auto 1fr auto; }
+  #aircraftGrid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+}
 </style>
 </head>
 <body>
@@ -49,7 +73,10 @@
 </header>
 <form id="launchForm">
   <h1 id="launchTitle">Free Flight</h1>
-  <label>Aircraft <select id="launchAircraft"></select></label>
+  <label for="launchAircraft">Aircraft</label>
+  <button type="button" id="launchAircraft" aria-controls="aircraftScreen">
+    <span id="launchAircraftName"></span><span aria-hidden="true">→</span>
+  </button>
   <label>Airport <select id="launchAirport"></select></label>
   <label>Start at <select id="launchPosition">
     <option value="departure">Runway</option>
@@ -101,12 +128,17 @@
 </g></svg>
   <p>Boeing 737 <small>Dallas–Fort Worth</small></p>
 </div>
+<section id="aircraftScreen" aria-labelledby="aircraftTitle" hidden>
+  <button type="button" id="aircraftBack">← Free Flight</button>
+  <h1 id="aircraftTitle">Choose aircraft</h1>
+  <div id="aircraftGrid"></div>
+</section>
 <footer><button type="button" data-launch-controls>Keyboard controls</button></footer>
 </section>
 
 <main id="fsim">
 <div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.19.9</span>
+<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.19.10</span>
 <div>
 <div class="brand" id="brand">FLIGHT / 737</div>
 <div class="sub">FLIGHT SIMULATION</div><div style="color:#a9c5d9"><a href="https://noah-sites.github.io/Home/" style="display:inline-block;color:inherit;font:600 12px/24px system-ui;letter-spacing:normal;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">← Project Hub</a></div>
@@ -345,24 +377,75 @@
   const menu = $('launchMenu');
   const simulator = $('fsim');
   const aircraftPicker = $('launchAircraft');
+  const aircraftScreen = $('aircraftScreen');
+  const form = $('launchForm');
+  const scene = menu.querySelector('.launch-scene');
   const airportPicker = $('launchAirport');
   const positionPicker = $('launchPosition');
   const aircraftControl = $('aircraftSelect');
   const airportControl = $('airportSelect');
 
-  aircraftPicker.replaceChildren(...Array.from(aircraftControl.options, option => option.cloneNode(true)));
+  let aircraftValue = aircraftControl.value;
+  const silhouettes = {
+    '737': 'M100 24Q108 33 109 48L110 86 169 121 166 132 111 114 109 151 128 168 127 174 102 166 98 166 73 174 72 168 91 151 89 114 34 132 31 121 90 86 91 48Q92 33 100 24Z M76 105h8v22h-8z M116 105h8v22h-8z',
+    sr71: 'M100 21 110 55 121 73 132 65 142 78 146 110 174 144 143 145 145 166 127 162 118 150 82 150 73 162 55 166 57 145 26 144 54 110 58 78 68 65 79 73 90 55Z',
+    concorde: 'M100 18Q106 27 107 49L110 76Q122 112 166 154L113 149 107 161 105 177H95L93 161 87 149 34 154Q78 112 90 76L93 49Q94 27 100 18Z M72 139h13v18H72z M115 139h13v18h-13z',
+    f16: 'M100 23Q110 39 111 75L119 86 156 125 154 133 113 124 113 146 133 163 132 171 107 164 106 177H94L93 164 68 171 67 163 87 146 87 124 46 133 44 125 81 86 89 75Q90 39 100 23Z',
+    hornet: 'M100 23 110 43 113 72 126 79 164 105 162 119 122 115 125 137 149 154 145 166 123 159 119 174 105 172 100 155 95 172 81 174 77 159 55 166 51 154 75 137 78 115 38 119 36 105 74 79 87 72 90 43Z',
+    beaver: 'M100 33Q109 35 111 45L112 68 164 70 170 81 166 89 112 90 108 139 130 150 129 162 105 158 100 167 95 158 71 162 70 150 92 139 88 90 34 89 30 81 36 70 88 68 89 45Q91 35 100 33Z M43 40h114v3H43z M67 93h8v46h-8z M125 93h8v46h-8z',
+    rocket: 'M100 18 108 34 109 66 116 80 116 113 122 123 122 160 129 174H71L78 160 78 123 84 113 84 80 91 66 92 34Z'
+  };
+  const aircraftCards = Array.from(aircraftControl.options, option => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.value = option.value;
+    const outline = silhouettes[option.value];
+    if (outline) {
+      card.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true">' +
+        '<path fill="#263640" d="M0 0h200v200H0z"/>' +
+        '<path fill="none" stroke="#3d515c" d="M20 0v200M180 0v200M0 20h200M0 180h200M100 0v200M0 100h200"/>' +
+        '<path fill="#c4d4d9" stroke="#edf5f5" stroke-width="1" stroke-linejoin="round" d="' + outline + '"/></svg>';
+    }
+    const name = document.createElement('span');
+    name.className = 'aircraft-name';
+    name.textContent = option.textContent;
+    card.append(name);
+    card.addEventListener('click', () => {
+      aircraftValue = option.value;
+      syncPositions();
+      showAircraftScreen(false);
+    });
+    return card;
+  });
+  $('aircraftGrid').replaceChildren(...aircraftCards);
+
+  function showAircraftScreen(show) {
+    form.hidden = show;
+    scene.hidden = show;
+    aircraftScreen.hidden = !show;
+    if (show) {
+      aircraftCards.find(card => card.value === aircraftValue)?.focus();
+    } else {
+      aircraftPicker.focus();
+    }
+  }
   airportPicker.replaceChildren(...Array.from(airportControl.options, option => option.cloneNode(true)));
   airportPicker.value = 'dfw';
 
   function syncPositions() {
-    const special = ['rocket', 'beaver'].includes(aircraftPicker.value);
-    const gate = airportPicker.value === 'jfk' && ['737', 'hornet'].includes(aircraftPicker.value);
+    $('launchAircraftName').textContent = Array.from(aircraftControl.options)
+      .find(option => option.value === aircraftValue)?.textContent ?? '';
+    for (const card of aircraftCards) {
+      card.setAttribute('aria-pressed', String(card.value === aircraftValue));
+    }
+    const special = ['rocket', 'beaver'].includes(aircraftValue);
+    const gate = airportPicker.value === 'jfk' && ['737', 'hornet'].includes(aircraftValue);
     airportPicker.disabled = special;
     for (const option of positionPicker.options) {
       option.disabled = option.value === 'gateDeparture' ? !gate : special && option.value !== 'freeflight';
     }
     positionPicker.options[2].textContent = special
-      ? (aircraftPicker.value === 'rocket' ? 'Launch pad' : 'On the water')
+      ? (aircraftValue === 'rocket' ? 'Launch pad' : 'On the water')
       : 'In the air';
     if (positionPicker.selectedOptions[0]?.disabled) {
       positionPicker.value = special ? 'freeflight' : 'departure';
@@ -379,24 +462,30 @@
     aircraftPicker.focus();
   }
 
-  aircraftPicker.addEventListener('change', syncPositions);
+  aircraftPicker.addEventListener('click', () => showAircraftScreen(true));
+  $('aircraftBack').addEventListener('click', () => showAircraftScreen(false));
   airportPicker.addEventListener('change', syncPositions);
   menu.querySelectorAll('[data-launch-controls]').forEach(button => {
     button.addEventListener('click', () => $('expandControls').click());
   });
   $('openLaunchMenu').addEventListener('click', () => {
-    aircraftPicker.value = aircraftControl.value;
+    aircraftValue = aircraftControl.value;
     airportPicker.value = airportControl.value;
     syncPositions();
     openMenu();
   });
   document.addEventListener('keydown', event => {
-    if (!menu.hidden && !controlsDialog.open) event.stopImmediatePropagation();
+    if (menu.hidden || controlsDialog.open) return;
+    if (event.key === 'Escape' && !aircraftScreen.hidden) {
+      event.preventDefault();
+      showAircraftScreen(false);
+    }
+    event.stopImmediatePropagation();
   }, true);
   $('launchForm').addEventListener('submit', event => {
     event.preventDefault();
     unlockAudio();
-    aircraftControl.value = aircraftPicker.value;
+    aircraftControl.value = aircraftValue;
     aircraftControl.dispatchEvent(new Event('change'));
     if (!airportPicker.disabled) {
       airportControl.value = airportPicker.value;
