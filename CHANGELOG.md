@@ -1,3 +1,7 @@
+## 0.19.18 — Pushback guidance
+
+- Added a cyan pushback lane, direction arrows, a gold stop marker, and distance feedback.
+
 ## 0.19.17 — Tug brake feedback
 
 - Tug clearance stops no longer silently reapply the parking brake. Show brake and clearance state during pushback.

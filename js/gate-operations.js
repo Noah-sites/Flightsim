@@ -554,7 +554,9 @@ function syncAirportOps(){
  if(!hint&&stage==='starting')hint='Starting engines… '+Math.ceil(o.timer)+' s';
  if(!hint&&stage==='pushback')hint=p.brake?'Parking brake set · press '+boundKey('brake')+' to release':
   p.tug?.blocked?'Tug stopped at a clearance limit · try the other direction or disconnect':
-  'Parking brake released · '+boundKey('throttleUp')+' forward · '+boundKey('taxiBackup')+' reverse · rudder steers';
+  o.guide?.distance>5?'Outside pushback guide · steer toward the cyan lane':
+  o.guide&&o.guide.remaining<=2?'At the stop marker · brake or disconnect':
+  'Hold '+boundKey('taxiBackup')+' to follow the arrows'+(o.guide?' · '+Math.ceil(o.guide.remaining)+' m to stop':'');
  if(!hint&&stage==='tugApproach')hint='Waiting for automatic nose-gear hookup';
  if(!hint&&stage==='atGate')hint='Parking brake set · idle throttle for pushback';
  if(!hint&&stage==='rollout'){
@@ -590,18 +592,46 @@ function drawAirportOpsChart(g,{point}){
   g.closePath();g.fillStyle='#ffd58b44';g.fill();
   g.strokeStyle='#ffd58b';g.lineWidth=1;g.stroke();
  }
- const start=Math.max(lengthAt[0],active-24);
+ const pushback=o.stage==='pushback';
+ const start=pushback?0:Math.max(lengthAt[0],active-24);
  g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...point(...airportOpsRoutePoint(o.route,start)));
  for(let i=1;i<points.length;i++)if(lengthAt[i]>start)g.lineTo(...point(...points[i]));
- g.strokeStyle='#17343d';g.lineWidth=5;g.stroke();g.strokeStyle='#6ff1d3';g.lineWidth=2.5;g.stroke();
+ g.strokeStyle='#17343d';g.lineWidth=5;g.stroke();g.strokeStyle=pushback?'#83eaff':'#6ff1d3';g.lineWidth=2.5;g.stroke();
  const [x,z]=point(...points.at(-1));
- g.fillStyle=o.stage==='departure'||o.stage==='crossing'?'#ffd58b':'#6ff1d3';
+ g.fillStyle=pushback||o.stage==='departure'||o.stage==='crossing'?'#ffd58b':'#6ff1d3';
  g.fillRect(x-3,z-3,6,6);g.fillText(o.route.goal,x+8,z+13);
  g.lineCap='butt';g.lineJoin='miter';
 }
+function drawPushbackGuide(route){
+ const length=route.lengthAt.at(-1);
+ const line=(points,width,color)=>airportRibbon(points,width,vertices=>
+  poly(vertices.map(([x,z])=>[x,terrainHeight(x,z)+.42,z]),color));
+ const pose=distance=>{
+  const [x,z]=airportOpsRoutePoint(route,distance);
+  const [a,b]=airportOpsRoutePoint(route,Math.max(0,distance-1));
+  const [c,d]=airportOpsRoutePoint(route,Math.min(length,distance+1));
+  return {x,z,heading:airportOpsHeading(c-a,d-b)};
+ };
+ const mark=(distance,side,forward=0)=>{
+  const {x,z,heading}=pose(distance);
+  return tugPoint(x,z,heading,side,forward);
+ };
+ for(const side of [-1,1]){
+  const rail=[];
+  for(let d=0;d<length;d+=2)rail.push(mark(d,side*4));
+  rail.push(mark(length,side*4));
+  line(rail,.42,'#83eaff');
+ }
+ for(let d=6;d<length-3;d+=7){
+  line([mark(d,-2,-1.8),mark(d,0,1),mark(d,2,-1.8)],.62,'#e1faff');
+ }
+ line([mark(length,-4,-3),mark(length,-4),mark(length,4),mark(length,4,-3)],1.15,'#ffd58b');
+}
 function drawAirportOpsLead(){
  const o=p.airportOps;
- if(!o?.guide||!o.route||!p.ground||tape.active||o.guide.distance>27)return;
+ if(!o?.route||!p.ground||tape.active)return;
+ if(o.stage==='pushback'){drawPushbackGuide(o.route);return}
+ if(!o.guide||o.guide.distance>27)return;
  if(o.crossing){
   const {point}=o.crossing,before=airportOpsRoutePoint(o.route,o.route.lengthAt.at(-1)-8);
   const dx=point[0]-before[0],dz=point[1]-before[1],len=Math.max(1,Math.hypot(dx,dz));
