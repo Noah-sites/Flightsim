@@ -12,7 +12,9 @@ function jfkDepartureEnds(){
 }
 
 function gateFits(g,plane){
- const mesh=aircraftMeshRegistry[plane]?.dimensions;
+ const mesh=plane==='737'
+  ? {span:boeing737Dimensions.span,length:boeing737Dimensions.nose-boeing737Dimensions.tail}
+  : fleetDimensions[plane];
  const gap=Math.min(...airportGates(jfkAirport()).filter(other=>other!==g)
   .map(other=>Math.hypot(other.px-g.px,other.pz-g.pz)));
  return !!mesh&&(mesh.span??36)+12<gap&&(mesh.length??40)<48;

@@ -1,3 +1,7 @@
+## 0.19.13 — JFK gate picker fix
+
+- Fixed gate availability for the Boeing 737.
+
 ## 0.19.12 — JFK gate departures
 
 - Added selectable JFK gates and player-controlled tug pushback.
