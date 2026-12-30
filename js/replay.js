@@ -10,6 +10,7 @@ function recordFrame(){
  for(const k of Object.keys(p))if(p[k]===null||typeof p[k]!=='object')frame[k]=p[k];
  for(const k of ['forward','right','up','velocity','travel','wind','wingLoss'])if(p[k])frame[k]=p[k].slice();
  for(const k of ['wingCuts','wingIntegrity','wingDeformation','controlHealth','surfaceCommands','lostTail','director','water','deck','initialGlide','bellySkid','log','dent'])if(p[k])frame[k]={...p[k]};
+ if(p.tug){const {x,z,hd}=p.tug;frame.tug={x,z,hd}}
  if(p.legs)frame.legs=p.legs.map(v=>({...v,tires:v.tires?.map(t=>({...t}))}));
  if(p.engines)frame.engines=p.engines.map(v=>({...v}));
  if(p.groundMarks)frame.groundMarks=p.groundMarks.slice();
@@ -25,6 +26,10 @@ function playbackPose(cursor){
  const i=Math.floor(cursor),a=tapeAt(i),b=tapeAt(Math.min(i+1,tape.count-1)),t=cursor-i;
  const state={...a.frame,ended:false,impactFX:a.fx,damageFX:a.damageFX||[]};
  for(const key of ['x','y','z','v','vy'])state[key]=mix(a.frame[key],b.frame[key],t);
+ if(a.frame.tug&&b.frame.tug){
+  const from=a.frame.tug,to=b.frame.tug;
+  state.tug={x:mix(from.x,to.x,t),z:mix(from.z,to.z,t),hd:from.hd+headingError(to.hd,from.hd)*t};
+ }
  state.flapVisual=mix(a.frame.flapVisual??a.frame.flaps,b.frame.flapVisual??b.frame.flaps,t);
  state.noseSteer=mix(a.frame.noseSteer||0,b.frame.noseSteer||0,t);
  if(a.frame.fleetGear!=null)for(const key of fleetAnimationKeys)state[key]=mix(a.frame[key],b.frame[key],t);

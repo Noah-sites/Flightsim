@@ -4,6 +4,13 @@ let cam={},chase=null,cameraFov=66;
 function cameraFocalLength(fov=cameraFov){return W/(2*Math.tan(clamp(fov,45,90)*rad/2))}
 function camera(){
  if(rocket()){rocketCamera();return}
+ if(p.tug?.controlled&&!tape.active){
+  const t=p.tug,h=t.hd*rad,ground=terrainHeight(t.x,t.z);
+  const target=[t.x,ground+1.2,t.z];
+  const pos=[t.x+Math.sin(h)*9,ground+5.5,t.z+Math.cos(h)*9];
+  const forward=unit(add(target,mul(pos,-1))),right=unit(cross([0,1,0],forward));
+  F=cameraFocalLength();cam={x:pos[0],y:pos[1],z:pos[2],forward,right,up:cross(forward,right)};return;
+ }
  const f=p.forward,r=p.right,u=p.up;
  F=cameraFocalLength();if(!external&&!p.broken){const eye=add([p.x,p.y+profile().height,p.z],add(mul(u,profile().eye-profile().height),mul(f,blackbird()?8:floatplane()?1.8:concorde()?23:fighter()?3.4:0)));cam={x:eye[0],y:eye[1],z:eye[2],right:r,up:u,forward:f};return}
  // World-stabilized chase: follow horizontal heading, never aircraft roll or pitch.

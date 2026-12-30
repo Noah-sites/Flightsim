@@ -70,9 +70,9 @@ drawArch();drawNaval();
 drawWorldLandmarks();drawLaunchComplex();
 }else sceneBatch=[];
 if(rocket()){if(external)drawRocket();flushScene();drawRocketHUD();if(paused||p.ended){ctx.fillStyle='#071322b5';ctx.fillRect(0,0,W,H*.82);text(paused?'PAUSED':'FLIGHT ENDED',cx,H*.34,33,'#fff')}syncRocketFrame();return}
-drawLights();if(external||p.broken)drawJet();drawPersistentDamageFX();drawImpactFX();drawWaterFX();flushScene();weatherOverlay();
-if(!external&&!p.broken)drawCockpitPanel(air);
-if(!external&&!p.broken){ctx.save();ctx.translate(cx,cy);ctx.rotate(-p.roll*rad);for(let deg=-20;deg<=20;deg+=5){let y=(p.pitch-deg)*10;if(Math.abs(y)>190)continue;let l=deg===0?65:deg%10===0?43:23;line(-l,y,-13,y,'#b9fbd9aa');line(13,y,l,y,'#b9fbd9aa');if(deg!==0&&deg%10===0){text(deg,-l-18,y+4,11);text(deg,l+18,y+4,11)}}ctx.restore();line(cx-38,cy,cx-13,cy);line(cx+13,cy,cx+38,cy);line(cx-13,cy,cx-13,cy+7);line(cx+13,cy,cx+13,cy+7);ctx.strokeStyle='#d1ffe3';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.stroke();}
+drawLights();drawServiceTug();if(external||p.broken||p.tug?.controlled&&!tape.active)drawJet();drawPersistentDamageFX();drawImpactFX();drawWaterFX();flushScene();weatherOverlay();
+if(!external&&!p.broken&&!(p.tug?.controlled&&!tape.active))drawCockpitPanel(air);
+if(!external&&!p.broken&&!(p.tug?.controlled&&!tape.active)){ctx.save();ctx.translate(cx,cy);ctx.rotate(-p.roll*rad);for(let deg=-20;deg<=20;deg+=5){let y=(p.pitch-deg)*10;if(Math.abs(y)>190)continue;let l=deg===0?65:deg%10===0?43:23;line(-l,y,-13,y,'#b9fbd9aa');line(13,y,l,y,'#b9fbd9aa');if(deg!==0&&deg%10===0){text(deg,-l-18,y+4,11);text(deg,l+18,y+4,11)}}ctx.restore();line(cx-38,cy,cx-13,cy);line(cx+13,cy,cx+38,cy);line(cx-13,cy,cx-13,cy+7);line(cx+13,cy,cx+13,cy+7);ctx.strokeStyle='#d1ffe3';ctx.lineWidth=1.3;ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.stroke();}
 const taxiSpeed=taxiThrottleActive()&&p.v<17;
 const compactReadouts=!tape.active&&c.clientWidth<=660;
 const speedX=compactReadouts?W*.25:103,altitudeX=compactReadouts?W*.692:W-103;

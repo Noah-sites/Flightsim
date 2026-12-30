@@ -1,3 +1,8 @@
+## 0.19.14 — Drivable pushback tug
+
+- Added automatic tug dispatch and hookup, a tug driving camera, and manual coupled pushback.
+- The tug drives clear after disconnecting, and control returns to the aircraft.
+
 ## 0.19.13 — JFK gate picker fix
 
 - Fixed gate availability for the Boeing 737.
