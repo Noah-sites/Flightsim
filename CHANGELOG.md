@@ -1,3 +1,7 @@
+## 0.19.22 — JFK marking connections
+
+- Aligned gate lead-in endpoints with their painted taxiway centerlines and closed gaps in apron and runway connections.
+
 ## 0.19.21 — JFK apron and G12 merge
 
 - Paint taxi guidance directly on the continuous JFK apron and retain dedicated taxiway pavement outside it.
