@@ -4,6 +4,10 @@
 
 Completed in v0.14.0. JFK, Heathrow and Dallas/Fort Worth now have distinct architecture, operational taxi surfaces, terminal aprons and airport lighting. See [AIRPORT_OVERHAUL.md](AIRPORT_OVERHAUL.md) for layout adaptations and verification.
 
+## JFK visual backlog
+
+- [ ] Add a static elevated AirTrain guideway between JFK terminal areas. Model tracks, support columns, and the terminal approaches on the landside. Keep the guideway clear of aircraft movement areas. Train vehicles and operating logic are outside this item.
+
 ## Airport district development
 
 Completed in v0.15.0. West Coast Regional, Eastfield, Highridge and Metro now use the scenery and circulation developed from the Revision A blueprint. See [AIRPORT_DISTRICTS.md](AIRPORT_DISTRICTS.md) for the brief and verification.
