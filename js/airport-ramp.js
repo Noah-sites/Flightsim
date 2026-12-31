@@ -61,12 +61,14 @@ function airportRampStructures(a,m){
   panel(0,4.18,4,1.41,'#202c34');
   airportLettering(g.id,.27,.21,(u,y,w,h)=>panel(u+2,4.36+y,w,h,'#ffe6a4'));
   if(g.parked&&a.style!=='jfk')airportParkedJet(a,g,a.style==='dfw'?'#ab5547':a.style==='lhr'?'#385878':'#3b7580');
-  const motor=airportPrism(a,'Pushback tug',airportLocalBox(x+dx*(reach+7)+side[0]*7,z+dz*(reach+7)+side[1]*7,2.8,5.8,hd),1.25,
-   {...steel,wall:'#b9b6a4',roof:'#e1d8b7'},{glass:false});
-  airportPrism(a,'Tug cab',airportLocalBox(motor.x-a.x+dx*1.15,motor.z-a.z+dz*1.15,2.3,2.2,hd),1.9,steel,{base:1.25,glass:false});
+  if(a.style!=='jfk'){
+   const motor=airportPrism(a,'Pushback tug',airportLocalBox(x+dx*(reach+7)+side[0]*7,z+dz*(reach+7)+side[1]*7,2.8,5.8,hd),1.25,
+    {...steel,wall:'#b9b6a4',roof:'#e1d8b7'},{glass:false});
+   airportPrism(a,'Tug cab',airportLocalBox(motor.x-a.x+dx*1.15,motor.z-a.z+dz*1.15,2.3,2.2,hd),1.9,steel,{base:1.25,glass:false});
+  }
   if(!g.parked)continue;
   for(let i=0;i<3;i++){
-   const q=reach+1+i*3.1,offset=12;
+   const q=reach+(a.style==='jfk'?-12:1)+i*3.1,offset=12;
    airportPrism(a,'Baggage cart',airportLocalBox(x+dx*q-side[0]*offset,z+dz*q-side[1]*offset,1.8,2.55,hd),1.72,
     {...steel,wall:'#7a8d92',roof:'#b0afa0'},{base:.31,glass:false});
   }
@@ -148,3 +150,4 @@ function drawAirportRampPaint(){
   }
  }
 }
+

@@ -71,17 +71,19 @@ function terminalFrontageGeometry(a){
  if(a.terminalFrontageGeometry)return a.terminalFrontageGeometry;
  const plan=terminalFrontagePlan[a.id],ground=[],paint=[],doors=[];
  const surface=(target,polygon,color,height)=>{
-  target.push(...drapedRoadFaces(polygon.map(([x,z])=>[a.x+x,a.z+z]),color,height));
+  const pieces=a.style==='jfk'?outsideTaxiAprons(polygon,airportAirside.jfk.aprons):[polygon];
+  for(const piece of pieces)target.push(...drapedRoadFaces(piece.map(([x,z])=>[a.x+x,a.z+z]),color,height));
  };
  for(const {width,points} of terminalFrontagePaths(a)){
-  const path=sampleGroundPath(points,35);
-  airportRibbon(path,width+2.5,poly=>surface(ground,poly,'#777c72',.197));
-  airportRibbon(path,width,poly=>surface(ground,poly,'#515b60',.276));
-  for(let i=1;i<path.length;i++){
-   const p=path[i-1],q=path[i],length=Math.hypot(p[0]-q[0],p[1]-q[1]);
-   if(length<7)continue;
-   const marks=[.21,.62].map(t=>p.map((v,j)=>mix(v,q[j],t)));
-   airportRibbon(marks,.34,poly=>surface(paint,poly,'#d9dbd1',.352));
+  for(const path of airportServiceRoadRuns(a,sampleGroundPath(points,35),width+2.5)){
+   airportRibbon(path,width+2.5,poly=>surface(ground,poly,'#777c72',.197));
+   airportRibbon(path,width,poly=>surface(ground,poly,'#515b60',.276));
+   for(let i=1;i<path.length;i++){
+    const p=path[i-1],q=path[i],length=Math.hypot(p[0]-q[0],p[1]-q[1]);
+    if(a.style==='jfk'?i%5!==1||length<2:length<7)continue;
+    const marks=[.21,.62].map(t=>p.map((v,j)=>mix(v,q[j],t)));
+    airportRibbon(marks,.34,poly=>surface(paint,poly,'#d9dbd1',.352));
+   }
   }
  }
  // The roads dip through these taxiway crossings. The surface mesh ends at
@@ -163,3 +165,4 @@ function drawTerminalFrontageChart(g,{point,scale}){
   g.setLineDash([]);
  }
 }
+

@@ -1,3 +1,9 @@
+## 0.19.24 — JFK ground route repairs
+
+- Cleared the runway intersection and G11 garage conflict. Moved ramp equipment away from Terminal 8 taxi lines.
+- Smoothed stand merges, trimmed service roads at the airside boundary, and removed taxiway edge lights from gate leads.
+- Explicitly report when no taxi guide is available after pushback.
+
 ## 0.19.23 — More forgiving pushback
 
 - Limit sharp tug steering near the coupling limit before stopping movement.
@@ -263,3 +269,4 @@ Adjustable time, sun-driven shadow, twilight gradients, projected moon and stars
 ### v0.12.0 integration fixes
 
 Resolve moderate runway tail scrapes before generic crash response, taper rear collision hulls, save end-of-rollout reports, keep renderer controls out of fullscreen, and keep pause accessible on narrow screens. See DEVELOPMENT_PROGRESS.md for benchmark results and coverage.
+

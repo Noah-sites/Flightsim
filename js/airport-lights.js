@@ -59,8 +59,8 @@ function airportTaxiLights(a){
  if(a.taxiLights)return a.taxiLights;
  const lights=[];
  for(const route of airportTaxiRoutes(a)){
-  if(route.hold)continue;
-  const path=roundedTaxiPath(route.points);
+  if(route.hold||route.name.startsWith('Gate '))continue;
+  const path=taxiMarkingPath(route);
   let leftover=0;
   for(let i=1;i<path.length;i++){
    const [x,z]=path[i-1],[u,v]=path[i],length=Math.hypot(u-x,v-z);
@@ -94,8 +94,19 @@ function airportLightStructures(a,m){
  for(const route of airportTaxiRoutes(a)){
   if(!route.hold)continue;
   const [r,side,z]=route.hold,u=side*(r.width/2+47);
-  const [x,pz]=relativeAirfieldPoint(a,r,u,z-17);
-  const sign=airportPrism(a,'Taxiway hold sign',airportLocalBox(x,pz,4.45,.42,r.hd+90),1.32,
+  const lanes=a.style==='jfk'?airportTaxiRoutes(a).filter(t=>!t.name.startsWith('Gate ')):[];
+  const stations=a.style==='jfk'?[-19,19,-25,25,-32,32,-42,42,-52,52]:[-17];
+  let placement;
+  for(const delta of stations){
+   const [x,pz]=relativeAirfieldPoint(a,r,u,z+delta);
+   const footprint=airportLocalBox(x,pz,4.45,.42,r.hd+90);
+   if(a.style==='jfk'&&[...footprint,[x,pz]].some(([x,z])=>airportAt(a.x+x,a.z+z,5)))continue;
+   if(lanes.some(lane=>{const [px,pz2]=closestTaxiMark([x,pz],lane);return Math.hypot(px-x,pz2-pz)<lane.width/2+2}))continue;
+   placement={x,pz,footprint};break;
+  }
+  if(!placement)continue;
+  const {x,pz,footprint}=placement;
+  const sign=airportPrism(a,'Taxiway hold sign',footprint,1.32,
    {...m,wall:'#a13b32',roof:'#69574e'},{base:.36,glass:false});
   const label=runwayName(r);
   const h=(r.hd+90)*rad,right=[Math.cos(h),-Math.sin(h)],out=[Math.sin(h),Math.cos(h)];
@@ -141,3 +152,4 @@ function drawAirportNightLights(){
   }
  }
 }
+

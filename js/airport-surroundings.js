@@ -4,9 +4,9 @@ const airportLandside={
  jfk:{
   roads:[[[1500,735],[1720,795],[1828,910]],[[1878,1010],[1910,1240],[1910,1505]],
    [[1890,978],[1960,1155],[1910,1240]],[[1895,1480],[1810,1615],[1840,1810],[1940,1925],[2120,1930]],
-   [[2850,1880],[2950,2050],[3050,2225]]],
+   [[2850,1880],[2950,2050],[3050,2225]],[[1879,1472],[1895,1480]]],
   lots:[[1850,1020,177,86],[1870,1370,179,87],[1960,1730,136,85],[2880,2080,124,105]],
-  buildings:[['Parking garage',1955,1430,131,68,10],['Airport hotel',1980,1780,88,31,17],
+  buildings:[['Parking garage',1748,1425,131,68,10],['Airport hotel',1980,1780,88,31,17],
    ['Cargo hangar',2940,2140,98,50,16],['Cargo hangar',2965,2220,119,45,14]],
   fences:[[[2820,940],[2835,1030],[2920,1160]],[[2930,2290],[2660,2475],[2490,2515]]]
  },
@@ -61,19 +61,28 @@ function airportLandsideFaces(a){
  if(a.landsideFaces)return a.landsideFaces;
  const {roads,lots,fences}=airportLandside[a.style],base=[],detail=[],mesh=[];
  const surface=(target,points,color,height)=>{
+  if(a.style==='jfk'){
+   for(const piece of outsideTaxiAprons(points,airportAirside.jfk.aprons))addSurface(target,piece,color,height);
+   return;
+  }
+  addSurface(target,points,color,height);
+ };
+ const addSurface=(target,points,color,height)=>{
   const v=points.map(([x,z])=>[a.x+x,terrainHeight(a.x+x,a.z+z)+height,a.z+z]),center=v.reduce((sum,q)=>add(sum,mul(q,1/v.length)),[0,0,0]);
   target.push({v,color,center,radius:Math.max(...v.map(q=>Math.hypot(q[0]-center[0],q[2]-center[2])))});
  };
  for(const [i,route] of roads.entries()){
-  const path=roundedTaxiPath(route),width=i===0?23:13.5;
-  airportRibbon(path,width+5,v=>surface(base,v,'#858b80',.059));
-  airportRibbon(path,width,v=>surface(base,v,'#565e60',.086));
-  for(const s of [-1,1]){
-   const marker=path.map(([x,z],i)=>{
-    const q=path[Math.max(0,i-1)],r=path[Math.min(path.length-1,i+1)],l=Math.hypot(r[0]-q[0],r[1]-q[1])||1;
-    return [x+(r[1]-q[1])*s*(width/2-1)/l,z-(r[0]-q[0])*s*(width/2-1)/l];
-   });
-   airportRibbon(marker,.19,v=>surface(detail,v,'#cfd1c4',.116));
+  const width=i===0?23:13.5;
+  for(const path of airportServiceRoadRuns(a,roundedTaxiPath(route),width+5)){
+   airportRibbon(path,width+5,v=>surface(base,v,'#858b80',.059));
+   airportRibbon(path,width,v=>surface(base,v,'#565e60',.086));
+   for(const s of [-1,1]){
+    const marker=path.map(([x,z],i)=>{
+     const q=path[Math.max(0,i-1)],r=path[Math.min(path.length-1,i+1)],l=Math.hypot(r[0]-q[0],r[1]-q[1])||1;
+     return [x+(r[1]-q[1])*s*(width/2-1)/l,z-(r[0]-q[0])*s*(width/2-1)/l];
+    });
+    airportRibbon(marker,.19,v=>surface(detail,v,'#cfd1c4',.116));
+   }
   }
  }
  for(const [x,z,w,d] of lots){
@@ -117,3 +126,4 @@ function drawAirportLandside(structures=false){
   }
  }
 }
+

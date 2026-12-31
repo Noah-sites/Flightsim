@@ -30,7 +30,7 @@ function airportCampus(a){
 // Airside routes and their width are shared by the paint, chart and surface queries.
 const airportAirside={
  jfk:{sides:[1,-1,1,1],aprons:[[1840,850,660,500],[1980,1370,820,495],[2080,1870,795,620]],
-  routes:[[[1940,920],[2050,745],[2360,745],[2520,755]],[[1900,1280],[2040,1335],[2450,1335],[2545,1310],[2550,1480],[2800,1500],[2800,1810],[2730,2220],[2525,2260],[2525,2470],[2260,2470]],[[2070,1280],[2055,1530],[2055,1720],[2110,1800],[2200,1940],[2590,1930],[2800,1810]],[[2520,755],[2650,1060],[2545,1310]],[[2380,746.25],[2394,798],[2400,873],[2400,1420]]],
+  routes:[[[1940,920],[2050,745],[2360,745],[2520,755]],[[1900,1280],[2040,1335],[2450,1335],[2545,1310],[2550,1480],[2800,1500],[2800,1810],[2730,2220],[2525,2260],[2525,2470],[2260,2470]],[[2070,1280],[2055,1530],[2055,1720],[2110,1800],[2200,1890],[2320,1880],[2400,1828],[2660,1828],[2800,1810]],[[2520,755],[2650,1060],[2545,1310]],[[2380,746.25],[2394,798],[2400,873],[2400,1420]]],
   links:[[0,1740,0,0],[1,1540,0,-1],[2,2210,0,0],[3,2320,0,0]]},
  lhr:{sides:[1,-1],aprons:[[485,-1140,1030,660],[1700,-1090,1070,652],[2700,-1242,460,430]],
   routes:[[[530,-1165],[640,-1050],[900,-977],[1460,-975],[1675,-940],[1810,-945],[2500,-936],[2770,-974],[3060,-1070]],[[530,-1165],[470,-845],[500,-625],[690,-545],[1540,-535],[1860,-545],[2650,-555],[2970,-660],[3060,-1070]],[[1640,-940],[1630,-680],[1540,-535]],[[2450,-940],[2690,-1140],[3010,-1180]]],
@@ -105,24 +105,22 @@ function airportTaxiRoutes(a){
   routes[2].points[routes[2].points.length-1]=closestTaxiMark([2800,1810],routes[1]);
   routes[3].points=[...routes[3].points.slice(0,-1),closestTaxiMark(routes[3].points.at(-1),routes[1])];
   routes[4].points=[closestTaxiMark(routes[4].points[0],routes[0]),...routes[4].points.slice(1)];
-  // Tie gate lead-in paint into the revised apron centerlines.
-  const leads={
-   G11:[[2242,1513],[2195,1485],[2059,1460]],
-   G12:jfkG12LeadIn(),
-   G13:[[2366,1513],[2400,1420]],
-   G14:[[2600,1660],[2725,1695],[2800,1730]],
-   B22:[[2150,1247],[2070,1280]],
-   B23:[[2222,1247],[2222,1335]],
-   B24:[[2294,1247],[2294,1335]],
-   T41:[[2470,1893],[2470,1933]],
-   T42:[[2534,1893],[2534,1931]],
-   T43:[[2598,1893],[2605,1921]],
-   T48:[[2490,2206],[2525,2240],[2525,2260]]
+  // Merge each stand into a specific apron lane in its usable taxi direction.
+  const merges={
+   G11:[2,2057,1412,-1,55,60],
+   G13:[4,2400,1400,-1,40,38],
+   G14:[1,2800,1732,1,58,37],
+   B22:[2,2066,1435,1,50,56],
+   B23:[1,2300,1335,1,47,46],
+   B24:[1,2372,1335,1,47,46],
+   T41:[2,2401,1828,-1,34,39],
+   T42:[2,2466,1828,-1,34,39],
+   T43:[2,2665,1828,1,34,39],
+   T48:[1,2525,2308,1,38,45]
   };
-  const apronTargets={G11:2,G12:4,G13:4,G14:1,B22:2,B23:1,B24:1,T41:2,T42:2,T43:2,T48:1};
-  for(const [gate,points] of Object.entries(leads)){
-   if(gate!=='G12')points[points.length-1]=closestTaxiMark(points.at(-1),routes[apronTargets[gate]]);
-   routes.push({points,width:12,name:'Gate '+gate,precurved:gate==='G12'});
+  for(const gate of airportGates(a)){
+   const points=gate.id==='G12'?jfkG12LeadIn():jfkGateLeadIn(gate,routes,merges[gate.id]);
+   routes.push({points,width:12,name:'Gate '+gate.id,precurved:true});
   }
  }
  for(const [i,r] of runways.entries()){
@@ -174,6 +172,25 @@ function roundedTaxiPath(points,unroundedTurns=[]){
  }
  path.push(points.at(-1));return path;
 }
+function jfkGateLeadIn(gate,routes,[lane,x,z,direction,departure,arrival]){
+ const route=routes[lane],path=taxiMarkingPath(route);
+ const start=[gate.x+gate.dx*(gate.reach+51),gate.z+gate.dz*(gate.reach+51)];
+ const end=closestTaxiMark([x,z],route);
+ let tangent=[0,1],nearest=Infinity;
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+  if(!length)continue;
+  const t=Math.max(0,Math.min(1,((end[0]-a[0])*dx+(end[1]-a[1])*dz)/(length*length)));
+  const distance=Math.hypot(a[0]+t*dx-end[0],a[1]+t*dz-end[1]);
+  if(distance<nearest){nearest=distance;tangent=[dx/length*direction,dz/length*direction]}
+ }
+ const first=[start[0]+gate.dx*departure,start[1]+gate.dz*departure];
+ const last=[end[0]-tangent[0]*arrival,end[1]-tangent[1]*arrival];
+ return Array.from({length:41},(_,i)=>{
+  const t=i/40,u=1-t;
+  return start.map((v,k)=>u*u*u*v+3*u*u*t*first[k]+3*u*t*t*last[k]+t*t*t*end[k]);
+ });
+}
 function jfkG12LeadIn(){
  // Start on the stand axis and finish tangent to apron taxiway E.
  return Array.from({length:33},(_,i)=>{
@@ -194,6 +211,20 @@ function closestTaxiMark([x,z],route){
   if(gap<distance){distance=gap;nearest=point}
  }
  return nearest;
+}
+function airportServiceRoadRuns(airport,points,width){
+ if(airport.style!=='jfk')return [points];
+ const samples=sampleGroundPath(points,4),runs=[];
+ let current=[];
+ for(let i=1;i<samples.length;i++){
+  const [x,z]=samples[i-1],p=samples[i],dx=p[0]-x,dz=p[1]-z,length=Math.hypot(dx,dz)||1;
+  const overAirside=[-1,0,1].some(side=>airportPaved(airport.x+x+dx/2-side*dz*width/(2*length),
+   airport.z+z+dz/2+side*dx*width/(2*length)));
+  if(overAirside){if(current.length)runs.push(current);current=[]}
+  else {if(!current.length)current.push(samples[i-1]);current.push(p)}
+ }
+ if(current.length)runs.push(current);
+ return runs;
 }
 function taxiMarkingPath(route){
  return route.precurved?route.points:roundedTaxiPath(route.points);
@@ -415,4 +446,5 @@ function drawAdditionalAirports(){
   }
  }
 }
+
 

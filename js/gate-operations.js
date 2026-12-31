@@ -537,7 +537,7 @@ function airportOpsAction(){
   else if(route)routeArrivalToStand(o,route);
   else airportOpsSet('departure');
   msg(route?'Tug disconnected. Follow the taxi route to '+runwayName(map.runway)+'.':
-   'Tug disconnected. Taxi to the hold-short line for '+runwayName(map.runway)+'.');
+   'Tug disconnected. No taxi guide from this position. Taxi manually to the '+runwayName(map.runway)+' hold-short line.');
  }else if(o.stage==='departure'){
   const clearance=takeoffClearance(map.runway,map.holding);
   if(!clearance.ready){o.clearanceUntil=p.log.time+5;syncAirportOps();return}
@@ -581,7 +581,7 @@ function updateAirportOps(dt){
   o.timer-=dt;
   if(o.timer<=0){
    if(o.taxiAfterStart){routeArrivalToStand(o,o.taxiAfterStart);o.taxiAfterStart=null;msg('Engines ready. Follow the taxi guide.')}
-   else if(o.coldTug){airportOpsSet('departure');msg('Engines ready. Taxi to the hold-short line.')}
+   else if(o.coldTug){airportOpsSet('departure');msg('Engines ready. No taxi guide. Taxi manually to the hold-short line.')}
    else {airportOpsSet('atGate');msg('Engines ready. Begin pushback when clear.')}
   }
  }
@@ -774,3 +774,4 @@ $('gateChart').onclick=()=>{
 for(const gate of airportGates(jfkAirport()))$('jfkGate').add(new Option(gate.id,gate.id));
 $('jfkGate').value='G12';
 for(const runway of jfkDepartureEnds())$('jfkRunway').add(new Option(runwayName(runway),runwayName(runway)));
+
