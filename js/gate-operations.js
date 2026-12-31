@@ -423,25 +423,42 @@ function updateAirportPushback(dt,gp){
  if(!tug.controlled)return false;
  const braking=p.brake||controlHeld('wheelBrake')||gp.brake;
  const forward=strongest(Number(controlHeld('throttleUp')),gp.throttle);
- const target=braking?0:controlHeld('taxiBackup')?-2.4:Math.max(0,forward)*2.4;
+ const target=braking?0:controlHeld('taxiBackup')?-2.9:Math.max(0,forward)*2.4;
  tug.speed+=clamp(target-tug.speed,-(braking?8:4)*dt,(braking?8:4)*dt);
  if(!tug.speed){p.backupSpeed=p.v=0;p.velocity=[0,0,0];return true}
  const steering=strongest(axis('yawRight','yawLeft'),gp.yaw);
- const heading=(tug.hd+steering*tug.speed*8*dt+360)%360;
- const [x,z]=tugPoint(tug.x,tug.z,heading,0,tug.speed*dt);
  const [nose,main]=tugGearStations();
- const [nx,nz]=tugPoint(x,z,heading,0,-1.65);
- const [mx,mz]=tugPoint(p.x,p.z,p.hd,0,main);
- const aircraftHeading=airportOpsHeading(nx-mx,nz-mz);
- const [px,pz]=tugPoint(nx,nz,aircraftHeading,0,-nose);
+ const mainTrack=aircraft==='737'?boeing737Dimensions.mainX:fleetGearSpecs[aircraft].main[0];
  const span=aircraft==='737'?boeing737Dimensions.span:fleetDimensions[aircraft].span;
  const tail=aircraft==='737'?boeing737Dimensions.tail:-fleetDimensions[aircraft].length*.5;
- const footprints=[[x,z],[nx,nz],[px,pz],tugPoint(px,pz,aircraftHeading,0,tail),
-  ...[-1,1].map(side=>tugPoint(px,pz,aircraftHeading,side*span/2,main))];
- if(Math.abs(headingError(heading,aircraftHeading))>58||
-    !airportPaved(px,pz)||!footprints.every(([x,z])=>tugGroundClear(o.map.airport,x,z))){
+ const airport=o.map.airport;
+ const nearPavement=([x,z])=>airportPaved(x,z)||[[1.25,0],[-1.25,0],[0,1.25],[0,-1.25]]
+  .some(([dx,dz])=>airportPaved(x+dx,z+dz));
+ const articulation=headingError(p.hd,tug.hd);
+ const maxTurn=Math.abs(tug.speed)*9*dt;
+ const requested=steering*tug.speed*9*dt;
+ const corrective=clamp(articulation,-maxTurn,maxTurn);
+ const [mx,mz]=tugPoint(p.x,p.z,p.hd,0,main);
+ let move;
+ // Near the coupling limit, trim steering and keep rolling if a safe move exists.
+ for(const turn of [requested,requested*.45,0,corrective]){
+  const heading=(tug.hd+turn+360)%360;
+  const [x,z]=tugPoint(tug.x,tug.z,heading,0,tug.speed*dt);
+  const [nx,nz]=tugPoint(x,z,heading,0,-1.65);
+  const aircraftHeading=airportOpsHeading(nx-mx,nz-mz);
+  const angle=Math.abs(headingError(heading,aircraftHeading));
+  if(angle>65||(angle>48&&angle>Math.abs(articulation)&&turn!==corrective))continue;
+  const [px,pz]=tugPoint(nx,nz,aircraftHeading,0,-nose);
+  const wheels=[[x,z],[nx,nz],tugPoint(px,pz,aircraftHeading,-mainTrack,main),tugPoint(px,pz,aircraftHeading,mainTrack,main)];
+  const body=[[px,pz],tugPoint(px,pz,aircraftHeading,0,tail),
+   tugPoint(px,pz,aircraftHeading,-span/2,main),tugPoint(px,pz,aircraftHeading,span/2,main)];
+  if(!wheels.every(nearPavement)||![...wheels,...body].every(([x,z])=>tugGroundClear(airport,x,z,true)))continue;
+  move={x,z,heading,px,pz,aircraftHeading};break;
+ }
+ if(!move){
   tug.speed=p.backupSpeed=p.v=0;p.velocity=[0,0,0];tug.blocked=true;return true;
  }
+ const {x,z,heading,px,pz,aircraftHeading}=move;
  tug.blocked=false;
  p.velocity=[(px-p.x)/dt,0,(pz-p.z)/dt];
  p.x=px;p.z=pz;p.v=Math.max(0,tug.speed);p.backupSpeed=Math.max(0,-tug.speed);
@@ -639,7 +656,7 @@ function syncAirportOps(){
  if(clearance&&(clearance.ready||o.clearanceUntil>p.log.time||!guide||guide.remaining<90||airportOpsOnRunway(map.runway,1)))hint=clearance.hint;
  if(!hint&&stage==='starting')hint='Starting engines… '+Math.ceil(o.timer)+' s';
  if(!hint&&stage==='pushback')hint=p.brake?'Parking brake set · press '+boundKey('brake')+' to release':
-  p.tug?.blocked?'Tug stopped at a clearance limit · try the other direction or disconnect':
+  p.tug?.blocked?'Clearance limit · pull forward to straighten, or disconnect':
   o.guide?.distance>5?'Outside pushback guide · steer toward the cyan lane':
   o.guide&&o.guide.remaining<=2?'At the stop marker · brake or disconnect':
   'Hold '+boundKey('taxiBackup')+' to follow the arrows'+(o.guide?' · '+Math.ceil(o.guide.remaining)+' m to stop':'');

@@ -1,3 +1,9 @@
+## 0.19.23 — More forgiving pushback
+
+- Limit sharp tug steering near the coupling limit before stopping movement.
+- Allow wing and tail overhang while checking pavement at the wheels and checking the rig against obstacles.
+- Increase reverse tug speed slightly.
+
 ## 0.19.22 — JFK marking connections
 
 - Aligned gate lead-in endpoints with their painted taxiway centerlines and closed gaps in apron and runway connections.
