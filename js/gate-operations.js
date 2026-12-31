@@ -32,10 +32,8 @@ function jfkTaxiClear(airport,x,z){
 }
 
 function jfkTaxiRoute(airport,start,end,runway,goal){
- if(runway.index===3){
-  const marked=jfkMarkedTaxiRoute(airport,start,end,runway,goal);
-  if(marked)return marked;
- }
+ const marked=jfkMarkedTaxiRoute(airport,start,end,runway,goal);
+ if(marked)return marked;
  const step=runway.index===3?8:16,key=(x,z)=>x+','+z;
  const marks=airportTaxiRoutes(airport).flatMap(route=>sampleGroundPath(taxiMarkingPath(route),6))
   .map(([x,z])=>[x+airport.x,z+airport.z]);
@@ -232,52 +230,31 @@ function buildJfkDeparture(gate,runway,plane=aircraft){
 
 
 function buildJfkOperations(){
- const airport=airfieldLayouts.find(a=>a.id==='jfk'),runway=airportRunways(airport)[0];
- const gate=airportGates(airport).find(g=>g.id==='G12');
- const taxi=airportTaxiRoutes(airport);
- const connector=taxi.find(r=>r.name==='K'&&!r.hold&&r.points.length===3);
- const local=(u,v)=>relativeAirfieldPoint(airport,runway,u,v);
+ const airport=jfkAirport(),runway=airportRunways(airport)[0];
+ const gate=airportGates(airport).find(g=>g.id==='G12'),taxi=airportTaxiRoutes(airport);
  const world=([x,z])=>[airport.x+x,airport.z+z];
- const parallel=runway.width/2+104;
- const [,junction]=airportLocal(runway,...world(connector.points[0]));
- const hold=local(96,85),crossHold=local(parallel,2130);
- const apron=[...connector.points,...taxi[0].points.slice(1,3),...taxi[4].points.slice(0,-1),[2400,1335]];
- const gatePoint=[gate.px,gate.pz],gateHeading=(gate.hd+180)%360;
- const push={straight:65,radius:42,speed:4.3};
- push.length=push.straight+push.radius*Math.PI/2;
- const pushPose=distance=>{
-  const angle=clamp((distance-push.straight)/push.radius,0,Math.PI/2);
-  return {point:[gate.px-push.radius*(1-Math.cos(angle)),gate.pz-Math.min(distance,push.straight)-push.radius*Math.sin(angle)],heading:angle/rad};
- };
- const pushEnd=pushPose(push.length).point;
- const parking=[...apron,[2400,1370],[2370,1406],[2335,1420],[2304,1460],gatePoint];
- const out=[pushEnd,[2325,1437],[2371,1422],[2394,1402],[2400,1374],...apron.slice().reverse()];
- const route=(points,goal)=>makeAirportOpsRoute(roundedTaxiPath(points).map(world),goal);
- const line=route([hold,local(69,75),local(33,75),local(0,84),local(0,128),local(0,235)],'RWY 04L centerline');
- const departure=route([...out,local(parallel,195),local(parallel,135),local(115,111),hold],'Hold short · 04L');
- const exits=airportTaxiRoutes(airport).filter(r=>r.hold?.[0]===runway&&r.hold[2]>75).map(t=>{
-  const station=t.hold[2],points=t.points;
-  const final=points.at(-1),[,end]=airportLocal(runway,...world(final));
-  const late=end>2130;
-  return {station,late,label:'K'+(station===runway.length*.25?2:station===runway.length*.54?3:station===runway.length*.78?4:5),
-   threshold:world(local(0,station-47)),taxi:route(
-    late?[...points,local(parallel,2130)]:[...points,local(parallel,junction),...parking.slice(1)],
-    late?'Hold short · 13L':'Gate '+gate.id),final:world(final)};
- });
- const taxiways=taxi.filter(r=>!r.hold).map(({name,points})=>({name,...route(points,name)}));
- return {airport,runway,gate,gatePoint:world(gatePoint),gateHeading,push,pushPose,world,departure,line,exits,taxiways,
-  holding:airportDepartureHold(airport),hold:world(hold),crossHold:world(crossHold),returnFromCross:route([crossHold,local(parallel,junction),...parking.slice(1)],'Gate '+gate.id),
-  beyondRunway:world(local(0,runway.length-24)),runwayStation:station=>world(local(0,station))};
+ const lead=taxi.find(r=>r.name==='Gate G12');
+ const gatePoint=world([gate.px,gate.pz]),leadEnd=world(lead.points[0]);
+ const exits=taxi.filter(r=>r.hold?.[0]===runway&&r.hold[2]>75).map((connector,index)=>{
+  const points=taxiMarkingPath(connector).map(world),end=points.at(-1);
+  const arrival=jfkMarkedTaxiRoute(airport,end,leadEnd,runway,'Gate '+gate.id);
+  if(!arrival)return null;
+  return {station:connector.hold[2],side:connector.hold[1],label:'K'+(index+2),threshold:points[0],
+   taxi:makeAirportOpsRoute([...points,...arrival.points.slice(1),gatePoint],'Gate '+gate.id)};
+ }).filter(Boolean);
+ const runwayStation=station=>{const [x,,z]=airportWorld(runway,0,station);return [x,z]};
+ return {airport,runway,gate,gatePoint,gateHeading:(gate.hd+180)%360,exits,runwayStation,
+  taxiways:taxi.filter(r=>!r.hold).map(r=>({name:r.name,...makeAirportOpsRoute(taxiMarkingPath(r).map(world),r.name)})),
+  beyondRunway:runwayStation(runway.length-24)};
 }
 function buildRunwayEntry(airport){
- // Reuse the complete JFK lineup path, including its curved lead-on.
- if(airport.style==='jfk')return jfkOperations??=buildJfkOperations();
  const runway=airportRunways(airport)[0],holding=airportDepartureHold(airport);
  const point=(u,v)=>{const [x,,z]=airportWorld(runway,u,v);return [x,z]};
  const {spawn,side,station,line}=holding;
  const hold=point(...spawn),name=runwayName(runway);
  const lineup=[hold,point(side*line,station),point(side*24,station),point(0,station+22),point(0,station+118)];
- return {airport,runway,holding,hold,taxiways:[],
+ return {airport,runway,holding,hold,taxiways:airportTaxiRoutes(airport).filter(r=>!r.hold).map(r=>({name:r.name,
+  ...makeAirportOpsRoute(taxiMarkingPath(r).map(([x,z])=>[airport.x+x,airport.z+z]),r.name)})),
   line:makeAirportOpsRoute(roundedTaxiPath(lineup),'RWY '+name+' centerline')};
 }
 function buildTaxiArrival(airport,runway=airportRunways(airport)[0],reversed=false){
@@ -613,13 +590,7 @@ function airportOpsAction(){
   }
   (o.clearedCrossings??=[]).push(runway);
   o.notice='';routeArrivalToStand(o,route);msg('Cleared to cross runway '+name+'.');
- }else if(o.stage==='crossing'){
-  const [,v]=airportLocal(map.runway,p.x,p.z);
-  if(!airportOpsStopped()||v<2112||!airportOpsAt(map.crossHold,22)){
-   o.notice='Stop before the 13L crossing line to request clearance.';o.noticeUntil=p.log.time+5;syncAirportOps();return;
-  }
-  o.notice='';airportOpsSet('parking',map.returnFromCross);
-  msg('Cleared to cross Runway 13L. Continue on Taxiway K toward Gate '+map.gate.id+'.');
+
  }
  syncAirportOps();
 }
@@ -645,7 +616,7 @@ function updateAirportOps(dt){
    else {airportOpsSet('atGate');msg('Engines ready. Begin pushback when clear.')}
   }
  }
- if(o.stage==='crossing'&&airportOpsOnRunway(o.crossing?.runway??airportRunways(map.airport)[2])){
+ if(o.stage==='crossing'&&o.crossing&&airportOpsOnRunway(o.crossing.runway)){
   o.notice='Runway crossing requires clearance. Return to the hold line.';o.noticeUntil=p.log.time+5;
  }
  if(o.stage==='lineup'){
@@ -678,8 +649,7 @@ function updateAirportOps(dt){
   const exit=map.exits.find(e=>Math.abs(along-e.station)<(map.stand?37:110)&&(e.side??1)*u>(map.stand?map.runway.width/2+5:28));
   if(exit){
    o.exit=exit;
-   if(map.stand||!exit.late)routeArrivalToStand(o,exit.taxi);
-   else airportOpsSet('crossing',exit.taxi);
+   routeArrivalToStand(o,exit.taxi);
    o.notice='';
   }
  }
@@ -834,5 +804,6 @@ $('gateChart').onclick=()=>{
 for(const gate of airportGates(jfkAirport()))$('jfkGate').add(new Option(gate.id,gate.id));
 $('jfkGate').value='G12';
 for(const runway of jfkDepartureEnds())$('jfkRunway').add(new Option(runwayName(runway),runwayName(runway)));
+
 
 

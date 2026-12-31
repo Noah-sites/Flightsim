@@ -1,3 +1,8 @@
+## 0.19.27 — JFK runway alignment
+
+- Realigned the four JFK runway thresholds, lengths, and widths using FAA diagram AL-610. The terminal campus remains simplified.
+- Rebuilt the runway parallel connections, hold marks and G12 arrival routing to match the shifted runway system.
+
 ## 0.19.26 — JFK outer runway repositioned
 
 - Shifted 13R/31L toward the terminals, kept its length, and connected Taxiway N on the apron side.
@@ -280,4 +285,5 @@ Adjustable time, sun-driven shadow, twilight gradients, projected moon and stars
 ### v0.12.0 integration fixes
 
 Resolve moderate runway tail scrapes before generic crash response, taper rear collision hulls, save end-of-rollout reports, keep renderer controls out of fullscreen, and keep pause accessible on narrow screens. See DEVELOPMENT_PROGRESS.md for benchmark results and coverage.
+
 
