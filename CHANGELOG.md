@@ -1,3 +1,8 @@
+## 0.19.21 — JFK apron and G12 merge
+
+- Paint taxi guidance directly on the continuous JFK apron and retain dedicated taxiway pavement outside it.
+- Replace G12’s angular lead-in with a tangent curve used by the markings and taxi search.
+
 ## 0.19.20 — JFK taxiway repairs
 
 - Rerouted B, C, and D clear of terminal footprints and added gate lead-in connections.

@@ -33,8 +33,7 @@ function jfkTaxiClear(airport,x,z){
 
 function jfkTaxiRoute(airport,start,end,runway,goal){
  const step=runway.index===3?8:16,key=(x,z)=>x+','+z;
- const marks=airportTaxiRoutes(airport).filter(route=>!route.name.startsWith('Gate '))
-  .flatMap(route=>sampleGroundPath(roundedTaxiPath(route.points),6))
+ const marks=airportTaxiRoutes(airport).flatMap(route=>sampleGroundPath(taxiMarkingPath(route),6))
   .map(([x,z])=>[x+airport.x,z+airport.z]);
  const grid=new Map(),cell=32;
  for(const point of marks){
