@@ -1,3 +1,8 @@
+## 0.19.25 — G12 painted taxi route
+
+- The default G12 departure joins the nearest reachable paint after pushback and follows connected centerlines to the 04L hold point.
+- Added a painted connector into the 04L hold area.
+
 ## 0.19.24 — JFK ground route repairs
 
 - Cleared the runway intersection and G11 garage conflict. Moved ramp equipment away from Terminal 8 taxi lines.

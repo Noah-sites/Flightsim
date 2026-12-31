@@ -141,6 +141,10 @@ function airportTaxiRoutes(a){
  if(a.style==='jfk'){
   const end=routes[1].points.at(-1),parallel=routes.find(r=>r.name==='K'&&!r.hold);
   routes.push({points:[end,closestTaxiMark(end,parallel)],width:27,name:'B–K'});
+  const runway=runways[0],connector=routes.find(r=>r.hold?.[0]===runway&&r.hold[2]===75);
+  const hold=relativeAirfieldPoint(a,runway,...airportDepartureHold(a).spawn);
+  routes.push({points:[closestTaxiMark(hold,connector),hold],width:12,name:'04L hold lead'});
+
  }
  if(a.style==='dfw'){
   // Cross-field taxiways join the outer parallels and central concourses.
@@ -446,5 +450,6 @@ function drawAdditionalAirports(){
   }
  }
 }
+
 
 
