@@ -1,3 +1,9 @@
+## 0.19.26 — JFK outer runway repositioned
+
+- Shifted 13R/31L toward the terminals, kept its length, and connected Taxiway N on the apron side.
+- Added crossing hold markings where K and N meet the relocated runways and connected the 13R and 31L hold-short points to the painted taxiway network.
+- Updated G12 departure and K2 arrival guidance for the 13R crossing.
+
 ## 0.19.25 — G12 painted taxi route
 
 - The default G12 departure joins the nearest reachable paint after pushback and follows connected centerlines to the 04L hold point.

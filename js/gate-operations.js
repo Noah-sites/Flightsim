@@ -32,6 +32,10 @@ function jfkTaxiClear(airport,x,z){
 }
 
 function jfkTaxiRoute(airport,start,end,runway,goal){
+ if(runway.index===3){
+  const marked=jfkMarkedTaxiRoute(airport,start,end,runway,goal);
+  if(marked)return marked;
+ }
  const step=runway.index===3?8:16,key=(x,z)=>x+','+z;
  const marks=airportTaxiRoutes(airport).flatMap(route=>sampleGroundPath(taxiMarkingPath(route),6))
   .map(([x,z])=>[x+airport.x,z+airport.z]);
@@ -315,7 +319,7 @@ function routeArrivalToStand(o,route){
   });
   if(!runway||o.clearedCrossings?.includes(runway))continue;
   let stop=d-32;
-  if(o.departing&&map.airport.style==='jfk'){
+  if(map.airport.style==='jfk'){
    // Walk back to the painted clearance boundary, measured across the runway.
    for(stop=d;stop>0;stop=Math.max(0,stop-2)){
     const [u]=airportLocal(runway,...airportOpsRoutePoint(route,stop));
@@ -674,8 +678,8 @@ function updateAirportOps(dt){
   const exit=map.exits.find(e=>Math.abs(along-e.station)<(map.stand?37:110)&&(e.side??1)*u>(map.stand?map.runway.width/2+5:28));
   if(exit){
    o.exit=exit;
-   if(map.stand)routeArrivalToStand(o,exit.taxi);
-   else airportOpsSet(exit.late?'crossing':'parking',exit.taxi);
+   if(map.stand||!exit.late)routeArrivalToStand(o,exit.taxi);
+   else airportOpsSet('crossing',exit.taxi);
    o.notice='';
   }
  }

@@ -11,7 +11,7 @@ const airports=[
 // the primary threshold. Airport campus geometry is shared with the chart.
 const airfieldLayouts=[
  {id:'jfk',name:'New York · Kennedy International',code:'JFK',x:-4800,z:-9000,hd:40,elev:4,length:3460,width:46,
-  runways:[[0,0,40,3460,46,'04L'],[2200,-600,40,2560,61,'04R'],[-500,3050,130,3050,46,'13L'],[-1040,890,130,4420,61,'13R']],
+  runways:[[0,0,40,3460,46,'04L'],[2200,-600,40,2560,61,'04R'],[-500,3050,130,3050,46,'13L'],[-886,2784,130,4420,61,'13R']],
   terminals:[[2205,1590,198,142,18],[2090,1060,246,110,22],[2420,1970,230,90,18],[2600,1350,150,82,15],[2580,2330,188,89,18]],
   style:'jfk'},
  {id:'lhr',name:'London · Heathrow',code:'LHR',x:9000,z:4500,hd:90,elev:25,length:3902,width:50,
@@ -269,3 +269,4 @@ function runwayRotationClearance(){
  for(const t of mesh)for(const v of t.v)lowest=Math.min(lowest,profile().height+dot(v,[p.right[1],p.up[1],p.forward[1]]));
  return -lowest+.35;
 }
+

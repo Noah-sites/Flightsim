@@ -29,9 +29,9 @@ function airportCampus(a){
 }
 // Airside routes and their width are shared by the paint, chart and surface queries.
 const airportAirside={
- jfk:{sides:[1,-1,1,1],aprons:[[1840,850,660,500],[1980,1370,820,495],[2080,1870,795,620]],
+ jfk:{sides:[1,-1,1,-1],aprons:[[1840,850,660,500],[1980,1370,820,495],[2080,1870,795,620]],
   routes:[[[1940,920],[2050,745],[2360,745],[2520,755]],[[1900,1280],[2040,1335],[2450,1335],[2545,1310],[2550,1480],[2800,1500],[2800,1810],[2730,2220],[2525,2260],[2525,2470],[2260,2470]],[[2070,1280],[2055,1530],[2055,1720],[2110,1800],[2200,1890],[2320,1880],[2400,1828],[2660,1828],[2800,1810]],[[2520,755],[2650,1060],[2545,1310]],[[2380,746.25],[2394,798],[2400,873],[2400,1420]]],
-  links:[[0,1740,0,0],[1,1540,0,-1],[2,2210,0,0],[3,2320,0,0]]},
+  links:[[0,1740,0,0],[1,1540,0,-1],[2,2210,0,0],[3,3350,0,0]]},
  lhr:{sides:[1,-1],aprons:[[485,-1140,1030,660],[1700,-1090,1070,652],[2700,-1242,460,430]],
   routes:[[[530,-1165],[640,-1050],[900,-977],[1460,-975],[1675,-940],[1810,-945],[2500,-936],[2770,-974],[3060,-1070]],[[530,-1165],[470,-845],[500,-625],[690,-545],[1540,-535],[1860,-545],[2650,-555],[2970,-660],[3060,-1070]],[[1640,-940],[1630,-680],[1540,-535]],[[2450,-940],[2690,-1140],[3010,-1180]]],
   links:[[0,600,1,0],[0,1770,1,2],[0,3140,1,-1],[1,425,0,0],[1,2800,0,-1]]},
@@ -144,6 +144,13 @@ function airportTaxiRoutes(a){
   const runway=runways[0],connector=routes.find(r=>r.hold?.[0]===runway&&r.hold[2]===75);
   const hold=relativeAirfieldPoint(a,runway,...airportDepartureHold(a).spawn);
   routes.push({points:[closestTaxiMark(hold,connector),hold],width:12,name:'04L hold lead'});
+  const outer=runways[3];
+  for(const [end,side,station] of [[outer,-1,75],[reverseRunway(outer),1,outer.length-75]]){
+   const entry=routes.find(r=>r.hold?.[0]===outer&&r.hold[2]===station);
+   const stop=relativeAirfieldPoint(a,end,side*(airportHoldOffset(end)+25),75);
+   routes.push({points:[closestTaxiMark(stop,entry),stop],width:12,name:runwayName(end)+' hold lead'});
+  }
+
 
  }
  if(a.style==='dfw'){
@@ -321,7 +328,27 @@ function airfieldPavement(a){
   }
  }
  if(a.style==='jfk'){
-  const r=airportRunways(a)[0];
+  const r=airportRunways(a)[0],outer=airportRunways(a)[3];
+  // Paint both approaches where K and N cross the relocated runway pair.
+  for(const [name,crossed] of [['K',outer],['N',r]]){
+   const taxi=airportTaxiRoutes(a).find(route=>route.name===name&&!route.hold&&route.points.length===2);
+   const [from,to]=taxi.points;
+   const [u0,v0]=airportLocal(crossed,a.x+from[0],a.z+from[1]);
+   const [u1,v1]=airportLocal(crossed,a.x+to[0],a.z+to[1]);
+   const crossing=-u0/(u1-u0),station=mix(v0,v1,crossing);
+   if(crossing<0||crossing>1||station<0||station>crossed.length)continue;
+   const dx=to[0]-from[0],dz=to[1]-from[1],length=Math.hypot(dx,dz);
+   const crossbar=(left,right,t)=>[left,right].map(side=>[
+    from[0]+dx*t-side*dz/length,from[1]+dz*t+side*dx/length
+   ]);
+   for(const side of [-1,1]){
+    const hold=(side*airportHoldOffset(crossed)-u0)/(u1-u0);
+    const away=Math.sign(hold-crossing);
+    for(const offset of [.55,1.55])ribbon(crossbar(-12,12,hold+away*offset/length),.34,.215,'#f2c553');
+    for(const offset of [.55,1.55])for(let s=-12;s<12;s+=3)
+     ribbon(crossbar(s,s+1.8,hold-away*offset/length),.34,.215,'#f2c553');
+   }
+  }
   const {outline,line}=jfkDepartureHold;
   surface(r,outline,.105,'#626a6b',true);
   const local=([u,v])=>relativeAirfieldPoint(a,r,u,v);
