@@ -125,7 +125,7 @@ function drawAirportFloodPools(){
   airportBuildings(a);
   for(const {x,z,r} of a.floods){
    if(Math.hypot(a.x+x-cam.x,a.z+z-cam.z)>2200)continue;
-   if(!airportAirside[a.style].aprons.some(([u,v,w,d])=>x-r>=u&&z-r>=v&&x+r<=u+w&&z+r<=v+d))continue;
+   if(![[-r,-r],[-r,r],[r,-r],[r,r]].every(([dx,dz])=>airportApronContains(a,x+dx,z+dz)))continue;
    for(let i=0;i<4;i++){
     const radius=r*(1-i*.15),color=dark>.83?['#252a2c','#302f2d','#403a30','#504635'][i]:['#505150','#5c5c55','#666256','#746a57'][i];
     const v=Array.from({length:14},(_,j)=>[a.x+x+Math.cos(j*2*Math.PI/14)*radius,a.elev+.107+i*.001,a.z+z+Math.sin(j*2*Math.PI/14)*radius]);
@@ -152,4 +152,5 @@ function drawAirportNightLights(){
   }
  }
 }
+
 

@@ -1,3 +1,9 @@
+## 0.19.28 — JFK apron and AirTrain
+
+- Built a continuous, tapered concrete terminal apron with subtle slab joints and taxi markings above the surface.
+- Added a static elevated landside AirTrain guideway with rails and supports.
+- Route the blue JFK taxi guide over the same centerline geometry as the yellow markings. The guide joins the paint from the actual pushback position.
+
 ## 0.19.27 — JFK runway alignment
 
 - Realigned the four JFK runway thresholds, lengths, and widths using FAA diagram AL-610. The terminal campus remains simplified.
@@ -285,5 +291,6 @@ Adjustable time, sun-driven shadow, twilight gradients, projected moon and stars
 ### v0.12.0 integration fixes
 
 Resolve moderate runway tail scrapes before generic crash response, taper rear collision hulls, save end-of-rollout reports, keep renderer controls out of fullscreen, and keep pause accessible on narrow screens. See DEVELOPMENT_PROGRESS.md for benchmark results and coverage.
+
 
 

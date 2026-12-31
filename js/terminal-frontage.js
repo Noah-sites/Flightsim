@@ -71,7 +71,7 @@ function terminalFrontageGeometry(a){
  if(a.terminalFrontageGeometry)return a.terminalFrontageGeometry;
  const plan=terminalFrontagePlan[a.id],ground=[],paint=[],doors=[];
  const surface=(target,polygon,color,height)=>{
-  const pieces=a.style==='jfk'?outsideTaxiAprons(polygon,airportAirside.jfk.aprons):[polygon];
+  const pieces=a.style==='jfk'?outsideTaxiAprons(polygon,airportApronPieces(a)):[polygon];
   for(const piece of pieces)target.push(...drapedRoadFaces(piece.map(([x,z])=>[a.x+x,a.z+z]),color,height));
  };
  for(const {width,points} of terminalFrontagePaths(a)){
@@ -165,4 +165,5 @@ function drawTerminalFrontageChart(g,{point,scale}){
   g.setLineDash([]);
  }
 }
+
 

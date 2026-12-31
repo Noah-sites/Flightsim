@@ -59,11 +59,10 @@ function paintNavChart(c,mini=false){
    };
    if(t.scale>.015){
     g.fillStyle='#7c847f';
-    for(const [u,v,w,d] of airportAirside[a.style].aprons){
-     const origin=point(a.x+u,a.z+v+d);g.fillRect(...origin,w*t.scale,d*t.scale);
-    }
+    for(const piece of airportApronPieces(a)){path(piece,true);g.fill()}
     g.strokeStyle='#b6aa78';g.lineWidth=1;
-    for(const route of airportTaxiRoutes(a)){path(roundedTaxiPath(route.points));g.stroke()}
+    for(const route of airportTaxiRoutes(a)){path(taxiMarkingPath(route));g.stroke()}
+    if(a.style==='jfk'){g.strokeStyle='#a6bccb';g.lineWidth=1.5;path(jfkAirTrainPath());g.stroke()}
     g.fillStyle='#c1c9c4';
     for(const part of airportBuildings(a)){
      if(part.radius<20||part.name==='Parked narrow-body aircraft')continue;
@@ -109,3 +108,4 @@ function initNavigation(){
  $('miniIn').onclick=()=>changeMiniRange(.5);$('miniOut').onclick=()=>changeMiniRange(2);
  try{miniOpen=localStorage.getItem('flightsim-minimap')==='true'}catch{}syncMinimap();
 }
+

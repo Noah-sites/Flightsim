@@ -110,7 +110,19 @@ function airportRampPaint(a){
   tiles.get(key).faces.push({v:v.map(([u,w])=>[a.x+u,a.elev+y,a.z+w]),color});
  }
  const rect=(x,z,w,d,c,y)=>shape(airportFootprint(x,z,w,d),c,y);
- for(const [x,z,w,d] of airportAirside[a.style].aprons){
+ if(a.style==='jfk'){
+  // Light slab joints and occasional panel tints over the connected concrete.
+  const joint=(x,z,w,d,color,level)=>{
+   for(const piece of clipToAirportApron(a,airportFootprint(x,z,w,d)))shape(piece,color,level);
+  };
+  for(let x=1830;x<2880;x+=24){
+   joint(x,820,.11,1680,'#91918a',.108);
+   for(let z=820;z<2500;z+=24){
+    joint(x,z,24,.11,'#92938c',.108);
+    if(terrainHash(x,z)>.88)joint(x+.2,z+.2,23.6,23.6,'#9c9d95',.101);
+   }
+  }
+ }else for(const [x,z,w,d] of airportAirside[a.style].aprons){
   for(let u=16;u<w;u+=16)for(let v=0;v<d;v+=64)rect(x+u,z+v,.12,Math.min(64,d-v),'#868b87',.108);
   for(let u=0;u<w;u+=32)for(let v=(u%64===0?16:32);v<d;v+=32)rect(x+u,z+v,Math.min(32,w-u),.12,'#858b86',.108);
   for(let u=0;u<w-12;u+=24)for(let v=0;v<d-12;v+=24)if(terrainHash(u+x,v+z)>.81){
@@ -150,4 +162,5 @@ function drawAirportRampPaint(){
   }
  }
 }
+
 

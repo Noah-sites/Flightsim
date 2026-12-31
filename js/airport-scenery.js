@@ -29,7 +29,11 @@ function airportCampus(a){
 }
 // Airside routes and their width are shared by the paint, chart and surface queries.
 const airportAirside={
- jfk:{sides:[-1,-1,1,-1],aprons:[[1840,850,660,500],[1980,1370,820,495],[2080,1870,795,620]],
+ jfk:{sides:[-1,-1,1,-1],
+  // Cross sections of one continuous terminal apron, tapering at both ends.
+  apronSections:[[820,1930,2420],[875,1840,2500],[1270,1840,2500],[1370,1980,2715],
+   [1440,1980,2805],[1780,1980,2805],[1870,2080,2855],[2260,2080,2875],
+   [2435,2080,2865],[2500,2160,2770]],
   routes:[[[1940,920],[2050,745],[2360,745],[2520,755]],[[1900,1280],[2040,1335],[2450,1335],[2545,1310],[2550,1480],[2800,1500],[2800,1810],[2730,2220],[2525,2260],[2525,2470],[2260,2470]],[[2070,1280],[2055,1530],[2055,1720],[2110,1800],[2200,1890],[2320,1880],[2400,1828],[2660,1828],[2800,1810]],[[2520,755],[2650,1060],[2545,1310]],[[2380,746.25],[2394,798],[2400,873],[2400,1420]]],
   links:[[0,1580,0,2],[2,1100,1,-1],[3,3180,0,0]]},
  lhr:{sides:[1,-1],aprons:[[485,-1140,1030,660],[1700,-1090,1070,652],[2700,-1242,460,430]],
@@ -238,33 +242,56 @@ function airportServiceRoadRuns(airport,points,width){
 function taxiMarkingPath(route){
  return route.precurved?route.points:roundedTaxiPath(route.points);
 }
-function clipTaxiSurface(points,axis,bound,sign){
+function airportApronPieces(a){
+ if(a.apronPieces)return a.apronPieces;
+ const plan=a.style?airportAirside[a.style]:airportCampus(a);
+ if(plan.apronSections){
+  const sections=plan.apronSections;
+  return a.apronPieces=sections.slice(1).map(([z,rightStart,rightEnd],i)=>{
+   const [prev,leftStart,leftEnd]=sections[i];
+   return [[leftStart,prev],[leftEnd,prev],[rightEnd,z],[rightStart,z]];
+  });
+ }
+ return a.apronPieces=plan.aprons.map(([x,z,w,d])=>[[x,z],[x+w,z],[x+w,z+d],[x,z+d]]);
+}
+function apronHalfPlane(a,b,sign=1){
+ return ([x,z])=>sign*((b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0]));
+}
+function clipTaxiSurface(points,evaluate){
  const result=[];
  for(let i=0;i<points.length;i++){
-  const a=points[i],b=points[(i+1)%points.length];
-  const da=(a[axis]-bound)*sign,db=(b[axis]-bound)*sign;
+  const a=points[i],b=points[(i+1)%points.length],da=evaluate(a),db=evaluate(b);
   if(da>=0)result.push(a);
   if((da<0&&db>0)||(da>0&&db<0)){
    const t=da/(da-db);
    result.push([mix(a[0],b[0],t),mix(a[1],b[1],t)]);
   }
  }
- return result;
+ const area=result.reduce((sum,[x,z],i)=>{
+  const [u,v]=result[(i+1)%result.length];
+  return sum+x*v-u*z;
+ },0);
+ return Math.abs(area)>.001?result:[];
+}
+function airportApronContains(a,x,z){
+ return airportApronPieces(a).some(piece=>piece.every((p,i)=>
+  apronHalfPlane(p,piece[(i+1)%piece.length])([x,z])>=-1e-6));
+}
+function clipToAirportApron(a,points){
+ return airportApronPieces(a).map(piece=>piece.reduce((inside,p,i)=>
+  clipTaxiSurface(inside,apronHalfPlane(p,piece[(i+1)%piece.length])),points)).filter(piece=>piece.length);
 }
 function outsideTaxiAprons(points,aprons){
  let pieces=[points];
- for(const [x,z,w,d] of aprons){
+ for(const apron of aprons){
   pieces=pieces.flatMap(piece=>{
    const outside=[];
-   for(const [axis,bound,sign] of [[0,x,-1],[0,x+w,1],[1,z,-1],[1,z+d,1]]){
-    const cut=clipTaxiSurface(piece,axis,bound,sign);
-    const area=cut.reduce((sum,[u,v],i)=>{
-     const [nextU,nextV]=cut[(i+1)%cut.length];
-     return sum+u*nextV-nextU*v;
-    },0);
-    if(Math.abs(area)>.001)outside.push(cut);
-    piece=clipTaxiSurface(piece,axis,bound,-sign);
-    if(piece.length<3)break;
+   for(let i=0;i<apron.length;i++){
+    const a=apron[i],b=apron[(i+1)%apron.length];
+    const cut=clipTaxiSurface(piece,apronHalfPlane(a,b,-1));
+    if(cut.length)outside.push(cut);
+    piece=clipTaxiSurface(piece,apronHalfPlane(a,b));
+    if(!piece.length)break;
    }
    return outside;
   });
@@ -296,8 +323,8 @@ function airfieldPavement(a){
    ribbon([[x,z],[u,v]],1,.19,'#e5bc52');
   }
  }
- const plot=a.style?airportAirside[a.style].aprons:airportCampus(a).aprons;
- for(const [x,z,w,d] of plot)rect(campus,x,z,w,d,.075,'#9b9e9a',true);
+ const plot=airportApronPieces(a);
+ for(const piece of plot)surface(campus,piece,.075,a.style==='jfk'?'#a2a29a':'#9b9e9a',true);
  for(const route of airportTaxiRoutes(a)){
   const path=taxiMarkingPath(route);
   if(a.style==='jfk'){
@@ -438,7 +465,7 @@ function airportOutlinePavement(a){
  }
  if(a.style){
   const axis={x:a.x,z:a.z,hd:0,elev:a.elev};
-  for(const [x,z,w,d] of airportAirside[a.style].aprons)strip(axis,x,z,w,d,.07,'#959d9b');
+  for(const piece of airportApronPieces(a))faces.push({v:piece.map(([x,z])=>airportWorld(axis,x,z,a.elev+.07)),color:a.style==='jfk'?'#a2a29a':'#959d9b'});
  }
  distantAirportPavement.set(a.id,faces);
  return faces;
@@ -467,6 +494,7 @@ function drawAdditionalAirports(){
   }
  }
 }
+
 
 
 

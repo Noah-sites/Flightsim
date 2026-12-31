@@ -31,6 +31,43 @@ const airportLandside={
   fences:[[[2240,3030],[2385,3070],[2500,3260],[2515,3535]],[[1025,2890],[1090,3155],[1315,3300]]]
  }
 };
+const jfkAirTrainAlignment=[
+ [1770,1000],[1777,1090],[1810,1220],[1815,1330],[1922,1430],
+ [1917,1530],[1870,1645],[1873,1750],[1940,1855],[2005,1965],
+ [2020,2140],[2038,2315],[2095,2520],[2145,2552]
+];
+function jfkAirTrainPath(){
+ return roundedTaxiPath(jfkAirTrainAlignment);
+}
+function airportAirTrainStructures(a,m){
+ if(a.style!=='jfk')return;
+ const material={...m,wall:'#78858b',roof:'#909b9a',edge:'#4d585f'};
+ const path=sampleGroundPath(jfkAirTrainPath(),15),elevation=13;
+ for(let i=1;i<path.length;i++){
+  const [x,z]=path[i-1],[u,v]=path[i],dx=u-x,dz=v-z,len=Math.hypot(dx,dz);
+  if(len<.15)continue;
+  const hd=Math.atan2(dx,dz)/rad,cx=(x+u)/2,cz=(z+v)/2;
+  const deck=airportPrism(a,'AirTrain guideway',airportLocalBox(cx,cz,9.2,len+.03,hd),
+   elevation,material,{base:elevation-1.25,glass:false});
+  for(const offset of [-3.3,-1.55,1.55,3.3]){
+   const rail=airportLocalBox(cx+offset*dz/len,cz-offset*dx/len,.14,len+.045,hd);
+   airportAddFace(a,deck.shell,rail.map(([x,z])=>[x,elevation+.06,z]),'#343e45',[0,1,0]);
+   deck.shell.at(-1).physical=false;
+  }
+ }
+ const piers=sampleGroundPath(jfkAirTrainPath(),38);
+ for(let i=1;i<piers.length-1;i++){
+  const [x,z]=piers[i];
+  if(airportApronContains(a,x,z)||airportAt(a.x+x,a.z+z,12)||
+   airportTaxiRoutes(a).some(route=>{
+    const [u,v]=closestTaxiMark([x,z],route);
+    return Math.hypot(u-x,v-z)<route.width/2+6;
+   })||a.structures.some(part=>part.base<elevation-1.25&&airportContains(part.footprint,x,z)))continue;
+  airportPrism(a,'AirTrain support',airportFootprint(x-1.05,z-1.05,2.1,2.1,.24),
+   elevation-1.25,material,{glass:false});
+ }
+}
+
 function airportLandsideBuildings(a,m){
  const plan=airportLandside[a.style];
  for(const [name,x,z,w,d,h] of plan.buildings){
@@ -62,7 +99,7 @@ function airportLandsideFaces(a){
  const {roads,lots,fences}=airportLandside[a.style],base=[],detail=[],mesh=[];
  const surface=(target,points,color,height)=>{
   if(a.style==='jfk'){
-   for(const piece of outsideTaxiAprons(points,airportAirside.jfk.aprons))addSurface(target,piece,color,height);
+   for(const piece of outsideTaxiAprons(points,airportApronPieces(a)))addSurface(target,piece,color,height);
    return;
   }
   addSurface(target,points,color,height);
@@ -126,5 +163,6 @@ function drawAirportLandside(structures=false){
   }
  }
 }
+
 
 

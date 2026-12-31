@@ -165,6 +165,7 @@ function airportBuildings(a){
  airportLandsideBuildings(a,m);
  airportRampStructures(a,m);
  airportLightStructures(a,m);
+ airportAirTrainStructures(a,m);
  return a.structures;
 }
 function drawAirportBuildings(){
@@ -221,3 +222,4 @@ function airportCameraHeight(x,y,z){
  }
  return airportDistrictCameraHeight(x,y,z);
 }
+

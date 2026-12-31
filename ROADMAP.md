@@ -6,7 +6,7 @@ Completed in v0.14.0. JFK, Heathrow and Dallas/Fort Worth now have distinct arch
 
 ## JFK visual backlog
 
-- [ ] Add a static elevated AirTrain guideway between JFK terminal areas. Model tracks, support columns, and the terminal approaches on the landside. Keep the guideway clear of aircraft movement areas. Train vehicles and operating logic are outside this item.
+- [x] Add a static elevated AirTrain guideway between JFK terminal areas. Model tracks, support columns, and the terminal approaches on the landside. Keep the guideway clear of aircraft movement areas. Completed in v0.19.28 as static track and supports.
 
 ## Airport district development
 
@@ -56,3 +56,4 @@ Not yet approved for implementation:
 ## Development guardrails
 
 Preserve existing aircraft and spaceflight controls and features. Keep modules separated, avoid unnecessary dependencies and verify each change against the current main branch. Do not implement deferred features simply because they are recorded here.
+
