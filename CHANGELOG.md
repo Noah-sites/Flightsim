@@ -1,3 +1,7 @@
+## 0.19.29 — JFK landing terrain
+
+- Flattened the JFK 04L practice approach corridor while preserving the landing spawn.
+
 ## 0.19.28 — JFK apron and AirTrain
 
 - Built a continuous, tapered concrete terminal apron with subtle slab joints and taxi markings above the surface.

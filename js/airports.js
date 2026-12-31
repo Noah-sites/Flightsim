@@ -59,7 +59,11 @@ function airportWorld(a,x,z,y=a.elev){const h=a.hd*rad;return [a.x+x*Math.cos(h)
 function airportReserved(x,z){return airports.slice(1).some(a=>{const b=fieldBounds(a);if(b&&x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1)return true;return airportRunways(a).some(r=>{const [u,v]=airportLocal(r,x,z);return Math.abs(u)<650&&v>-4000&&v<r.length+600})})}
 function airportTerrain(x,z,y){
  for(const a of airports.slice(1)){const b=fieldBounds(a);if(b){const d=Math.hypot(Math.max(0,b.x0-500-x,x-b.x1-500),Math.max(0,b.z0-500-z,z-b.z1-500));if(d<1300)y=mix(a.elev,y,terrainSmooth(d/1300));continue}const [u,v]=airportLocal(a,x,z),d=Math.hypot(Math.max(0,Math.abs(u)-700),Math.max(0,-4200-v,v-a.length-750));if(d<1700)y=mix(a.elev,y,terrainSmooth(d/1700))}
- return y;
+ // Grade JFK's 04L approach from the landing spawn to the threshold.
+ const jfk=airfieldLayouts[0],approach=airportRunways(jfk)[0];
+ const [side,along]=airportLocal(approach,x,z);
+ const shoulder=Math.hypot(Math.max(0,Math.abs(side)-850),Math.max(0,-4100-along,along));
+ return shoulder<1200?mix(jfk.elev,y,terrainSmooth(shoulder/1200)):y;
 }
 function airportAt(x,z,margin=0){return allRunways.find(a=>{const [u,v]=airportLocal(a,x,z);return Math.abs(u)<=a.width/2+margin&&v>=-margin&&v<=a.length+margin})}
 function runwayGround(p){return airportAt(p.x,p.z,8)||airports.find(a=>a.id===p.groundAirport)||activeAirport()}
