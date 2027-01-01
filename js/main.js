@@ -13,6 +13,7 @@ function loop(t){
   return;
  }
  if(pauseDialog.open){
+  paused = true;
   gamepad(true);
   physicsAccumulator = 0;
  }else if(paused || p.ended || controlsDialog.open){
@@ -69,10 +70,14 @@ $('level').onclick=()=>{orient(p.hd,rocket()?90:0);p.rollRate=p.pitchRate=0;p.tr
 $('pause').onclick=()=>{
  if(pauseDialog.open){pauseDialog.close();return}
  neutral();
+ paused = true;
  pauseDialog.showModal();
 };
 $('resumeFlight').onclick=()=>pauseDialog.close();
-pauseDialog.addEventListener('close', neutral);
+pauseDialog.addEventListener('close', ()=>{
+ if(!$('fsim').inert) paused = false;
+ neutral();
+});
 $('pauseFlightActions').addEventListener('click', event=>{
  if(event.target.closest('button')) pauseDialog.close();
 });
