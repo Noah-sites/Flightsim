@@ -1,3 +1,7 @@
+## 0.19.31 — JFK taxiway junction
+
+- Replaced the triangular split beside 04L with one shared A/D/K junction for pavement, paint, and taxi guidance.
+
 ## 0.19.30 — Pause menu
 
 - Moved renderer, quality, render distance, field of view, performance, and flight setup from above the flight view into the Pause menu.
