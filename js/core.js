@@ -83,13 +83,17 @@ function neutral(){keys={};clearHeldControls();mouseX=mouseY=0;spaceBrake=false;
 function recenter(){orbitYaw=cameraMode===3?34:0;orbitElev=cameraMode===3?18:profile().elev;zoom=profile().zoom*(cameraMode===3?1.35:1);chase=null}
 function toggleMouse(){mouseMode=!mouseMode;mouseX=mouseY=0;$('mousemode').textContent='Mouse yoke: '+(mouseMode?'On':'Off');$('mousemode').classList.toggle('active',mouseMode);$('mouseaim').classList.toggle('active',mouseMode);c.parentElement.classList.toggle('mouseflight',mouseMode)}
 function dead(x){return Math.abs(x)<.12?0:Math.sign(x)*(Math.abs(x)-.12)/.88}
-function gamepad(){
+function gamepad(menuOnly = false){
  const gp=typeof navigator!=='undefined'&&navigator.getGamepads?Array.from(navigator.getGamepads()).find(g=>g&&g.connected):null;
  padConnected=!!gp;
  if(!gp){gamepadPrev=[];return {pitch:0,roll:0,yaw:0,throttle:0,brake:false}}
  const b=i=>gp.buttons[i]?.value||0;
  const actions={1:'gear',2:'flapsRetract',3:'flapsExtend',4:'spoilers',5:'reverse',8:'camera',9:'pause'};
- for(const i of Object.keys(actions)){let v=b(+i)>.5;if(v&&!gamepadPrev[i])action(actions[i]);gamepadPrev[i]=v}
+ for(const [index, name] of Object.entries(actions)){
+  const pressed = b(Number(index)) > .5;
+  if(pressed && !gamepadPrev[index] && (!menuOnly || name === 'pause')) action(name);
+  gamepadPrev[index] = pressed;
+ }
  return {pitch:dead(gp.axes[1]||0),roll:dead(gp.axes[0]||0),yaw:dead(gp.axes[2]||0),throttle:b(7)-b(6),brake:b(0)>.5}
 }
 function controlHeld(action){

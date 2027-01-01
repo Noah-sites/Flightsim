@@ -2,7 +2,39 @@
 // Flightsim — main
 let physicsAccumulator=0;
 const PHYSICS_STEP=1/120;
-function loop(t){const dt=last?Math.min((t-last)/1000,.1):0;last=t;if(tape.active){drawReplay(dt);requestAnimationFrame(loop);return}if(paused||p.ended||controlsDialog.open){physicsAccumulator=0}else{physicsAccumulator+=dt;const framePad=gamepad();let steps=0;while(physicsAccumulator>=PHYSICS_STEP&&!paused&&!p.ended&&steps++<8){const previous=pose();update(PHYSICS_STEP,framePad);if(!p.ended)collisionStep(previous);afterStep(PHYSICS_STEP);if(typeof stepChallenge==='function')stepChallenge();physicsAccumulator-=PHYSICS_STEP}if(steps>=8)physicsAccumulator=Math.min(physicsAccumulator,PHYSICS_STEP)}mixFlight();draw();requestAnimationFrame(loop)}
+const pauseDialog = $('pauseMenu');
+
+function loop(t){
+ const dt = last ? Math.min((t - last) / 1000, .1) : 0;
+ last = t;
+ if(tape.active){
+  drawReplay(dt);
+  requestAnimationFrame(loop);
+  return;
+ }
+ if(pauseDialog.open){
+  gamepad(true);
+  physicsAccumulator = 0;
+ }else if(paused || p.ended || controlsDialog.open){
+  physicsAccumulator = 0;
+ }else{
+  physicsAccumulator += dt;
+  const framePad = gamepad();
+  let steps = 0;
+  while(physicsAccumulator >= PHYSICS_STEP && !pauseDialog.open && !paused && !p.ended && steps++ < 8){
+   const previous = pose();
+   update(PHYSICS_STEP, framePad);
+   if(!p.ended) collisionStep(previous);
+   afterStep(PHYSICS_STEP);
+   if(typeof stepChallenge === 'function') stepChallenge();
+   physicsAccumulator -= PHYSICS_STEP;
+  }
+  if(steps >= 8) physicsAccumulator = Math.min(physicsAccumulator, PHYSICS_STEP);
+ }
+ mixFlight();
+ draw();
+ requestAnimationFrame(loop);
+}
 // Touchscreen pitch follows conventional flight-stick directions:
 // push forward (upper arrow) to lower the nose; pull back to raise it.
 function touchControlKey(key,touch){return touch?(key==='up'?'down':key==='down'?'up':key):key}
@@ -34,7 +66,16 @@ $('spoilers').onclick=()=>{p.spoilers=!p.spoilers;sync()};
 $('reverse').onclick=()=>{if(fighter()||blackbird()||floatplane()||rocket())return;if(!p.ground){msg('Reverse thrust is available only on the ground.');return}p.reverse=!p.reverse;if(p.reverse){p.th=0;$('throttle').value=0}sync()};
 $('autopilot').onclick=()=>{toggleDirector();sync()};
 $('level').onclick=()=>{orient(p.hd,rocket()?90:0);p.rollRate=p.pitchRate=0;p.trim=0;p.ap=false;controls.pitch=controls.roll=0};
-$('pause').onclick=()=>{paused=!paused;neutral();$('pause').textContent=paused?'▶':'Ⅱ'};
+$('pause').onclick=()=>{
+ if(pauseDialog.open){pauseDialog.close();return}
+ neutral();
+ pauseDialog.showModal();
+};
+$('resumeFlight').onclick=()=>pauseDialog.close();
+pauseDialog.addEventListener('close', neutral);
+$('pauseFlightActions').addEventListener('click', event=>{
+ if(event.target.closest('button')) pauseDialog.close();
+});
 $('reset').onclick=()=>reset();$('approach').onclick=()=>reset('landing');$('departure').onclick=()=>reset('takeoff');$('freeflight').onclick=()=>reset('free');
 $('carrierLaunch').onclick=()=>reset('carrierLaunch');$('carrierApproach').onclick=()=>reset('carrierApproach');$('hook').onclick=toggleHook;$('catapult').onclick=launchCatapult;$('wingFold').onclick=toggleWingFold;
 const cameraNames=['Cockpit','Chase','Free Orbit','Cinematic'];function selectCamera(i){cameraMode=i;external=i!==0;recenter();$('camera').textContent='Camera: '+cameraNames[i]}
@@ -44,7 +85,7 @@ $('launch').onclick=()=>{if(rocket())igniteRocket()};
 $('mapToggle').onclick=toggleOrbitMap;$('mapIn').onclick=()=>changeMapZoom(1.4);$('mapOut').onclick=()=>changeMapZoom(1/1.4);$('mapFit').onclick=fitOrbitMap;$('mapFollow').onclick=toggleMapFollow;
 $('stage').onclick=separateRocket;$('warp').onclick=cycleRocketWarp;$('autostage').onclick=toggleRocketAuto;
 $('afterburner').onclick=()=>{if(fighter()||blackbird()){unlockAudio();p.ab=!p.ab;sync()}};
-$('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('brand').textContent='FLIGHT / '+profile().label;$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':floatplane()?'water':'free');$('aircraftSelect').blur()};
+$('aircraftSelect').onchange=e=>{unlockAudio();aircraft=e.target.value in profiles?e.target.value:'737';$('specText').textContent=profile().spec;selectCamera(1);reset(rocket()?'launch':floatplane()?'water':'free');$('aircraftSelect').blur()};
 $('specText').textContent=profile().spec;$('camera').textContent='Camera: Cockpit';
 
 $('mousemode').onclick=toggleMouse;
@@ -120,6 +161,13 @@ document.addEventListener('keydown',e=>{
   }
   return;
  }
+ if(pauseDialog.open){
+  if(!e.target.matches?.('input, select') && getAction(code)==='pause'){
+   e.preventDefault();
+   if(!e.repeat) pauseDialog.close();
+  }
+  return;
+ }
  if(controlsDialog.open){
   if(!rebinding)return;
   if(code!=='Tab')e.preventDefault();
@@ -144,7 +192,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>{const a=getAction(e.code);if(a)keys[a]=false});
 document.addEventListener('click',e=>{
  const button=e.target.closest?.('button');
- if(e.detail>0&&button&&!button.closest('#settings, #consoleDeck, #transport'))button.blur();
+ if(e.detail>0&&button&&!button.closest('#settings, #pauseMenu, #consoleDeck, #transport'))button.blur();
 });
 c.addEventListener('contextmenu',e=>e.preventDefault());
 c.addEventListener('pointerdown',e=>{if(rocket()&&orbitMapOpen){mapPointerDown(e);return}if((e.button===2||e.pointerType==='touch')&&external){orbitDrag={x:e.clientX,y:e.clientY};c.setPointerCapture?.(e.pointerId);e.preventDefault()}});

@@ -1,3 +1,7 @@
+## 0.19.30 — Pause menu
+
+- Moved renderer, quality, render distance, field of view, performance, and flight setup from above the flight view into the Pause menu.
+
 ## 0.19.29 — JFK landing terrain
 
 - Flattened the JFK 04L practice approach corridor while preserving the landing spawn.

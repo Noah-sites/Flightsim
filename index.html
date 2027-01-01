@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FlightSim | Aircraft & Spaceflight</title>
-<link rel="stylesheet" href="styles.css?v=0.19.8">
+<link rel="stylesheet" href="styles.css?v=0.19.30">
 <style>
 #launchMenu[hidden] { display: none !important; }
 #fsim[inert] { visibility: hidden; }
@@ -153,12 +153,13 @@
 </section>
 <footer>
   <button type="button" data-launch-controls>Keyboard controls</button>
-  <button type="button" id="openVersionHistory" aria-haspopup="dialog">v0.19.29 · Version history</button>
+  <button type="button" id="openVersionHistory" aria-haspopup="dialog">v0.19.30 · Version history</button>
 </footer>
 <dialog id="versionHistory" aria-labelledby="historyTitle">
   <div class="history-heading"><h2 id="historyTitle">Version history</h2>
     <button type="button" id="closeVersionHistory">Close</button>
   </div>
+    <article><h3>0.19.30 — Pause menu</h3><ul><li>Moved graphics, performance, and flight setup into the Pause menu.</li></ul></article>
     <article><h3>0.19.29 — JFK landing terrain</h3><ul><li>Flattened the terrain below the 04L practice approach.</li></ul></article>
     <article><h3>0.19.28 — JFK apron and AirTrain</h3><ul><li>Connected the concrete apron, added a static AirTrain guideway, and tied the taxi guide to painted centerlines.</li></ul></article>
     <article><h3>0.19.27 — JFK runway alignment</h3><ul><li>Aligned all four runways to the FAA chart and rebuilt their taxi connections and hold points.</li></ul></article>
@@ -188,30 +189,6 @@
 </section>
 
 <main id="fsim" inert>
-<div class="top" style="position:relative;padding-right:76px">
-<span style="position:absolute;right:12px;top:12px;color:#a9c5d9;font-size:12px;font-weight:700">v 0.19.29</span>
-<div>
-<div class="brand" id="brand">FLIGHT / 737</div>
-<div class="sub">FLIGHT SIMULATION</div><div style="color:#a9c5d9"><a href="https://noah-sites.github.io/Home/" style="display:inline-block;color:inherit;font:600 12px/24px system-ui;letter-spacing:normal;white-space:nowrap;text-decoration:underline;text-underline-offset:3px">← Project Hub</a></div>
-</div>
-<div>
-<button type="button" id="openLaunchMenu">Main menu</button> <button id="approach" class="active">Landing</button> <button id="departure">Takeoff</button> <button id="gateStart">Gate Start</button> <button id="freeflight">Free flight</button> <button id="navToggle">Navigation map</button> <button id="carrierLaunch" hidden>Carrier launch</button> <button id="carrierApproach" hidden>Carrier approach</button>
-</div>
-</div>
-<div id="renderControls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 12px;font-size:11px;color:#a9c5d9"><label>Renderer <select id="renderMode"><option value="canvas">Canvas (stable)</option><option value="webgl">WebGL 2 (experimental)</option></select></label><label>Quality <select id="graphicsQuality"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select></label><label>Render distance <select id="renderDistance" title="Terrain and skyline viewing range; small details fade earlier"><option value="auto" selected>Auto</option><option value="5000">5 km</option><option value="10000">10 km</option><option value="15000">15 km</option><option value="22000">22 km</option><option value="30000">30 km</option><option value="45000">45 km</option><option value="60000">60 km</option></select></label><label title="Aircraft camera horizontal field of view; narrow makes distant scenery appear larger">FOV <input id="cameraFov" type="range" min="45" max="90" step="1" value="66" style="width:95px;vertical-align:middle"><span id="cameraFovRead">66°</span></label><button id="cameraFovReset" title="Reset aircraft field of view">Reset FOV</button><span id="renderStatus" aria-live="off">Canvas</span></div>
-<div id="aircraftSpecs">
-<label for="aircraftSelect">Aircraft </label>
-<select id="aircraftSelect">
-<option value="737">Boeing 737-800</option>
-<option value="sr71">Lockheed SR-71 Blackbird</option>
-<option value="concorde">Aérospatiale/BAC Concorde</option>
-<option value="f16">F-16C Fighting Falcon</option>
-<option value="hornet">F/A-18E Super Hornet</option>
-<option value="beaver">DHC-2 Beaver · Floatplane</option>
-<option value="rocket">Aurora V · Five-stage rocket</option>
-</select> <label for="airportSelect">Airport </label><select id="airportSelect" onchange="selectedAirport=this.value;if(!rocket()&&!floatplane())reset(mode==='landing'?'landing':mode==='takeoff'?'takeoff':'free');this.blur()"><option value="home">Metro International</option><option value="east">Eastfield International</option><option value="coast">West Coast Regional</option><option value="ridge">Highridge Airstrip</option><option value="jfk">New York · JFK</option><option value="lhr">London · Heathrow</option><option value="dfw">Dallas–Fort Worth</option></select> <span id="specText">
-</span>
-</div>
 <div id="flightStage"><div class="screen">
 <canvas id="flightview" width="990" height="600">
 </canvas>
@@ -234,7 +211,7 @@
 <aside id="consoleDeck"  hidden>
 <header><strong>Flight desk</strong><button id="closeDesk">Close</button></header>
 <nav id="deskTabs"></nav><div id="deskPages"></div></aside>
-<div id="flightViewTools"><button id="deskButton">Flight desk</button><button id="miniToggle" aria-pressed="false" title="Toggle minimap">Minimap: Off</button><button id="expandControls" aria-haspopup="dialog" aria-controls="settings">Controls</button><button id="fullscreenToggle" aria-pressed="false">Fullscreen</button><button id="fullControls" hidden aria-pressed="true" title="Show or hide touch controls">Touch panel</button><button class="pause" id="pause" aria-label="Pause">Ⅱ</button></div>
+<div id="flightViewTools"><button id="deskButton">Flight desk</button><button id="miniToggle" aria-pressed="false" title="Toggle minimap">Minimap: Off</button><button id="expandControls" aria-haspopup="dialog" aria-controls="settings">Controls</button><button id="fullscreenToggle" aria-pressed="false">Fullscreen</button><button id="fullControls" hidden aria-pressed="true" title="Show or hide touch controls">Touch panel</button><button class="pause" id="pause" aria-label="Pause" aria-haspopup="dialog" aria-controls="pauseMenu">Ⅱ</button></div>
 <section id="throttleHud" aria-label="Throttle status">
 <label for="throttleMeter">Throttle</label>
 <output id="hudPower">48%</output>
@@ -331,6 +308,88 @@
 <button id="rollFollow" aria-pressed="false">Follow roll: Off</button>
 <button id="mousemode">Mouse yoke: Off</button>
 </div>
+<dialog id="pauseMenu" aria-labelledby="pauseTitle">
+  <header class="controlsHeader">
+    <h2 id="pauseTitle">Paused</h2>
+    <button type="button" id="resumeFlight" autofocus>Resume flight</button>
+  </header>
+  <section aria-labelledby="graphicsTitle">
+    <h3 id="graphicsTitle">Graphics</h3>
+    <div id="renderControls" class="settings-grid">
+      <label>Renderer
+        <select id="renderMode">
+          <option value="canvas">Canvas (stable)</option>
+          <option value="webgl">WebGL 2 (experimental)</option>
+        </select>
+      </label>
+      <label>Quality
+        <select id="graphicsQuality">
+          <option value="low">Low</option>
+          <option value="balanced" selected>Balanced</option>
+          <option value="high">High</option>
+        </select>
+      </label>
+      <label>Render distance
+        <select id="renderDistance" title="Terrain and skyline viewing range; small details fade earlier">
+          <option value="auto" selected>Auto</option>
+          <option value="5000">5 km</option>
+          <option value="10000">10 km</option>
+          <option value="15000">15 km</option>
+          <option value="22000">22 km</option>
+          <option value="30000">30 km</option>
+          <option value="45000">45 km</option>
+          <option value="60000">60 km</option>
+        </select>
+      </label>
+      <label title="Aircraft camera horizontal field of view">
+        Field of view <span id="cameraFovRead">66°</span>
+        <input id="cameraFov" type="range" min="45" max="90" step="1" value="66">
+      </label>
+    </div>
+    <div class="graphicsStatus">
+      <button type="button" id="cameraFovReset" title="Reset aircraft field of view">Reset FOV</button>
+      <span id="renderStatus" aria-live="off">Canvas</span>
+    </div>
+  </section>
+  <details class="controlOptions">
+    <summary>Flight setup</summary>
+    <div id="aircraftSpecs" class="settings-grid">
+      <label>Aircraft
+        <select id="aircraftSelect">
+          <option value="737">Boeing 737-800</option>
+          <option value="sr71">Lockheed SR-71 Blackbird</option>
+          <option value="concorde">Aérospatiale/BAC Concorde</option>
+          <option value="f16">F-16C Fighting Falcon</option>
+          <option value="hornet">F/A-18E Super Hornet</option>
+          <option value="beaver">DHC-2 Beaver · Floatplane</option>
+          <option value="rocket">Aurora V · Five-stage rocket</option>
+        </select>
+      </label>
+      <label>Airport
+        <select id="airportSelect" onchange="selectedAirport=this.value;if(!rocket()&&!floatplane())reset(mode==='landing'?'landing':mode==='takeoff'?'takeoff':'free');this.blur()">
+          <option value="home">Metro International</option>
+          <option value="east">Eastfield International</option>
+          <option value="coast">West Coast Regional</option>
+          <option value="ridge">Highridge Airstrip</option>
+          <option value="jfk">New York · JFK</option>
+          <option value="lhr">London · Heathrow</option>
+          <option value="dfw">Dallas–Fort Worth</option>
+        </select>
+      </label>
+    </div>
+    <p id="specText"></p>
+    <div id="pauseFlightActions">
+      <button type="button" id="approach" class="active">Landing</button>
+      <button type="button" id="departure">Takeoff</button>
+      <button type="button" id="gateStart">Gate Start</button>
+      <button type="button" id="freeflight">Free flight</button>
+      <button type="button" id="navToggle">Navigation map</button>
+      <button type="button" id="carrierLaunch" hidden>Carrier launch</button>
+      <button type="button" id="carrierApproach" hidden>Carrier approach</button>
+    </div>
+  </details>
+  <button type="button" id="openLaunchMenu">Main menu</button>
+</dialog>
 <dialog id="settings" aria-labelledby="controlsTitle">
 <header class="controlsHeader"><h2 id="controlsTitle">Controls</h2><button id="closeControls" autofocus>Close</button></header>
 <label class="showKeyGuide"><input type="checkbox" id="hudSetting"> Show key guide in flight view</label>
@@ -363,7 +422,7 @@
 <button id="defaults">Restore default controls</button>
 </dialog>
 </main>
-<script src="js/core.js?v=0.19.8">
+<script src="js/core.js?v=0.19.30">
 </script>
 <script src="js/flight-state.js?v=0.19.8">
 </script>
@@ -421,7 +480,7 @@
 <script src="js/challenges.js?v=0.19.8"></script>
 <script src="js/gate-operations.js?v=0.19.28"></script>
 <script src="js/flight-controls.js?v=0.19.8"></script>
-<script src="js/main.js?v=0.19.8">
+<script src="js/main.js?v=0.19.30">
 </script>
 <script>
 (() => {
@@ -569,6 +628,8 @@
     aircraftValue = aircraftControl.value;
     airportPicker.value = airportControl.value;
     syncPositions();
+    pauseDialog.close();
+    if (flightExpanded) exitFlightFullscreen();
     openMenu();
   });
   document.addEventListener('keydown', event => {
@@ -597,7 +658,7 @@
     $('pause').textContent = 'Ⅱ';
     simulator.inert = false;
     menu.hidden = true;
-    $('openLaunchMenu').focus();
+    $('pause').focus({preventScroll: true});
   });
 
   syncPositions();
