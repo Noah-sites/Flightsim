@@ -228,10 +228,12 @@ function buildRunwayEntry(airport){
  const point=(u,v)=>{const [x,,z]=airportWorld(runway,u,v);return [x,z]};
  const {spawn,side,station,line}=holding;
  const hold=point(...spawn),name=runwayName(runway);
- const lineup=[hold,point(side*line,station),point(side*24,station),point(0,station+22),point(0,station+118)];
+ const lineup=airport.style==='jfk'?
+  [...jfk04LLineupPath(holding),[0,station+118]].map(([u,v])=>point(u,v)):
+  roundedTaxiPath([hold,point(side*line,station),point(side*24,station),point(0,station+22),point(0,station+118)]);
  return {airport,runway,holding,hold,taxiways:airportTaxiRoutes(airport).filter(r=>!r.hold).map(r=>({name:r.name,
   ...makeAirportOpsRoute(taxiMarkingPath(r).map(([x,z])=>[airport.x+x,airport.z+z]),r.name)})),
-  line:makeAirportOpsRoute(roundedTaxiPath(lineup),'RWY '+name+' centerline')};
+  line:makeAirportOpsRoute(lineup,'RWY '+name+' centerline')};
 }
 function buildTaxiArrival(airport,runway=airportRunways(airport)[0],reversed=false){
  if(airport.style==='jfk'&&runway.index===0&&!reversed)return jfkOperations??=buildJfkOperations();

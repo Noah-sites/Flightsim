@@ -1,3 +1,7 @@
+## 0.19.32 — JFK 04L hold line
+
+- Replaced the 04L hold spur and apron outline with a continuous taxi centerline that the lineup guide follows after clearance.
+
 ## 0.19.31 — JFK taxiway junction
 
 - Replaced the triangular split beside 04L with one shared A/D/K junction for pavement, paint, and taxi guidance.
