@@ -50,7 +50,18 @@ function camera(){
  }
  cam={x:pos[0],y:pos[1],z:pos[2],right:cr,up:cu,forward:look};
 }
-function trans(v){const x=v[0]-cam.x,y=v[1]-cam.y,z=v[2]-cam.z,r=cam.right,u=cam.up,f=cam.forward;return [x*r[0]+y*r[1]+z*r[2],x*u[0]+y*u[1]+z*u[2],x*f[0]+y*f[1]+z*f[2]]}
+// Camera-local approximation to a spherical Earth (meters). At 60 km
+// the parabolic drop differs from the exact spherical drop by under 1 cm.
+const EARTH_RADIUS_M=6371000;
+let groundCurvature=0;
+function curvedViewHeight(v,x,z){
+ return v[1]-cam.y-groundCurvature*(x*x+z*z);
+}
+function trans(v){
+ const x=v[0]-cam.x,z=v[2]-cam.z,y=curvedViewHeight(v,x,z);
+ const r=cam.right,u=cam.up,f=cam.forward;
+ return [x*r[0]+y*r[1]+z*r[2],x*u[0]+y*u[1]+z*u[2],x*f[0]+y*f[1]+z*f[2]];
+}
 function proj(v){return [cx+F*v[0]/v[2],cy-F*v[1]/v[2]]}
 let sceneBatch=null;
 // Canvas terrain occlusion: a bounded screen-space reciprocal-depth grid.

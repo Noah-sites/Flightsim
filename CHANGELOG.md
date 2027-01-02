@@ -1,3 +1,7 @@
+## 0.19.39 — Earth curvature
+
+- Apply Earth-scale curvature to aircraft views in Canvas and WebGL, including terrain, buildings, and the background horizon.
+
 ## 0.19.38 — Taxi guide stability
 
 - Discard empty hold connectors and skip empty geometry when updating the ground guide.

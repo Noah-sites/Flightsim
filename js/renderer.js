@@ -50,14 +50,23 @@ function drawClouds(){
 
 function drawBackground(){
  skyDome();
- const value=q=>cam.forward[1]+cam.right[1]*(q[0]-cx)/F+cam.up[1]*(cy-q[1])/F;
+ const height=Math.max(0,cam.y);
+ const horizonSlope=groundCurvature?Math.sqrt(height*(2*EARTH_RADIUS_M+height))/EARTH_RADIUS_M:0;
+ const value=q=>{
+  const x=(q[0]-cx)/F,y=(cy-q[1])/F;
+  const vertical=cam.forward[1]+cam.right[1]*x+cam.up[1]*y;
+  return vertical+horizonSlope*Math.sqrt(Math.max(0,1+x*x+y*y-vertical*vertical));
+ };
  const corners=[[0,0],[W,0],[W,H],[0,H]],out=[];
  for(let i=0;i<4;i++){const a=corners[i],b=corners[(i+1)%4],av=value(a),bv=value(b);if(av<=0)out.push(a);if((av<=0)!==(bv<=0)){let t=av/(av-bv);out.push([mix(a[0],b[0],t),mix(a[1],b[1],t)])}}
  if(out.length){ctx.beginPath();out.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fillStyle=skyColor([120,145,95],[16,27,38],[130,104,77]);ctx.fill()}
 }
 let lastHudSync=-Infinity;
 function syncRocketFrame(){if(performance.now()-lastHudSync>=100){lastHudSync=performance.now();syncRocket()}}
-function drawFrame(){gpuUsed=false;terrainDepthActive=false;sceneBatch=null;if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const airspeed=p.ground&&!rocket()&&!p.deck&&!tape.active?Math.hypot(...groundAirflow()):p.v;const air=airData(p.y,airspeed);camera();prepareAtmosphere();solarLight();drawBackground();weatherSky();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
+function drawFrame(){gpuUsed=false;terrainDepthActive=false;sceneBatch=null;if(rocket()&&orbitMapOpen){drawOrbitMap();syncRocketFrame();return}const airspeed=p.ground&&!rocket()&&!p.deck&&!tape.active?Math.hypot(...groundAirflow()):p.v;const air=airData(p.y,airspeed);camera();
+ // The rocket view already draws its own spherical Earth.
+ groundCurvature=rocket()?0:1/(2*EARTH_RADIUS_M);
+ prepareAtmosphere();solarLight();drawBackground();weatherSky();if(rocket()&&(rocketAltitude()>30000||Math.hypot(p.x-PAD.x,p.z-PAD.z)>18000))drawSpace();else drawClouds();
 gpuBegin();
 if(!rocket()||rocketAltitude()<=30000&&Math.hypot(p.x-PAD.x,p.z-PAD.z)<=18000){
 drawTerrain();
