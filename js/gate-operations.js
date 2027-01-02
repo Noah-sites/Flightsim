@@ -88,7 +88,19 @@ function jfkPaintNetwork(airport){
  return airport.paintNetwork={nodes,edges};
 }
 
-function jfkTaxiRoute(airport,start,end,runway,goal,clearEdges=new Map()){
+function jfkTaxiRoute(airport,start,end,runway,goal){
+ const {routeCache=new Map(),clearCache=new Map()}=airport;
+ airport.routeCache=routeCache;airport.clearCache=clearCache;
+ const key=[runwayName(runway),...start,...end,goal].join(',');
+ if(routeCache.has(key))return routeCache.get(key);
+ const runwayKey=runway.index;
+ if(!clearCache.has(runwayKey))clearCache.set(runwayKey,new Map());
+ const route=planJfkTaxiRoute(airport,start,end,runway,goal,clearCache.get(runwayKey));
+ if(routeCache.size>=1500)routeCache.clear();
+ routeCache.set(key,route);
+ return route;
+}
+function planJfkTaxiRoute(airport,start,end,runway,goal,clearEdges){
  const {nodes,edges}=jfkPaintNetwork(airport);
  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const clear=([x,z])=>{
@@ -119,33 +131,51 @@ function jfkTaxiRoute(airport,start,end,runway,goal,clearEdges=new Map()){
   }
  }
  const nearest=Math.min(...entries.map(entry=>entry.gap));
- const open=[],costs=new Map(),parents=new Map(),entryPoints=new Map();
- const add=(id,cost,parent,entry)=>{
-  if(cost>=(costs.get(id)??Infinity))return;
-  costs.set(id,cost);parents.set(id,parent);
-  if(entry)entryPoints.set(id,entry);
-  open.push({id,cost,score:cost+distance(nodes[id].point,end)});
+ const open=[],costs=new Map();
+ const bearing=(p,q)=>airportOpsHeading(q[0]-p[0],q[1]-p[1]);
+ const turnBetween=(a,b)=>a==null?0:Math.abs(headingError(b,a));
+ const add=(id,cost,parent,joint,incoming,heading)=>{
+  const key=id+':'+incoming, previous=costs.get(key);
+  if(previous!=null&&cost>=previous)return;
+  costs.set(key,cost);
+  const state={id,cost,key,parent,joint,heading,score:cost+distance(nodes[id].point,end)};
+  let lo=0,hi=open.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(open[mid].score>state.score)lo=mid+1;else hi=mid}
+  open.splice(lo,0,state);
  };
  for(const {edge,joint,gap,t} of entries){
-  if(gap>nearest+5)continue;
-  add(edge.a,gap*3+t*edge.length,null,joint);
-  add(edge.b,gap*3+(1-t)*edge.length,null,joint);
+  if(gap>nearest+9)continue;
+  for(const [id,length] of [[edge.a,t*edge.length],[edge.b,(1-t)*edge.length]]){
+   const entryHeading=gap>.5?bearing(start,joint):null;
+   const heading=length>.05?bearing(joint,nodes[id].point):entryHeading;
+   const turn=turnBetween(entryHeading,heading);
+   if(turn>100)continue;
+   add(id,gap*3+length+turn*.4,null,joint,'entry'+edge.a+'-'+edge.b,heading);
+  }
  }
  let best;
  while(open.length){
-  open.sort((a,b)=>b.score-a.score);
-  const {id,cost,score}=open.pop();
-  if(cost!==costs.get(id))continue;
+  const state=open.pop(),{id,cost,score,key,heading}=state;
+  if(cost!==costs.get(key))continue;
   if(best&&score>=best.cost)break;
   const target=targets.get(id);
-  if(target&&cost+target.cost<(best?.cost??Infinity))best={id,cost:cost+target.cost,joint:target.joint};
-  for(const edge of nodes[id].links)if(allowed(edge))add(edge.a===id?edge.b:edge.a,cost+edge.length,id);
+  if(target){
+   const turn=target.cost>.05?turnBetween(heading,bearing(nodes[id].point,target.joint)):0;
+   if(turn<=100&&cost+target.cost+turn*.4<(best?.cost??Infinity))
+    best={state,cost:cost+target.cost+turn*.4,joint:target.joint};
+  }
+  for(const edge of nodes[id].links){
+   const next=edge.a===id?edge.b:edge.a;
+   if(next===state.parent?.id||!allowed(edge))continue;
+   const out=bearing(nodes[id].point,nodes[next].point),turn=turnBetween(heading,out);
+   if(turn<=100)add(next,cost+edge.length+turn*.4+Math.max(0,turn-65)*2,state,null,id,out);
+  }
  }
  if(!best)return null;
  const points=[end,best.joint];
- for(let id=best.id;id!=null;id=parents.get(id)){
-  points.push(nodes[id].point);
-  if(parents.get(id)==null)points.push(entryPoints.get(id));
+ for(let state=best.state;state;state=state.parent){
+  points.push(nodes[state.id].point);
+  if(!state.parent)points.push(state.joint);
  }
  const painted=points.reverse();
  const entry=painted[0],forward=painted.find(point=>distance(entry,point)>.01);
@@ -192,6 +222,13 @@ function buildPushbackGuide(airport,gate,start,hold,runway,plane){
   const {point:end,heading}=poses.at(-1);
   const taxi=jfkTaxiRoute(airport,end,hold,runway,goal,clearEdges);
   if(!taxi||taxi.entryHeading==null)continue;
+  // The handoff has to satisfy the same short-distance turn check as the taxi route.
+  const sharpHandoff=taxi.points.slice(1).some((point,i)=>{
+   if(taxi.lengthAt[i]>35||taxi.lengthAt[i+1]-taxi.lengthAt[i]<=.01)return false;
+   const previous=taxi.points[i];
+   return Math.abs(headingError(airportOpsHeading(point[0]-previous[0],point[1]-previous[1]),heading))>100;
+  });
+  if(sharpHandoff)continue;
   const ahead=airportOpsRoutePoint(taxi,Math.min(20,taxi.lengthAt.at(-1)));
   const joinTurn=Math.abs(headingError(airportOpsHeading(ahead[0]-end[0],ahead[1]-end[1]),heading));
   if(joinTurn>105)continue;
@@ -236,7 +273,7 @@ function buildJfkOperations(){
  const world=([x,z])=>[airport.x+x,airport.z+z];
  const lead=taxi.find(r=>r.name==='Gate G12');
  const gatePoint=world([gate.px,gate.pz]),leadEnd=world(lead.points[0]);
- const exits=taxi.filter(r=>r.hold?.[0]===runway&&r.hold[2]>75).map((connector,index)=>{
+ const exits=taxi.filter(r=>r.hold?.[0]===runway&&r.hold[2]>75&&!r.arrival).map((connector,index)=>{
   const points=taxiMarkingPath(connector).map(world),end=points.at(-1);
   const arrival=jfkTaxiRoute(airport,end,leadEnd,runway,'Gate '+gate.id);
   if(!arrival)return null;
@@ -264,10 +301,31 @@ function buildTaxiArrival(airport,runway=airportRunways(airport)[0],reversed=fal
  if(airport.style==='jfk'&&runway.index===0&&!reversed)return jfkOperations??=buildJfkOperations();
  const direction=reversed?reverseRunway(runway):runway;
  const {side,parallel,offset,station}=airportArrivalStand(airport,runway);
+ const stationForStand=station;
  const world=(u,v)=>{const [x,,z]=airportWorld(runway,u,v);return [x,z]};
  const runwayStation=v=>world(0,reversed?runway.length-v:v);
  const gatePoint=world(offset,station),gate={id:'P'+((runway.index??0)+1)};
  const goal='Stand '+gate.id;
+ if(airport.style==='jfk'){
+  const tracks=airportTaxiRoutes(airport);
+  const worldPoint=([x,z])=>[airport.x+x,airport.z+z];
+  const exits=tracks.filter(t=>t.arrival?.index===runway.index&&t.arrival.direction===(reversed?-1:1))
+   .map(t=>{
+    const {station,slot,along}=t.arrival;
+    const standPath=tracks.find(t=>t.standIndex===runway.index&&t.standDirection===along);
+    const mouth=station+t.arrival.direction*34+along*34,standEntry=stationForStand-along*24;
+    const profile=jfkParallelProfile(runway).filter(([v])=>v>Math.min(mouth,standEntry)&&v<Math.max(mouth,standEntry));
+    if(along<0)profile.reverse();
+    const bridge=profile.map(([v,u])=>relativeAirfieldPoint(airport,runway,u,v));
+    const points=[...t.points,...bridge,...standPath.points].map(worldPoint);
+    return {station:reversed?runway.length-station:station,threshold:points[0],side:reversed?-side:side,
+     label:String.fromCharCode(75+runway.index)+(slot+1),heading:airportOpsHeading(
+      points.at(-1)[0]-points.at(-2)[0],points.at(-1)[1]-points.at(-2)[1]),
+     taxi:makeAirportOpsRoute(points,goal)};
+   }).sort((a,b)=>a.station-b.station);
+  return {airport,runway:direction,gate,gatePoint,exits,runwayStation,taxiways:[],stand:true,
+   beyondRunway:runwayStation(runway.length-25)};
+ }
  const tracks=airportTaxiRoutes(airport).filter(t=>t.hold?.[0]===runway);
  const connectors=tracks.length?tracks.map(t=>({
   points:t.points.map(([x,z])=>[airport.x+x,airport.z+z]),station:t.hold[2],name:t.name
@@ -432,12 +490,13 @@ function tugGroundClear(airport,x,z,allowOverhang=false){
 }
 function updateTugService(dt,o,tug){
  const arriving=o.stage==='tugApproach';
+ if(arriving&&o.bridgeMove?.to&&p.log.time<o.bridgeMove.at+jfkBridgeSeconds)return;
  const route=tug.route,finish=route.lengthAt.at(-1);
  const remaining=finish-tug.distance;
  tug.distance=Math.min(finish,tug.distance+dt*Math.min(2.4,.55+remaining*.8));
  const next=airportOpsRoutePoint(route,tug.distance);
  if(!tugGroundClear(o.map.airport,...next)){
-  if(arriving){p.tug=null;airportOpsSet(o.coldTug?'cold':'atGate');msg('Tug approach blocked. Request the tug again when clear.')}
+  if(arriving){p.tug=null;setJfkBridge(o,false,p.log.time);airportOpsSet(o.coldTug?'cold':'atGate');msg('Tug approach blocked. Request the tug again when clear.')}
   else tug.route=null;
   return;
  }
@@ -622,11 +681,13 @@ function airportOpsAction(){
   const path=tugServicePath(map);
   if(!path){msg('The tug has no clear approach to this stand.');return}
   o.coldTug=o.stage==='cold';
+  setJfkBridge(o,true,p.log.time);
   const [[x,z],[nx,nz]]=path;
   p.tug={x,z,hd:airportOpsHeading(nx-x,nz-z),speed:0,distance:0,controlled:false,
    route:makeAirportOpsRoute(path,'Nose gear')};
   airportOpsSet('tugApproach');p.th=p.engine=p.backupSpeed=0;$('throttle').value='0';neutral();
  }else if(o.stage==='tugApproach'){
+  setJfkBridge(o,false,p.log.time);
   p.tug=null;airportOpsSet(o.coldTug?'cold':'atGate');
  }else if(o.stage==='pushback'){
   disconnectPushback(o);
@@ -747,7 +808,8 @@ function syncAirportOps(){
   o.guide?.distance>5?'Outside pushback guide · steer toward the cyan lane':
   o.guide&&o.guide.remaining<=2?'At the stop marker · brake or disconnect':
   'Hold '+boundKey('taxiBackup')+' to follow the arrows'+(o.guide?' · '+Math.ceil(o.guide.remaining)+' m to stop':'');
- if(!hint&&stage==='tugApproach')hint='Waiting for automatic nose-gear hookup';
+ if(!hint&&stage==='tugApproach')hint=o.bridgeMove?.to&&p.log.time<o.bridgeMove.at+jfkBridgeSeconds?
+  'Jet bridge retracting':'Waiting for automatic nose-gear hookup';
  if(!hint&&stage==='atGate')hint='Parking brake set · idle throttle for pushback';
  if(!hint&&stage==='rollout'){
   hint=o.backtrack?'Slow down and turn back at the runway end for exit '+o.exit?.label:

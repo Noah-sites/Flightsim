@@ -24,13 +24,13 @@ const terminalFrontagePlan={
   [13,[2440,1280],[2535,1308],[2580,1325],[2675,1325],
    [2690,1312],[2675,1295],[2610,1295],[2588,1325]],
   [13,[1910,1470],[1896,1480],[1885,1495]],
-  [14,[1830,1745],[1900,1750],[2055,1750],[2085,1750]],
-  [14,[2162,1750],[2190,1750],[2215,1756],[2240,1756],[2245,1772],[2240,1787],[2215,1789],[2190,1774],[2188,1750]],
+  [14,[1830,1745],[1900,1750],[2008,1750],[2020,1750]],
+  [10,[2162,1750],[2181,1750],[2200,1753],[2231,1753],[2241,1761],[2241,1778],[2232,1786],[2201,1786],[2181,1775],[2162,1750]],
   [13,[2120,1930],[2152,1952],[2157,2021],[2225,2042],[2379,2032],[2395,2026],[2395,2003],[2382,1988],
    [2340,1988],[2327,2002],[2332,2035]],
   [13,[2225,2042],[2290,2060],[2330,2150],[2350,2308],[2390,2375],[2538,2375],[2555,2383],[2555,2400],
    [2543,2412],[2496,2412],[2480,2375]]
- ],tunnels:[[[1828,910],[1878,1010]],[[2362,1266],[2440,1280]],[[2085,1750],[2162,1750]]],doors:[
+ ],tunnels:[[[1828,910],[1878,1010]],[[2362,1266],[2440,1280]],[[2020,1750],[2162,1750]]],doors:[
   ['TERMINAL 1',2637,1350,0,-1,25],['TERMINAL 4',2090,1146,-1,0,20],['TERMINAL 5',2236,1732,0,1,24],
   ['TERMINAL 7',2580,2388,-1,0,27],['TERMINAL 8',2420,2016,-1,0,25]
  ]},
@@ -70,20 +70,31 @@ function terminalFrontagePaths(a){
 function terminalFrontageGeometry(a){
  if(a.terminalFrontageGeometry)return a.terminalFrontageGeometry;
  const plan=terminalFrontagePlan[a.id],ground=[],paint=[],doors=[];
- const surface=(target,polygon,color,height)=>{
-  const pieces=a.style==='jfk'?outsideTaxiAprons(polygon,airportApronPieces(a)):[polygon];
+ const surface=(target,polygon,color,height,curb=false)=>{
+  const pieces=a.style==='jfk'&&!curb?outsideTaxiAprons(polygon,airportApronPieces(a)):[polygon];
   for(const piece of pieces)target.push(...drapedRoadFaces(piece.map(([x,z])=>[a.x+x,a.z+z]),color,height));
  };
  for(const {width,points} of terminalFrontagePaths(a)){
-  for(const path of airportServiceRoadRuns(a,sampleGroundPath(points,35),width+2.5)){
-   airportRibbon(path,width+2.5,poly=>surface(ground,poly,'#777c72',.197));
-   airportRibbon(path,width,poly=>surface(ground,poly,'#515b60',.276));
+  const t5=a.style==='jfk'&&points[0][0]===2162&&points[0][1]===1750;
+  const runs=t5?[sampleGroundPath(points,12)]:airportServiceRoadRuns(a,sampleGroundPath(points,35),width+2.5);
+  for(const path of runs){
+   airportRibbon(path,width+2.5,poly=>surface(ground,poly,'#777c72',.197,t5));
+   airportRibbon(path,width,poly=>surface(ground,poly,'#515b60',.276,t5));
    for(let i=1;i<path.length;i++){
     const p=path[i-1],q=path[i],length=Math.hypot(p[0]-q[0],p[1]-q[1]);
     if(a.style==='jfk'?i%5!==1||length<2:length<7)continue;
     const marks=[.21,.62].map(t=>p.map((v,j)=>mix(v,q[j],t)));
-    airportRibbon(marks,.34,poly=>surface(paint,poly,'#d9dbd1',.352));
+    airportRibbon(marks,.34,poly=>surface(paint,poly,'#d9dbd1',.352,t5));
    }
+  }
+ }
+ if(a.style==='jfk'){
+  for(const [z,color,label] of [[1749.2,'#efc270','DROP OFF'],[1790.1,'#e4e4d6','PICK UP']]){
+   for(let x=2204;x<=2228;x+=7){
+    surface(paint,airportFootprint(x,z,5.7,.27),color,.397,true);
+   }
+   airportLettering(label,.36,.41,(u,v,w,d)=>
+    surface(paint,airportFootprint(2206+u,z+(z<1760?2:-4)+v,w,d),color,.41,true));
   }
  }
  // The roads dip through these taxiway crossings. The surface mesh ends at
@@ -95,8 +106,8 @@ function terminalFrontageGeometry(a){
    const [x,z]=start,y=terrainHeight(a.x+x,a.z+z)-a.elev,half=a.style==='dfw'?10.8:6.8;
    const point=(u,v,h)=>[x-u*dz+v*dx,y+h,z+u*dx+v*dz];
    const mouth=[point(0,-9,0),point(0,2,0)].map(([x,,z])=>[x,z]);
-   airportRibbon(mouth,half*2+2.2,poly=>surface(ground,poly,'#aaa89e',.306));
-   airportRibbon(mouth,half*2-1,poly=>surface(ground,poly,'#343b3c',.323));
+   airportRibbon(mouth,half*2+2.2,poly=>surface(ground,poly,'#aaa89e',.306,a.style==='jfk'&&x===2162&&z===1750));
+   airportRibbon(mouth,half*2-1,poly=>surface(ground,poly,'#343b3c',.323,a.style==='jfk'&&x===2162&&z===1750));
    airportAddFace(a,doors,[point(-half,0,0),point(half,0,0),point(half,0,3.65),point(-half,0,3.65)],'#252e31',[-dx,0,-dz]);
    airportAddFace(a,doors,[point(-half-1,0,3.6),point(half+1,0,3.6),point(half+1,0,4.5),point(-half-1,0,4.5)],'#beb9a9',[-dx,0,-dz]);
    airportAddFace(a,doors,[point(-half-1,0,4.5),point(half+1,0,4.5),point(half+1,6,4.5),point(-half-1,6,4.5)],'#8e928c',[0,1,0]);
@@ -106,7 +117,7 @@ function terminalFrontageGeometry(a){
   const y=terrainHeight(a.x+x,a.z+z)-a.elev;
   const point=(along,out)=>[x-along*dz+out*dx,z+along*dx+out*dz];
   const groundRect=(target,left,right,start,end,color,height)=>
-   surface(target,[point(left,start),point(right,start),point(right,end),point(left,end)],color,height);
+   surface(target,[point(left,start),point(right,start),point(right,end),point(left,end)],color,height,name==='TERMINAL 5'&&a.style==='jfk');
   groundRect(ground,-15,15,.03,curb-5,'#b0ad9d',.304);
   groundRect(ground,-15,15,curb-6.1,curb-5,'#e1ce8e',.344);
   for(let i=-2.4;i<2.4;i+=1.2)groundRect(paint,i,i+.59,curb-5,curb+4.8,'#eeeadd',.409);
@@ -165,5 +176,3 @@ function drawTerminalFrontageChart(g,{point,scale}){
   g.setLineDash([]);
  }
 }
-
-

@@ -177,6 +177,7 @@ function drawAirportBuildings(){
    if(distant&&part.radius<24)continue;
    drawAirportStructure(a,part,level,range);
   }
+  if(!distant)drawJfkServiceCarts(a);
  }
 }
 function drawAirportStructure(a,part,level,range){
@@ -184,7 +185,29 @@ function drawAirportStructure(a,part,level,range){
  if(distance>range+part.radius)return;
  const view=trans([part.x,a.elev+part.height*.5,part.z]),radius=part.radius+part.height+5;
  if(view[2]<-radius||Math.abs(view[0])>view[2]*Math.max(cx,W-cx)/F+radius*1.4)return;
+ const ops=p.airportOps;
+ const bridge=part.retractable;
+ const activeBridge=bridge&&ops?.map.airport===a&&ops.map.gate===bridge.gate;
+ const retract=activeBridge?jfkBridgePosition(ops,p.log.time):bridge&&jfkTerminal5Service[bridge.gate.id]==='ready'?1:0;
  const draw=faces=>{
+  if(retract){
+   const {gate,scale}=bridge,{x,z,dx,dz,reach}=gate;
+   const shift=({v,...face})=>({...face,v:v.map(([wx,y,wz])=>{
+    const along=(wx-a.x-x)*dx+(wz-a.z-z)*dz;
+    const travel=retract*11*(scale?along/reach:1);
+    return [wx-dx*travel,y,wz-dz*travel];
+   })});
+   if(gpuFrame&&retract===1){
+    const meshes=bridge.folded??=new WeakMap();
+    if(!meshes.has(faces))meshes.set(faces,faces.map(shift));
+    const folded=meshes.get(faces);
+    gpuStatic(folded,()=>folded);
+   }else for(const source of faces){
+    const {v,color}=shift(source);
+    poly(v,color,undefined,airportLevelFace(level,v,a.elev));
+   }
+   return;
+  }
   if(gpuFrame){gpuStatic(faces,()=>faces);return}
   for(const f of faces){
    const [x,y,z]=f.v[0],n=f.normal;
@@ -222,4 +245,3 @@ function airportCameraHeight(x,y,z){
  }
  return airportDistrictCameraHeight(x,y,z);
 }
-

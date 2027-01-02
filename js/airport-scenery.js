@@ -102,6 +102,35 @@ function jfk04LExit(r,station){
  return [[0,station-47],[0,station-31],[-21,station-5],[-48,station],[-89,station],
   [-115,station+direction*20],[-r.width/2-104,station+direction*54]];
 }
+function jfkBezier(a,b,c,d){
+ return Array.from({length:41},(_,i)=>{
+  const t=i/40,u=1-t;
+  return a.map((x,j)=>u*u*u*x+3*u*u*t*b[j]+3*u*t*t*c[j]+t*t*t*d[j]);
+ });
+}
+function jfkParallelProfile(r){
+ if(r.index!==2)return [];
+ return [[1250,134.5],
+  ...jfkBezier([134.5,1250],[134.5,1315],[104,1340],[104,1400]).slice(1).map(([u,v])=>[v,u]),
+  [1540,104],
+  ...jfkBezier([104,1540],[104,1590],[134.5,1610],[134.5,1660]).slice(1).map(([u,v])=>[v,u])];
+}
+function jfkParallelOffset(r,side,v){
+ const profile=jfkParallelProfile(r);
+ for(let i=1;i<profile.length;i++){
+  const [a,u]=profile[i-1],[b,w]=profile[i];
+  if(v>=a&&v<=b)return mix(u,w,(v-a)/(b-a));
+ }
+ return side*134.5;
+}
+function jfkDirectionalExit(side,station,roll,along,offset){
+ const radius=34;
+ const arc=(fn)=>Array.from({length:25},(_,i)=>fn(i*Math.PI/48));
+ return [
+  ...arc(t=>[side*radius*(1-Math.cos(t)),station+roll*radius*Math.sin(t)]),
+  ...arc(t=>[side*(offset-radius+radius*Math.sin(t)),station+roll*radius+along*radius*(1-Math.cos(t))])
+ ];
+}
 function airportTaxiRoutes(a){
  if(!a.style)return [];
  if(a.taxiRoutes)return a.taxiRoutes;
@@ -116,7 +145,9 @@ function airportTaxiRoutes(a){
   routes[2].points=[closestTaxiMark([2070,1280],routes[1]),...routes[2].points];
   routes[2].points[routes[2].points.length-1]=closestTaxiMark([2800,1810],routes[1]);
   routes[3].points=[...routes[3].points.slice(0,-1),closestTaxiMark(routes[3].points.at(-1),routes[1])];
-  routes[4].points=[closestTaxiMark(routes[4].points[0],routes[0]),...routes[4].points.slice(1)];
+  const eastMerge=closestTaxiMark([2330,745],{points:taxiMarkingPath(routes[0])}),eastFeed=[2400,900];
+  routes[4].points=[...jfkBezier(eastMerge,[2380,eastMerge[1]],[2400,829],eastFeed),[2400,1420]];
+  routes[4].precurved=true;
   // Merge each stand into a specific apron lane in its usable taxi direction.
   const merges={
    G11:[2,2057,1412,-1,55,60],
@@ -135,14 +166,24 @@ function airportTaxiRoutes(a){
    routes.push({points,width:12,name:'Gate '+gate.id,precurved:true});
   }
  }
+ if(a.style==='jfk'){
+  const stand=routes.find(r=>r.name==='Gate T48');
+  const b=taxiMarkingPath(routes[1]);
+  const start=stand.points[13],end=b.find(p=>p[0]<2620&&p[0]>2550&&p[1]>2220);
+  routes.push({name:'T48 outbound',width:15,precurved:true,
+   points:jfkBezier(start,[2507,2250],[end[0]-44,end[1]+9],end)});
+ }
  for(const [i,r] of runways.entries()){
   const side=plan.sides[i],offset=side*(r.width/2+104);
-  const points=[relativeAirfieldPoint(a,r,offset,35),relativeAirfieldPoint(a,r,offset,r.length-(a.style==='jfk'&&i>0?28:35))];
-  routes.push({points,width:26,name:String.fromCharCode(75+i)});
+  const profile=a.style==='jfk'?jfkParallelProfile(r):[];
+  const points=[[35,offset],...profile,[r.length-(a.style==='jfk'&&i>0?28:35),offset]]
+   .map(([v,u])=>relativeAirfieldPoint(a,r,u,v));
+  routes.push({points,width:26,name:String.fromCharCode(75+i),precurved:profile.length>0});
   for(const z of [75,r.length*.25,r.length*.54,r.length*.78,r.length-75]){
    const jfk04L=a.style==='jfk'&&i===0;
    const lineup=jfk04L&&z===75;
    const curve=lineup?[[offset,z],...jfk04LLineupPath(airportDepartureHold(a))]:
+    a.style==='jfk'&&(z===75||z===r.length-75)?[[0,z],[offset,z]]:
     jfk04L?jfk04LExit(r,z):[[0,z],[offset*.72,z],[offset,z+Math.min(51,(r.length-z)-28)]];
    routes.push({points:curve.map(([u,v])=>relativeAirfieldPoint(a,r,u,v)),
     width:24,name:String.fromCharCode(75+i),hold:[r,side,z],precurved:lineup});
@@ -154,11 +195,51 @@ function airportTaxiRoutes(a){
   routes.push({points:[source,[source[0]+delta[0]*.28,source[1]+delta[1]*.43],target],width:28,name:String.fromCharCode(75+index)});
  }
  if(a.style==='jfk'){
+  for(const [index,r] of runways.entries()){
+   const side=plan.sides[index],{parallel,offset,station:stand}=airportArrivalStand(a,r);
+   const local=(p)=>relativeAirfieldPoint(a,r,...p);
+   const stdName=String.fromCharCode(75+index);
+   for(const along of [-1,1]){
+    const turn=along*24;
+    routes.push({name:stdName+' stand',width:19,precurved:true,
+     standDirection:along,standIndex:index,
+     points:jfkBezier([parallel,stand-turn],[parallel,stand-turn*.35],[offset-side*17,stand],[offset,stand]).map(local)});
+   }
+   for(const direction of [-1,1]){
+    if(index===0&&direction===1)continue;
+    const stations=[
+     {[-1]:[400,1065,1725,2610,3085]},
+     {1:[410,870,1330,1945,2280],[-1]:[255,715,1175,1790,2125]},
+     {1:[475,1020,1600,2300,2700],[-1]:[320,870,1415,2150,2580]},
+     {1:[650,1450,2245,3305,3950],[-1]:[500,1295,2090,3150,3715]}
+    ];
+    for(const [slot,station] of stations[index][direction].entries()){
+     const along=station<stand?1:-1;
+     routes.push({name:stdName+' exit',width:24,precurved:true,arrival:{index,direction,slot,station,along},
+      points:jfkDirectionalExit(side,station,direction,along,Math.abs(jfkParallelOffset(r,side,station+direction*34+along*34))).map(local),
+      hold:[r,side,station+direction*34]});
+    }
+   }
+  }
   const parallel=routes.find(r=>r.name==='K'&&!r.hold);
   const source=relativeAirfieldPoint(a,runways[1],-runways[1].width/2-104,790);
   routes.push({points:[source,closestTaxiMark(source,parallel)],width:28,name:'K–L crossing'});
-  const end=closestTaxiMark([2800,1740],routes[1]);
-  routes.push({points:[end,closestTaxiMark(end,parallel)],width:27,name:'B–K'});
+  const e={points:taxiMarkingPath(routes[4])};
+  const eFeed=closestTaxiMark([2400,880],e),kSouth=closestTaxiMark([2370,585],parallel);
+  routes.push({points:jfkBezier(eFeed,[eFeed[0],782],[kSouth[0]+74,kSouth[1]+88],kSouth),
+   width:25,precurved:true,name:'E–K sweep'});
+  const b={points:taxiMarkingPath(routes[1])};
+  const bSouth=closestTaxiMark([2800,1600],b),kNorth=closestTaxiMark([3169,1540],parallel);
+  routes.push({points:jfkBezier(bSouth,[2800,1735],[kNorth[0]-85,kNorth[1]-101],kNorth),
+   width:27,precurved:true,name:'B–K'});
+  const m=routes.find(r=>r.name==='M'&&!r.hold);
+  const mJoin=closestTaxiMark([2338,2767],m),bWest=closestTaxiMark([2450,2470],b);
+  routes.push({points:jfkBezier(bWest,[2340,2470],[mJoin[0]+80,mJoin[1]-67],mJoin),
+   width:27,precurved:true,name:'B–M sweep'});
+  const n=routes.find(r=>r.name==='N'&&r.points.length===2&&!r.hold);
+  const nJoin=closestTaxiMark([1720,1000],n),bFeed=closestTaxiMark([1925,1050],b);
+  routes.push({points:jfkBezier(bFeed,[bFeed[0]+6,bFeed[1]-48],[nJoin[0]+60,nJoin[1]-50],nJoin),
+   width:27,precurved:true,name:'B–N sweep'});
   for(const [i,runway] of runways.entries()){
    for(const reversed of [false,true]){
     if(i===0&&!reversed)continue;
@@ -369,10 +450,14 @@ function airfieldPavement(a){
   }
  }
  if(a.style==='jfk'){
-  const crossingLanes=airportTaxiRoutes(a).filter(t=>!t.hold&&t.points.length===2&&
-   (['K','L','M','N','K–L crossing','B–K'].includes(t.name)));
-  for(const taxi of crossingLanes)for(const crossed of airportRunways(a)){
-   const [from,to]=taxi.points;
+  const allTaxi=airportTaxiRoutes(a);
+  const crossingLanes=allTaxi.filter(t=>!t.hold&&t.points.length===2&&
+   (['K','L','N','K–L crossing'].includes(t.name)));
+  const mParallel=allTaxi.find(t=>t.name==='M'&&!t.hold);
+  const corridors=[...crossingLanes.map(t=>t.points),
+   [mParallel.points[0],mParallel.points[1]],
+   mParallel.points.slice(-2)];
+  for(const [from,to] of corridors)for(const crossed of airportRunways(a)){
    const [u0,v0]=airportLocal(crossed,a.x+from[0],a.z+from[1]);
    const [u1,v1]=airportLocal(crossed,a.x+to[0],a.z+to[1]);
    const crossing=-u0/(u1-u0),station=mix(v0,v1,crossing);
@@ -511,8 +596,3 @@ function drawAdditionalAirports(){
   }
  }
 }
-
-
-
-
-

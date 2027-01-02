@@ -39,12 +39,27 @@ function airportLocalBox(x,z,w,d,hd=0){
  const h=hd*rad,c=Math.cos(h),s=Math.sin(h);
  return airportFootprint(-w/2,-d/2,w,d).map(([u,v])=>[x+u*c+v*s,z-u*s+v*c]);
 }
+const jfkTerminal5Service={G11:'baggage',G12:'boarding',G13:'catering',G14:'ready'};
+const jfkBridgeSeconds=2.8;
+function jfkTerminal5Gate(airport,gate){
+ return airport.style==='jfk'&&!!jfkTerminal5Service[gate?.id];
+}
+function jfkBridgePosition(ops,time){
+ const move=ops?.bridgeMove;
+ if(!move)return 0;
+ const t=clamp((time-move.at)/jfkBridgeSeconds,0,1);
+ return mix(move.from,move.to,t*t*(3-2*t));
+}
+function setJfkBridge(ops,retracted,time){
+ if(jfkTerminal5Gate(ops.map.airport,ops.map.gate))
+  ops.bridgeMove={from:jfkBridgePosition(ops,time),to:Number(retracted),at:time};
+}
 function airportRampStructures(a,m){
  const steel={...m,wall:'#8c9999',roof:'#c0c6bd',frame:'#d4d8ca',glass:'#445d68',pane:'#617985',edge:'#576a6f'};
  for(const g of airportGates(a)){
   const {x,z,dx,dz,hd,reach}=g;
   const bridge=airportPrism(a,'Gate '+g.id+' jet bridge',airportLocalBox(x+dx*reach*.48,z+dz*reach*.48,3.9,reach,hd),6.3,steel,{base:3.6});
-  airportPrism(a,'Gate '+g.id+' boarding cab',airportLocalBox(x+dx*reach,z+dz*reach,5.9,6,hd),6.65,steel,{base:3.15});
+  const cab=airportPrism(a,'Gate '+g.id+' boarding cab',airportLocalBox(x+dx*reach,z+dz*reach,5.9,6,hd),6.65,steel,{base:3.15});
   airportPrism(a,'Jet bridge support',airportLocalBox(x+dx*reach*.69,z+dz*reach*.69,1.8,2.2,hd),3.65,steel,{glass:false});
   const side=[dz,-dx],front=.1+reach*.68;
   for(const s of [-1,1]){
@@ -53,6 +68,12 @@ function airportRampStructures(a,m){
     airportAddFace(a,bridge.detail,[pane(offset,4.45),pane(offset+3.14,4.45),pane(offset+3.14,5.78),pane(offset,5.78)],
      s===1?'#54717e':'#40586a',[side[0]*s,0,side[1]*s]);
    }
+  }
+  if(jfkTerminal5Gate(a,g)){
+   bridge.retractable={gate:g,scale:true};
+   cab.retractable={gate:g,scale:false};
+   // The telescoping sections are decorative. The fixed support remains solid.
+   for(const part of [bridge,cab])for(const face of part.shell)face.physical=false;
   }
   const center=[x+dx*front+side[0]*2.07,z+dz*front+side[1]*2.07];
   const sign=[center[0]-dx*2,center[1]-dz*2];
@@ -65,6 +86,21 @@ function airportRampStructures(a,m){
    const motor=airportPrism(a,'Pushback tug',airportLocalBox(x+dx*(reach+7)+side[0]*7,z+dz*(reach+7)+side[1]*7,2.8,5.8,hd),1.25,
     {...steel,wall:'#b9b6a4',roof:'#e1d8b7'},{glass:false});
    airportPrism(a,'Tug cab',airportLocalBox(motor.x-a.x+dx*1.15,motor.z-a.z+dz*1.15,2.3,2.2,hd),1.9,steel,{base:1.25,glass:false});
+  }
+  if(jfkTerminal5Gate(a,g)){
+   const state=jfkTerminal5Service[g.id],u=state==='catering'?13:-14,v=16;
+   const eqx=x+dx*v+side[0]*u,eqz=z+dz*v+side[1]*u;
+   if(state==='baggage'||state==='catering'){
+    const body=airportPrism(a,state==='baggage'?'T5 belt loader':'T5 catering truck',
+     airportLocalBox(eqx,eqz,2.3,state==='baggage'?6.4:5.4,hd),state==='baggage'?1.2:3.2,
+     {...steel,wall:'#8e9e9e',roof:'#d7d6c4'},{glass:false});
+    if(state==='baggage')airportPrism(a,'Raised baggage belt',
+     airportLocalBox(eqx+dx*2,eqz+dz*2,1.25,3.9,hd),2.05,{...steel,roof:'#464d4d'},
+     {base:1.15,glass:false});
+    for(const f of body.detail)f.physical=false;
+   }
+   if(state==='boarding')continue;
+   if(state==='ready')continue;
   }
   if(!g.parked)continue;
   for(let i=0;i<3;i++){
@@ -100,6 +136,29 @@ function airportParkedJet(a,g,livery){
   part.shell.at(-1).twoSided=true;
  }
 }
+const jfkServiceLane=[[2227,1580],[2233,1577.5],[2382,1577.5],[2390,1580],[2382,1582.5],[2233,1582.5],[2227,1580]];
+function drawJfkServiceCarts(a){
+ if(a.style!=='jfk'||Math.hypot(cam.x-a.x-2310,cam.z-a.z-1580,cam.y-a.elev)>530)return;
+ const lane=a.t5CartRoute??=makeAirportOpsRoute(roundedTaxiPath(jfkServiceLane),'Terminal 5 service lane');
+ const total=lane.lengthAt.at(-1),clock=p.log?.time??0;
+ for(const phase of [0,.5]){
+  const d=(clock*2.6+phase*total)%total;
+  const [x,z]=airportOpsRoutePoint(lane,d),next=airportOpsRoutePoint(lane,(d+.35)%total);
+  const heading=airportOpsHeading(next[0]-x,next[1]-z);
+  const view=trans([a.x+x,a.elev+1,a.z+z]);
+  if(view[2]<-8||Math.abs(view[0])>Math.max(0,view[2])*Math.max(cx,W-cx)/F+10)continue;
+  const box=(at,w,l,base,top,col)=>{
+   const local=tugPoint(x,z,heading,0,at);
+   const corners=airportLocalBox(...local,w,l,heading);
+   const face=y=>corners.map(([u,v])=>[a.x+u,a.elev+y,a.z+v]);
+   const low=face(base),high=face(top);
+   poly(high,col);
+   for(let i=0;i<4;i++)poly([low[i],low[(i+1)%4],high[(i+1)%4],high[i]],col);
+  };
+  box(.45,1.35,1.7,.18,.86,'#d6af58');
+  box(-1.7,1.42,1.45,.18,1.28,'#7a969d');
+ }
+}
 function airportRampPaint(a){
  if(a.rampPaint)return a.rampPaint;
  const tiles=new Map();
@@ -111,6 +170,7 @@ function airportRampPaint(a){
  }
  const rect=(x,z,w,d,c,y)=>shape(airportFootprint(x,z,w,d),c,y);
  if(a.style==='jfk'){
+  airportRibbon(roundedTaxiPath(jfkServiceLane),.36,p=>shape(p,'#ece4bd',.221));
   // Light slab joints and occasional panel tints over the connected concrete.
   const joint=(x,z,w,d,color,level)=>{
    for(const piece of clipToAirportApron(a,airportFootprint(x,z,w,d)))shape(piece,color,level);
@@ -162,5 +222,3 @@ function drawAirportRampPaint(){
   }
  }
 }
-
-

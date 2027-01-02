@@ -1,3 +1,9 @@
+## 0.19.37 — JFK taxiways and Terminal 5
+
+- Integrated revised taxiway markings, directional exits, and turn-aware JFK routing.
+- Added Terminal 5 service equipment, moving baggage carts, and retracting jet bridges.
+- Added a Terminal 5 parking garage, short-stay lot, and public access and curb loops.
+
 ## 0.19.36 — Launch menu performance
 
 - Stop scheduling simulator frames while the launch menu is open. Reset simulation timing and mute flight audio when returning to the menu.
