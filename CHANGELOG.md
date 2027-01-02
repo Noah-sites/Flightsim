@@ -1,3 +1,8 @@
+## 0.19.33 — Automated JFK pushback
+
+- Made automatic tug hookup, pushback, and release the default. Kept the blue guide, early disconnect, and manual tug controls behind a code toggle.
+- Check aircraft and tug clearance and confirm a taxi route from each planned release point.
+
 ## 0.19.32 — JFK 04L hold line
 
 - Replaced the 04L hold spur and apron outline with a continuous taxi centerline that the lineup guide follows after clearance.
@@ -307,6 +312,3 @@ Adjustable time, sun-driven shadow, twilight gradients, projected moon and stars
 ### v0.12.0 integration fixes
 
 Resolve moderate runway tail scrapes before generic crash response, taper rear collision hulls, save end-of-rollout reports, keep renderer controls out of fullscreen, and keep pause accessible on narrow screens. See DEVELOPMENT_PROGRESS.md for benchmark results and coverage.
-
-
-

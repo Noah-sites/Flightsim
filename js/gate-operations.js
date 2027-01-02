@@ -150,38 +150,58 @@ function jfkTaxiRoute(airport,start,end,runway,goal){
  return makeAirportOpsRoute([start,...points.reverse()].filter((point,i,all)=>!i||distance(point,all[i-1])>.01),goal);
 }
 
-function buildPushbackGuide(airport,gate,start,hold,plane){
+// Enable locally to bring back player-controlled tug steering.
+const manualPushback=false;
+
+function buildPushbackGuide(airport,gate,start,hold,runway,plane){
  const [nose,main]=tugGearStations(plane);
  const large=plane==='737';
+ const track=large?boeing737Dimensions.mainX:fleetGearSpecs[plane].main[0];
  const span=large?boeing737Dimensions.span:fleetDimensions[plane].span;
  const tail=large?boeing737Dimensions.tail:-fleetDimensions[plane].length*.5;
  const poseClear=({point,heading})=>{
   const wheel=(side,ahead)=>tugPoint(...point,heading,side,ahead);
-  return [wheel(0,nose),wheel(2,main),wheel(-2,main)].every(([x,z])=>airportPaved(x,z))&&
-   [wheel(0,nose+2),wheel(0,tail),wheel(span/2,main),wheel(-span/2,main)]
+  return [wheel(0,nose+1.65),wheel(0,nose),wheel(track,main),wheel(-track,main)]
+   .every(([x,z])=>tugGroundClear(airport,x,z)&&!airportAt(x,z,3))&&
+   [wheel(0,tail),wheel(span/2,main),wheel(-span/2,main)]
     .every(([x,z])=>tugGroundClear(airport,x,z,true));
  };
- const gateHeading=(gate.hd+180)%360;
- let best=null;
- for(const straight of [36,44,52]){
+ const gateHeading=(gate.hd+180)%360,candidates=[];
+ for(const straight of [28,36,44,52,64,78,92]){
   const turnStart=tugPoint(...start,gate.hd,0,straight);
-  for(const side of [-1,1])for(const radius of [24,32]){
-   const poses=Array.from({length:19},(_,i)=>{
-    const angle=i*5;
+  const lead=sampleGroundPath([start,turnStart],1).map(point=>({point,heading:gateHeading}));
+  if(!lead.every(poseClear))continue;
+  candidates.push({poses:lead,cost:straight+44});
+  for(const side of [-1,1])for(const radius of [25,34,45]){
+   const steps=Math.ceil(radius*Math.PI/2);
+   const arc=Array.from({length:steps},(_,i)=>{
+    const angle=(i+1)*90/steps;
     return {point:tugPoint(...turnStart,gate.hd,side*radius*(1-Math.cos(angle*rad)),radius*Math.sin(angle*rad)),
      heading:(gateHeading+side*angle+360)%360};
    });
-   const lead=sampleGroundPath([start,turnStart],3).map(point=>({point,heading:gateHeading}));
-   if(!lead.every(poseClear)||!poses.every(poseClear))continue;
-   const {point:end,heading}=poses.at(-1);
-   const toward=airportOpsHeading(hold[0]-end[0],hold[1]-end[1]);
-   const score=Math.abs(headingError(toward,heading))+straight*.4+radius*.3;
-   if(!best||score<best.score)best={score,heading,points:[start,...poses.map(pose=>pose.point)]};
+   if(arc.every(poseClear))candidates.push({poses:[...lead,...arc],cost:straight+radius*.5});
   }
  }
- const route=makeAirportOpsRoute(best?.points??[start,tugPoint(...start,gate.hd,0,42)],'Pushback stop');
- route.stopHeading=best?.heading;
- return route;
+ for(const candidate of candidates){
+  const {point:end,heading}=candidate.poses.at(-1);
+  const toward=airportOpsHeading(hold[0]-end[0],hold[1]-end[1]);
+  candidate.cost+=Math.abs(headingError(toward,heading))*.35;
+ }
+ candidates.sort((a,b)=>a.cost-b.cost);
+ for(const {poses} of candidates){
+  const {point:end,heading}=poses.at(-1);
+  const taxi=jfkTaxiRoute(airport,end,hold,runway,'Hold short · '+runwayName(runway));
+  if(!taxi)continue;
+  const ahead=airportOpsRoutePoint(taxi,Math.min(20,taxi.lengthAt.at(-1)));
+  const turn=Math.abs(headingError(airportOpsHeading(ahead[0]-end[0],ahead[1]-end[1]),heading));
+  if(turn>105)continue;
+  const route=makeAirportOpsRoute(poses.map(p=>p.point),'Pushback stop');
+  route.headings=poses.map(p=>p.heading);
+  route.stopHeading=heading;
+  route.taxi=taxi;
+  return route;
+ }
+ return null;
 }
 
 function buildJfkDeparture(gate,runway,plane=aircraft){
@@ -197,7 +217,7 @@ function buildJfkDeparture(gate,runway,plane=aircraft){
  const standard=name===runwayName(base.runway);
  const hold=standard?base.hold:point(side*(line+25),station);
  const start=[airport.x+gate.px,airport.z+gate.pz];
- const pushGuide=buildPushbackGuide(airport,gate,start,hold,plane);
+ const pushGuide=buildPushbackGuide(airport,gate,start,hold,runway,plane);
  return {airport,runway,gate,gatePoint:start,gateHeading:(gate.hd+180)%360,hold,
   pushGuide,taxiways:base.taxiways,
   holding:standard?base.holding:{side,station,line,outline:bounds},
@@ -422,9 +442,10 @@ function updateTugService(dt,o,tug){
  if(tug.distance<finish)return;
  tug.route=null;
  if(arriving){
-  tug.hd=p.hd;tug.controlled=true;tug.speed=0;chase=null;neutral();
+  tug.hd=p.hd;tug.controlled=manualPushback;tug.speed=0;tug.distance=0;chase=null;neutral();
+  p.brake=manualPushback;
   airportOpsSet('pushback',o.map.pushGuide);
-  msg('Tug connected. Release the parking brake to begin.');
+  msg(manualPushback?'Tug connected. Release the parking brake to begin.':'Tug connected. Automated pushback in progress.');
  }
 }
 function updateAirportPushback(dt,gp){
@@ -432,7 +453,11 @@ function updateAirportPushback(dt,gp){
  if(!o||!tug)return false;
  if(tug.route){
   updateTugService(dt,o,tug);
-  return o.stage==='tugApproach'||tug.controlled;
+  return o.stage==='tugApproach'||o.stage==='pushback';
+ }
+ if(o.stage==='pushback'&&!manualPushback){
+  updateAutomaticPushback(dt,gp,o,tug);
+  return true;
  }
  if(!tug.controlled)return false;
  const braking=p.brake||controlHeld('wheelBrake')||gp.brake;
@@ -480,6 +505,23 @@ function updateAirportPushback(dt,gp){
  Object.assign(tug,{x,z,hd:heading});
  return true;
 }
+function updateAutomaticPushback(dt,gp,o,tug){
+ const route=o.map.pushGuide,finish=route.lengthAt.at(-1),remaining=finish-tug.distance;
+ const braking=p.brake||controlHeld('wheelBrake')||gp.brake;
+ const target=braking?0:Math.min(2.9,Math.sqrt(3*remaining));
+ tug.speed+=clamp(target-tug.speed,-4*dt,1.8*dt);
+ tug.distance=Math.min(finish,tug.distance+dt*tug.speed);
+ const i=route.lengthAt.findIndex((distance,i)=>i>0&&distance>=tug.distance);
+ const t=(tug.distance-route.lengthAt[i-1])/(route.lengthAt[i]-route.lengthAt[i-1]);
+ const heading=(route.headings[i-1]+t*headingError(route.headings[i],route.headings[i-1])+360)%360;
+ const [x,z]=airportOpsRoutePoint(route,tug.distance);
+ p.velocity=[(x-p.x)/dt,0,(z-p.z)/dt];
+ p.x=x;p.z=z;p.v=p.vy=0;p.backupSpeed=tug.speed;
+ p.y=groundLevel()-(p.gearCompression||0);orient(heading,0);p.travel=p.forward.slice();
+ const [nose]=tugGearStations();
+ [tug.x,tug.z]=tugPoint(x,z,heading,0,nose+1.65);tug.hd=heading;
+ if(tug.distance===finish)disconnectPushback(o,route.taxi);
+}
 function drawServiceTug(){
  const t=p.tug;if(!t)return;
  const y=terrainHeight(t.x,t.z);
@@ -523,10 +565,29 @@ function takeoffClearance(runway,holding){
  if(!airportOpsStopped())return {ready:false,hint:'Stop completely in the '+name+' holding area to request clearance'};
  return {ready:true,hint:'Holding short of '+name+' · ready to request clearance'};
 }
+function disconnectPushback(o,plannedTaxi){
+ const {map}=o;
+ const tug=p.tug;
+ tug.controlled=false;tug.speed=0;tug.distance=0;
+ p.v=p.vy=p.backupSpeed=0;p.velocity=[0,0,0];p.brake=true;
+ chase=null;neutral();
+ const exit=[tug.x,tug.z],past=tugPoint(...exit,tug.hd,0,5);
+ const options=[1,-1].map(side=>[exit,past,tugPoint(...past,tug.hd,side*12,5)]);
+ const clear=options.find(points=>sampleGroundPath(points,1).every(point=>tugGroundClear(map.airport,...point)));
+ tug.route=clear?makeAirportOpsRoute(clear,'Service stand'):null;
+ if(!clear)p.tug=null;
+ const route=plannedTaxi??jfkTaxiRoute(map.airport,[p.x,p.z],map.hold,map.runway,'Hold short · '+runwayName(map.runway));
+ if(o.coldTug){o.taxiAfterStart=route;o.timer=3.2;airportOpsSet('starting')}
+ else if(route)routeArrivalToStand(o,route);
+ else airportOpsSet('departure');
+ msg(route?'Tug disconnected. Follow the taxi route to '+runwayName(map.runway)+'.':
+  'Tug disconnected. No taxi guide from this position. Taxi manually to the '+runwayName(map.runway)+' hold-short line.');
+}
 function airportOpsAction(){
  const o=p.airportOps;if(!o||paused&&o.stage!=='pushback'||tape.active||p.crashing||p.ended)return;
  const {map}=o;
  if((o.stage==='atGate'||o.stage==='cold')&&airportOpsStopped()&&p.brake&&p.th<.02){
+  if(!map.pushGuide){msg('No clear pushback route from this stand.');return}
   const path=tugServicePath(map);
   if(!path){msg('The tug has no clear approach to this stand.');return}
   o.coldTug=o.stage==='cold';
@@ -537,21 +598,7 @@ function airportOpsAction(){
  }else if(o.stage==='tugApproach'){
   p.tug=null;airportOpsSet(o.coldTug?'cold':'atGate');
  }else if(o.stage==='pushback'){
-  const tug=p.tug;
-  tug.controlled=false;tug.speed=0;tug.distance=0;
-  p.v=p.vy=p.backupSpeed=0;p.velocity=[0,0,0];p.brake=true;
-  chase=null;neutral();
-  const exit=[tug.x,tug.z],past=tugPoint(...exit,tug.hd,0,5);
-  const options=[1,-1].map(side=>[exit,past,tugPoint(...past,tug.hd,side*12,5)]);
-  const clear=options.find(points=>sampleGroundPath(points,1).every(point=>tugGroundClear(map.airport,...point)));
-  tug.route=clear?makeAirportOpsRoute(clear,'Service stand'):null;
-  if(!clear)p.tug=null;
-  const route=jfkTaxiRoute(map.airport,[p.x,p.z],map.hold,map.runway,'Hold short · '+runwayName(map.runway));
-  if(o.coldTug){o.taxiAfterStart=route;o.timer=3.2;airportOpsSet('starting')}
-  else if(route)routeArrivalToStand(o,route);
-  else airportOpsSet('departure');
-  msg(route?'Tug disconnected. Follow the taxi route to '+runwayName(map.runway)+'.':
-   'Tug disconnected. No taxi guide from this position. Taxi manually to the '+runwayName(map.runway)+' hold-short line.');
+  disconnectPushback(o);
  }else if(o.stage==='departure'){
   const clearance=takeoffClearance(map.runway,map.holding);
   if(!clearance.ready){o.clearanceUntil=p.log.time+5;syncAirportOps();return}
@@ -654,7 +701,7 @@ function syncAirportOps(){
   otherRunway:'ARRIVAL RUNWAY CHANGED',complete:'PARKED · '+map.gate?.id
  };
  $('gateTask').textContent=titles[stage];
- const buttons={cold:'Request tug',atGate:'Request tug',tugApproach:'Cancel tug',pushback:'Disconnect tug',departure:'Request takeoff clearance',crossing:'Request '+crossingName+' crossing'};
+ const buttons={cold:'Request tug',atGate:'Request tug',tugApproach:'Cancel tug',pushback:manualPushback?'Disconnect tug':'End Pushback',departure:'Request takeoff clearance',crossing:'Request '+crossingName+' crossing'};
  action.hidden=!buttons[stage];action.disabled=paused&&stage!=='pushback'||p.crashing||p.ended;
  if(buttons[stage])action.textContent=buttons[stage];
  $('brake').textContent='PARKING BRAKE';
@@ -662,6 +709,8 @@ function syncAirportOps(){
  let hint=o.noticeUntil>p.log.time?o.notice:'';
  if(clearance&&(clearance.ready||o.clearanceUntil>p.log.time||!guide||guide.remaining<90||airportOpsOnRunway(map.runway,1)))hint=clearance.hint;
  if(!hint&&stage==='starting')hint='Starting engines… '+Math.ceil(o.timer)+' s';
+ if(!hint&&stage==='pushback'&&!manualPushback)hint=p.brake?'Pushback paused · release the parking brake to resume':
+  'Following the blue pushback guide'+(o.guide?' · '+Math.ceil(o.guide.remaining)+' m to stop':'');
  if(!hint&&stage==='pushback')hint=p.brake?'Parking brake set · press '+boundKey('brake')+' to release':
   p.tug?.blocked?'Clearance limit · pull forward to straighten, or disconnect':
   o.guide?.distance>5?'Outside pushback guide · steer toward the cyan lane':
@@ -783,7 +832,3 @@ $('gateChart').onclick=()=>{
 for(const gate of airportGates(jfkAirport()))$('jfkGate').add(new Option(gate.id,gate.id));
 $('jfkGate').value='G12';
 for(const runway of jfkDepartureEnds())$('jfkRunway').add(new Option(runwayName(runway),runwayName(runway)));
-
-
-
-
