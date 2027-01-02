@@ -88,8 +88,8 @@ function jfkPaintNetwork(airport){
  return airport.paintNetwork={nodes,edges};
 }
 
-function jfkTaxiRoute(airport,start,end,runway,goal){
- const {nodes,edges}=jfkPaintNetwork(airport),clearEdges=new Map();
+function jfkTaxiRoute(airport,start,end,runway,goal,clearEdges=new Map()){
+ const {nodes,edges}=jfkPaintNetwork(airport);
  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const clear=([x,z])=>{
   const [u,v]=airportLocal(runway,x,z);
@@ -147,7 +147,11 @@ function jfkTaxiRoute(airport,start,end,runway,goal){
   points.push(nodes[id].point);
   if(parents.get(id)==null)points.push(entryPoints.get(id));
  }
- return makeAirportOpsRoute([start,...points.reverse()].filter((point,i,all)=>!i||distance(point,all[i-1])>.01),goal);
+ const painted=points.reverse();
+ const entry=painted[0],forward=painted.find(point=>distance(entry,point)>.01);
+ const route=makeAirportOpsRoute([start,...painted].filter((point,i,all)=>!i||distance(point,all[i-1])>.01),goal);
+ route.entryHeading=forward?airportOpsHeading(forward[0]-entry[0],forward[1]-entry[1]):null;
+ return route;
 }
 
 // Enable locally to bring back player-controlled tug steering.
@@ -171,7 +175,7 @@ function buildPushbackGuide(airport,gate,start,hold,runway,plane){
   const turnStart=tugPoint(...start,gate.hd,0,straight);
   const lead=sampleGroundPath([start,turnStart],1).map(point=>({point,heading:gateHeading}));
   if(!lead.every(poseClear))continue;
-  candidates.push({poses:lead,cost:straight+44});
+  candidates.push(lead);
   for(const side of [-1,1])for(const radius of [25,34,45]){
    const steps=Math.ceil(radius*Math.PI/2);
    const arc=Array.from({length:steps},(_,i)=>{
@@ -179,29 +183,30 @@ function buildPushbackGuide(airport,gate,start,hold,runway,plane){
     return {point:tugPoint(...turnStart,gate.hd,side*radius*(1-Math.cos(angle*rad)),radius*Math.sin(angle*rad)),
      heading:(gateHeading+side*angle+360)%360};
    });
-   if(arc.every(poseClear))candidates.push({poses:[...lead,...arc],cost:straight+radius*.5});
+   if(arc.every(poseClear))candidates.push([...lead,...arc]);
   }
  }
- for(const candidate of candidates){
-  const {point:end,heading}=candidate.poses.at(-1);
-  const toward=airportOpsHeading(hold[0]-end[0],hold[1]-end[1]);
-  candidate.cost+=Math.abs(headingError(toward,heading))*.35;
- }
- candidates.sort((a,b)=>a.cost-b.cost);
- for(const {poses} of candidates){
+ const clearEdges=new Map(),goal='Hold short · '+runwayName(runway);
+ let best=null,bestTurn=Infinity,bestLength=Infinity;
+ for(const poses of candidates){
   const {point:end,heading}=poses.at(-1);
-  const taxi=jfkTaxiRoute(airport,end,hold,runway,'Hold short · '+runwayName(runway));
-  if(!taxi)continue;
+  const taxi=jfkTaxiRoute(airport,end,hold,runway,goal,clearEdges);
+  if(!taxi||taxi.entryHeading==null)continue;
   const ahead=airportOpsRoutePoint(taxi,Math.min(20,taxi.lengthAt.at(-1)));
-  const turn=Math.abs(headingError(airportOpsHeading(ahead[0]-end[0],ahead[1]-end[1]),heading));
-  if(turn>105)continue;
+  const joinTurn=Math.abs(headingError(airportOpsHeading(ahead[0]-end[0],ahead[1]-end[1]),heading));
+  if(joinTurn>105)continue;
+  const turn=Math.round(Math.abs(headingError(taxi.entryHeading,heading)));
   const route=makeAirportOpsRoute(poses.map(p=>p.point),'Pushback stop');
+  const length=route.lengthAt.at(-1);
+  // Ignore small bearing differences between samples along the same painted line.
+  if(turn>bestTurn||turn===bestTurn&&length>=bestLength)continue;
+  bestTurn=turn;bestLength=length;
   route.headings=poses.map(p=>p.heading);
   route.stopHeading=heading;
   route.taxi=taxi;
-  return route;
+  best=route;
  }
- return null;
+ return best;
 }
 
 function buildJfkDeparture(gate,runway,plane=aircraft){

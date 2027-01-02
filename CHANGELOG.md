@@ -1,3 +1,7 @@
+## 0.19.34 — JFK pushback alignment
+
+- Rank clear pushback paths by the aircraft heading at the first painted segment of its assigned taxi route. Prefer a shorter pushback when alignment is equivalent.
+
 ## 0.19.33 — Automated JFK pushback
 
 - Made automatic tug hookup, pushback, and release the default. Kept the blue guide, early disconnect, and manual tug controls behind a code toggle.
