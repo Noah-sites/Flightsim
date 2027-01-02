@@ -3,13 +3,34 @@
 let physicsAccumulator=0;
 const PHYSICS_STEP=1/120;
 const pauseDialog = $('pauseMenu');
+let flightFrame = null;
+
+function queueFlightFrame(){
+ if(flightFrame===null)flightFrame=requestAnimationFrame(loop);
+}
+
+function syncFlightLoop(){
+ if(!fsRoot.inert){
+  queueFlightFrame();
+  return;
+ }
+ if(flightFrame!==null){
+  cancelAnimationFrame(flightFrame);
+  flightFrame=null;
+ }
+ last=0;
+ physicsAccumulator=0;
+ // Apply the paused audio gain once before stopping the frame loop.
+ mixFlight();
+}
 
 function loop(t){
+ flightFrame=null;
  const dt = last ? Math.min((t - last) / 1000, .1) : 0;
  last = t;
  if(tape.active){
   drawReplay(dt);
-  requestAnimationFrame(loop);
+  queueFlightFrame();
   return;
  }
  if(pauseDialog.open){
@@ -34,7 +55,7 @@ function loop(t){
  }
  mixFlight();
  draw();
- requestAnimationFrame(loop);
+ queueFlightFrame();
 }
 // Touchscreen pitch follows conventional flight-stick directions:
 // push forward (upper arrow) to lower the nose; pull back to raise it.
@@ -270,4 +291,6 @@ $('fullscreenToggle').onclick=toggleFlightFullscreen;
 $('fullControls').onclick=()=>{fsRoot.classList.toggle('hide-flight-controls');syncFullscreenControls();fitFlightScreen();$('fullControls').blur()};
 document.addEventListener('fullscreenchange',fullscreenChanged);document.addEventListener('webkitfullscreenchange',fullscreenChanged);
 window.addEventListener('resize',fitFlightScreen);if(typeof ResizeObserver==='function')new ResizeObserver(fitFlightScreen).observe(stage);
-initNavigation();drawSettings();selectCamera(1);reset();draw();requestAnimationFrame(loop);
+initNavigation();drawSettings();selectCamera(1);reset();
+new MutationObserver(syncFlightLoop).observe(fsRoot,{attributeFilter:['inert']});
+syncFlightLoop();

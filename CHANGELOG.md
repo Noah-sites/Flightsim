@@ -1,3 +1,7 @@
+## 0.19.36 — Launch menu performance
+
+- Stop scheduling simulator frames while the launch menu is open. Reset simulation timing and mute flight audio when returning to the menu.
+
 ## 0.19.35 — Tug steering
 
 - Give the automatic tug its own chassis heading and front-wheel steering while keeping its hitch on the aircraft nose gear.
