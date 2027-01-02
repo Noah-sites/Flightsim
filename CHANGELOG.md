@@ -1,3 +1,7 @@
+## 0.19.38 — Taxi guide stability
+
+- Discard empty hold connectors and skip empty geometry when updating the ground guide.
+
 ## 0.19.37 — JFK taxiways and Terminal 5
 
 - Integrated revised taxiway markings, directional exits, and turn-aware JFK routing.

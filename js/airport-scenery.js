@@ -249,7 +249,9 @@ function airportTaxiRoutes(a){
     const connector=routes.find(r=>r.hold?.[0]===runway&&r.hold[2]===station);
     const spawn=[side*(airportHoldOffset(end)+25),75];
     const stop=relativeAirfieldPoint(a,end,...spawn);
-    routes.push({points:[closestTaxiMark(stop,connector),stop],width:12,name:runwayName(end)+' hold lead'});
+    const join=closestTaxiMark(stop,connector);
+    if(Math.hypot(join[0]-stop[0],join[1]-stop[1])>.01)
+     routes.push({points:[join,stop],width:12,name:runwayName(end)+' hold lead'});
    }
   }
  }

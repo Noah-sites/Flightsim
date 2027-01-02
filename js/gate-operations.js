@@ -771,12 +771,13 @@ function updateAirportOps(dt){
  }
  if(!o.route)return;
  const projection=airportOpsProjection(o.route,p.x,p.z,p.hd);
+ if(!projection){o.guide=null;return}
  const lookahead=clamp(12+p.v*2.7,13,43);
  const target=airportOpsRoutePoint(o.route,projection.along+lookahead);
  const turn=headingError(airportOpsHeading(target[0]-p.x,target[1]-p.z),p.hd);
  let taxiway='',nearest=22;
  for(const track of map.taxiways){
-  const d=airportOpsProjection(track,...target,p.hd).distance;
+  const d=airportOpsProjection(track,...target,p.hd)?.distance??Infinity;
   if(d<nearest){nearest=d;taxiway=track.name}
  }
  o.guide={...projection,target,turn,taxiway,remaining:Math.max(0,o.route.lengthAt.at(-1)-projection.along)};
