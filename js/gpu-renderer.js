@@ -116,7 +116,9 @@ function gpuFinish(){
  gpuFrame=false;ctx.drawImage(g.canvas,0,0,W,H);
 }
 
-const GPU_CACHE_BYTES=64*1024*1024,GPU_CACHE_COUNT=480;
+// At 60 km, many small visible terrain and scenery batches fit within the
+// byte budget but exceed a low buffer count, causing repeated re-uploads.
+const GPU_CACHE_BYTES=64*1024*1024,GPU_CACHE_COUNT=2048;
 function gpuStatic(key,makeFaces){
  if(!gpuFrame||!gpu)return false;
  const g=gpu,gl=g.gl;let entry=g.cache.get(key);

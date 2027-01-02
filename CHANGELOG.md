@@ -1,3 +1,7 @@
+## 0.19.40 — Long-range WebGL performance
+
+- Increase the WebGL static buffer count limit to keep visible scenery cached at long render distances. Retain the existing byte limit.
+
 ## 0.19.39 — Earth curvature
 
 - Apply Earth-scale curvature to aircraft views in Canvas and WebGL, including terrain, buildings, and the background horizon.
