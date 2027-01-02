@@ -1,3 +1,7 @@
+## 0.19.35 — Tug steering
+
+- Give the automatic tug its own chassis heading and front-wheel steering while keeping its hitch on the aircraft nose gear.
+
 ## 0.19.34 — JFK pushback alignment
 
 - Rank clear pushback paths by the aircraft heading at the first painted segment of its assigned taxi route. Prefer a shorter pushback when alignment is equivalent.

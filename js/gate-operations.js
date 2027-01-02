@@ -165,7 +165,7 @@ function buildPushbackGuide(airport,gate,start,hold,runway,plane){
  const tail=large?boeing737Dimensions.tail:-fleetDimensions[plane].length*.5;
  const poseClear=({point,heading})=>{
   const wheel=(side,ahead)=>tugPoint(...point,heading,side,ahead);
-  return [wheel(0,nose+1.65),wheel(0,nose),wheel(track,main),wheel(-track,main)]
+  return [wheel(0,nose+tugHitchOffset),wheel(0,nose),wheel(track,main),wheel(-track,main)]
    .every(([x,z])=>tugGroundClear(airport,x,z)&&!airportAt(x,z,3))&&
    [wheel(0,tail),wheel(span/2,main),wheel(-span/2,main)]
     .every(([x,z])=>tugGroundClear(airport,x,z,true));
@@ -409,7 +409,7 @@ function tugGearStations(plane=aircraft){
 }
 function tugServicePath(map){
  const [nose]=tugGearStations(),[x,z]=map.gatePoint,h=map.gateHeading;
- const dock=tugPoint(x,z,h,0,nose+1.65);
+ const dock=tugPoint(x,z,h,0,nose+tugHitchOffset);
  const end=tugPoint(...dock,h,0,2.5);
  for(const side of [1,-1]){
   const start=tugPoint(...end,h,side*9,0);
@@ -488,7 +488,7 @@ function updateAirportPushback(dt,gp){
  for(const turn of [requested,requested*.45,0,corrective]){
   const heading=(tug.hd+turn+360)%360;
   const [x,z]=tugPoint(tug.x,tug.z,heading,0,tug.speed*dt);
-  const [nx,nz]=tugPoint(x,z,heading,0,-1.65);
+  const [nx,nz]=tugPoint(x,z,heading,0,-tugHitchOffset);
   const aircraftHeading=airportOpsHeading(nx-mx,nz-mz);
   const angle=Math.abs(headingError(heading,aircraftHeading));
   if(angle>65||(angle>48&&angle>Math.abs(articulation)&&turn!==corrective))continue;
@@ -510,6 +510,28 @@ function updateAirportPushback(dt,gp){
  Object.assign(tug,{x,z,hd:heading});
  return true;
 }
+const tugAxleOffset=1.18;
+const tugHitchOffset=1.65;
+
+function followTugHitch(tug,noseX,noseZ){
+ // During reverse motion the hitch leads the rear axle. Aim the rear axle
+ // along its own track and solve the chassis position from the nose gear.
+ const rear=tugPoint(tug.x,tug.z,tug.hd,0,-tugAxleOffset);
+ const dx=rear[0]-noseX,dz=rear[1]-noseZ;
+ const travel=tugHitchOffset-tugAxleOffset-Math.hypot(dx,dz);
+ if(Math.abs(travel)<1e-7){
+  [tug.x,tug.z]=tugPoint(noseX,noseZ,tug.hd,0,tugHitchOffset);
+  return;
+ }
+ const desired=airportOpsHeading(dx,dz);
+ // Tire steering limits soften the transition from straight push into the arc.
+ const maxTurn=Math.abs(travel)*.27/rad;
+ const turn=clamp(headingError(desired,tug.hd),-maxTurn,maxTurn);
+ tug.hd=(tug.hd+turn+360)%360;
+ [tug.x,tug.z]=tugPoint(noseX,noseZ,tug.hd,0,tugHitchOffset);
+ tug.curvature=turn*rad/travel;
+}
+
 function updateAutomaticPushback(dt,gp,o,tug){
  const route=o.map.pushGuide,finish=route.lengthAt.at(-1),remaining=finish-tug.distance;
  const braking=p.brake||controlHeld('wheelBrake')||gp.brake;
@@ -524,7 +546,7 @@ function updateAutomaticPushback(dt,gp,o,tug){
  p.x=x;p.z=z;p.v=p.vy=0;p.backupSpeed=tug.speed;
  p.y=groundLevel()-(p.gearCompression||0);orient(heading,0);p.travel=p.forward.slice();
  const [nose]=tugGearStations();
- [tug.x,tug.z]=tugPoint(x,z,heading,0,nose+1.65);tug.hd=heading;
+ followTugHitch(tug,...tugPoint(x,z,heading,0,nose));
  if(tug.distance===finish)disconnectPushback(o,route.taxi);
 }
 function drawServiceTug(){
@@ -532,11 +554,15 @@ function drawServiceTug(){
  const y=terrainHeight(t.x,t.z);
  for(const [width,length,front,base,top,color] of [
   [2.35,3.8,0,.27,.9,'#dbad48'],[1.55,1.45,.66,.9,1.85,'#5d7887'],
-  [.39,.85,-1.18,0,.52,'#292e33'],[.39,.85,1.18,0,.52,'#292e33']
+  [.39,.85,-tugAxleOffset,0,.52,'#292e33'],[.39,.85,tugAxleOffset,0,.52,'#292e33']
  ]){
   const wheel=base===0;
   for(const [side,ahead] of wheel?[[-1.16,front],[1.16,front]]:[[0,front]]){
-   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>tugPoint(t.x,t.z,t.hd,side+a*width/2,ahead+b*length/2));
+   const center=tugPoint(t.x,t.z,t.hd,side,ahead);
+   const curvature=wheel&&ahead>0?(t.curvature??0):0;
+   const steer=Math.atan2(2*tugAxleOffset*curvature,1-side*curvature)/rad;
+   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
+    tugPoint(...center,t.hd+steer,a*width/2,b*length/2));
    const face=h=>corners.map(([x,z])=>[x,y+h,z]);
    const low=face(base),high=face(top);
    poly(high,color);
@@ -573,7 +599,7 @@ function takeoffClearance(runway,holding){
 function disconnectPushback(o,plannedTaxi){
  const {map}=o;
  const tug=p.tug;
- tug.controlled=false;tug.speed=0;tug.distance=0;
+ tug.controlled=false;tug.speed=0;tug.distance=0;tug.curvature=0;
  p.v=p.vy=p.backupSpeed=0;p.velocity=[0,0,0];p.brake=true;
  chase=null;neutral();
  const exit=[tug.x,tug.z],past=tugPoint(...exit,tug.hd,0,5);
